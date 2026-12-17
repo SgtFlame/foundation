@@ -15,6 +15,8 @@ import {
   MenuItem,
   Select,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   Tooltip,
   Typography,
@@ -27,11 +29,16 @@ import PersonRemoveIcon from '@mui/icons-material/PersonRemove'
 import NameDialog from '../../components/folders/NameDialog.tsx'
 import ToolbarAction from '../../components/folders/ToolbarAction.tsx'
 import ShareDialog from '../../components/share/ShareDialog.tsx'
+import { useQuery } from '../../live/useQuery.ts'
 import { Tenants, type Member, type TenantSummary } from '../../services/Tenants.ts'
 import { Users, type UserSummary } from '../../services/Users.ts'
 import { useSession } from '../../session/session.ts'
 import { useCan } from '../../session/permissions.ts'
+import type { EditorRegistry } from '../../pages/workbench/EditorRegistry.ts'
 import { useContributions } from '../../workbench/extensions/index.ts'
+import ApplicationsTab from './ApplicationsTab.tsx'
+import GroupsTab from './groups/GroupsTab.tsx'
+import PersonAccess from './groups/PersonAccess.tsx'
 import { tenantActions, type TenantActionContribution } from './points.ts'
 
 const defaultTenant = '1'
@@ -80,19 +87,23 @@ function GuestDialog({ tenant, onClose, onAdded, fail }: { tenant: TenantSummary
 
 // The selected tenant's members with their roles there, with adding (as
 // Editor) and removing; roles are changed in the Share dialog, from within
-// the tenant
+// the tenant. Who may manage groups sees each person's access, and the
+// list again whenever membership, roles or groups change (forge 88d).
 function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSummary; users: UserSummary[]; current: boolean; onChange: () => void; fail: (err: unknown) => void }) {
   const can = useCan()
   const [members, setMembers] = useState<Member[]>([])
   const [adding, setAdding] = useState('')
   const [sharing, setSharing] = useState(false)
   const [guesting, setGuesting] = useState(false)
+  const [person, setPerson] = useState<Member>()
   const resource = `tenant:${tenant.id}`
+  const mayGroups = can('tenant.manageGroups', resource)
+  const changed = useQuery(mayGroups ? 'groups.list' : undefined, { tenant: tenant.id }).data
 
   const load = useCallback(() => {
     Tenants.members(tenant.id).then((r) => setMembers(r.users), fail)
   }, [tenant.id, fail])
-  useEffect(load, [load])
+  useEffect(load, [load, changed])
 
   const run = async (op: () => Promise<unknown>) => {
     try {
@@ -126,12 +137,20 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
         {members.map((m) => (
           <ListItem
             key={m.id}
+            sx={{ pr: 16 }}
             secondaryAction={
-              <Tooltip title="Remove from the tenant">
-                <IconButton edge="end" aria-label={`Remove ${m.username}`} onClick={() => void run(() => Tenants.removeMember(tenant.id, m.id))}>
-                  <PersonRemoveIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
+              <>
+                {mayGroups && !m.guest && (
+                  <Button size="small" aria-label={`Access of ${m.username}`} onClick={() => setPerson(m)} sx={{ mr: 1 }}>
+                    Access
+                  </Button>
+                )}
+                <Tooltip title="Remove from the tenant">
+                  <IconButton edge="end" aria-label={`Remove ${m.username}`} onClick={() => void run(() => Tenants.removeMember(tenant.id, m.id))}>
+                    <PersonRemoveIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </>
             }
           >
             <ListItemText
@@ -142,6 +161,7 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
         ))}
         {members.length === 0 && <Typography variant="body2" color="text.secondary">No members</Typography>}
       </List>
+      {person && <PersonAccess person={{ id: person.id, name: person.displayName }} tenants={[tenant]} everything={person.superAdmin} onClose={() => setPerson(undefined)} />}
       {guesting && <GuestDialog tenant={tenant} onClose={() => setGuesting(false)} onAdded={() => { load(); onChange() }} fail={fail} />}
       {sharing && (
         <ShareDialog
@@ -180,10 +200,10 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
 }
 
 // Administration › Tenants: create, rename and delete tenants, and choose
-// their members. A tenant's content is not deleted with it yet. A tenant's
+// their members, groups (forge 88d) and applications (forge 88b). A tenant's content is not deleted with it yet. A tenant's
 // Owner or Administrator sees only their tenant, and adds no one: adding
 // needs the users list (user.list).
-function TenantsEditor() {
+function TenantsEditor({ registry }: { registry: EditorRegistry }) {
   const s = useSession()
   const can = useCan()
   const mayListUsers = can('user.list', 'app')
@@ -195,6 +215,7 @@ function TenantsEditor() {
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [asking, setAsking] = useState<TenantActionContribution>()
+  const [tab, setTab] = useState<'members' | 'groups' | 'applications'>('members')
   const [done, setDone] = useState<string>()
   const actions = useContributions(tenantActions, { can, tenantId: s.account?.tenantId ?? defaultTenant })
   const fail = useCallback((err: unknown) => setError((err as Error).message), [])
@@ -205,7 +226,11 @@ function TenantsEditor() {
   }, [fail, mayListUsers])
   useEffect(load, [load])
 
-  const tenant = tenants.find((t) => t.id === selected)
+  // Who administers one tenant only has no list to choose from
+  const tenant = tenants.find((t) => t.id === selected) ?? (tenants.length === 1 ? tenants[0] : undefined)
+  const mayInstall = !!tenant && can('app.install', `tenant:${tenant.id}`)
+  const mayGroups = !!tenant && can('tenant.manageGroups', `tenant:${tenant.id}`)
+  const shown = (tab === 'applications' && !mayInstall) || (tab === 'groups' && !mayGroups) ? 'members' : tab
   const run = async (op: () => Promise<unknown>) => {
     setError(undefined)
     try {
@@ -242,7 +267,7 @@ function TenantsEditor() {
       <Stack direction="row" spacing={2} sx={{ flex: 1, minHeight: 0, p: 1, overflow: 'auto' }}>
         <List dense sx={{ width: 280, flexShrink: 0 }} aria-label="Tenants">
           {tenants.map((t) => (
-            <ListItemButton key={t.id} selected={t.id === selected} onClick={() => setSelected(t.id)}>
+            <ListItemButton key={t.id} selected={t.id === tenant?.id} onClick={() => setSelected(t.id)}>
               <ListItemText
                 primary={t.name + (t.id === s.account?.tenantId ? ' (current)' : '')}
                 secondary={`${t.members} member${t.members === 1 ? '' : 's'}${t.id === defaultTenant ? ' · default, has the Volumes' : ''}`}
@@ -260,11 +285,22 @@ function TenantsEditor() {
               ))}
             </Stack>
           )}
-          {tenant ? (
+          {tenant && (
+            <Tabs value={shown} onChange={(_, v: typeof tab) => setTab(v)} sx={{ mb: 1 }}>
+              <Tab value="members" label="Members" />
+              {mayGroups && <Tab value="groups" label="Groups" />}
+              {mayInstall && <Tab value="applications" label="Applications" />}
+            </Tabs>
+          )}
+          {tenant && shown === 'applications' ? (
+            <ApplicationsTab key={tenant.id} tenant={tenant} />
+          ) : tenant && shown === 'groups' ? (
+            <GroupsTab key={tenant.id} tenant={tenant} registry={tenant.id === (s.account?.tenantId ?? defaultTenant) ? registry : undefined} />
+          ) : tenant ? (
             <Members tenant={tenant} users={users} current={tenant.id === (s.account?.tenantId ?? defaultTenant)} onChange={load} fail={fail} />
           ) : (
             <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>
-              Select a tenant to see its members.
+              Select a tenant to see its members, groups and applications.
             </Typography>
           )}
         </Box>

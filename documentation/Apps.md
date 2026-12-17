@@ -108,7 +108,7 @@ Answered before building (2026-11-07), each with its proposal: forge iteration q
   - `app.install {version?}` (the last when left out): refused when installed already, when the app has no such version, and when the tenant lacks what it **requires** (`apps.Missing`: a primitive not in the catalog, an app not installed), each named at `requires.primitives[<id>]` or `requires.apps[<id>]` (code `app_requires`).
   - `app.upgrade {version?}`: only to a newer version, checked the same way.
   - `app.uninstall {}`: the commands and queries leave the live core; records stay, and installing again finds them.
-- **`app.installs {}`** (`app.read`): every install keyed `app.<appId>`, `{app, name, icon, description, status, version, commands, queries, editorKinds, triggers, …}`, each command and query by its live name with its args' schema and action: what the Apps section (5d) and the chat read.
+- **`app.installs {}`** (`app.read`): every install keyed `app.<appId>`, `{app, name, icon, description, status, usable, version, commands, queries, editorKinds, triggers, …}`, each command and query by its live name with its args' schema and action: what the Apps section (5d) and the chat read. `usable` (forge 88f) tells that the app is installed and the reader may use it, by the rule that decides who sees the app. A page that shows another app's records tests `usable`, never `status`: with groups, a person often has no role in an app their tenant has.
 
 ### The app's commands and queries
 - **On the live core** (forge 05b question 3): `installs.CommandFor` and `installs.QueryFor` wrap `livenodes.CommandFor`/`QueryFor` as the bus's and the subscriptions' `Resolve`. `<appId>.<name>` of an installed app is its command or query, built from the pinned graph's spec.
@@ -832,3 +832,26 @@ The app runtime (`installs/Pages.go`, `mainPage`) reads the session's form facto
 ## Changed in forge 62e-2
 
 A manifest tool's graph that declares the On call input `callKey` (`installs.CallKeyInput`) gets the call's idempotency key there (`tools.Call.Key`: a workflow step's `<step>-<item>`, the same however often the step is tried; empty from a chat or an agent). The input is left out of the tool's schema and whatever a caller passes under that name is replaced, so a tool that writes can name what it writes by the key (the gtm app's `gtm.sequenceEmail`).
+
+## Built in forge 88a and 88b: the application catalog
+
+Which applications a deployment has, which tenants each is offered to, and installing and uninstalling them in a tenant one administers. `features/apps/catalog` holds the extension point and models, `appcatalogservice` the operations (proxied like every service), `features/wiring/appcatalog.go` the wiring.
+
+- **Packages** (`apps.package`): an app's id, name, requirements, a digest of its definitions and an `Install` function. Kinds: `app`, `demo`, `bundle`, `library` (installed with the apps that need it, never offered) and `root` (the root tenant's). The consuming application contributes them.
+- **Offers** are the system's data, in the application database: `app_offers` (audience `none`, `all` or `selected`; no row is none) and `app_offer_tenants`. Setting one needs `appCatalog.offer`, on the application, which only a Super Administrator holds. Withdrawing one uninstalls nothing. The first start with the catalog offers each tenant the apps it has (`app_catalog_marks` records that it did).
+- **What a tenant has** stays in its own stream (`apps.install`) and is read from there.
+- **Installing** needs `app.install` on the tenant, signed in to it or not. What the app needs goes first and needs no offer of its own. It runs as the tenant's service principal, is audited as the person, and gives a person who is a member the app's installer role. An app the tenant published before is installed again as the tenant left it; *Update* (shown when `app_copies`' digest is not the package's) takes it to the package's definitions.
+- **Uninstalling** keeps the records and is refused, by the `app.uninstall` command too, while an installed app requires the app.
+- **`app.install`** asks `installs.Deps.Offered` and refuses a package the tenant is not offered; apps a tenant made itself need no offer, and the service principal (seeding, the catalog) is not asked.
+- **Bundles**: an app that requires apps and has no parts of its own (`Manifest.Bundle`). It has no page, so the workbench shows no icon for it; its apps have theirs. An offer of it is an offer of its apps (`OfferedWith`). Uninstalling it leaves them unless `WithApps`, which takes out those nothing else requires.
+- **REST** `/api/v1/apps/catalog/{list,offers,set-offer,offer-tenant,install,uninstall}`; live queries `apps.tenant {tenant}` and `apps.offers`, sent again on `svc.appcatalog.changed` and on the tenant's installs.
+- **Base apps of a new tenant**: a library app every tenant has is seeded by its feature's `SeedTenant` (`wiring.Feature`), not by looping over the tenants in `Seed`: `wiring.SeedAll` runs it for every tenant at the start and, following authz's change announcement (`wiring.GrantChanges`), for a tenant created later (`TestSeedsTenantsCreatedLater`). `Seed` stays for work done once per process.
+- **Browser**: Administration › Tenants has *Members* and *Applications* tabs; Administration › *Application catalog* sets every app's offer.
+
+Offers and installs of the catalog are audited (`offer`, `withdraw`, `install`, `update`, `uninstall`) but are outside the operation log, so they have no undo.
+
+## Changed in forge 88c: who an app is shown to, and roles the app gives
+
+- **Who an app is shown to** (`installs.reachOf`): whoever may read records of one of its own entity types, as before. An app that owns none, such as Messaging over the Nexus app, is now shown to whoever may read records of the first app it requires that has some; only where there is none is it shown to everyone who may read the app's definition. `TestReachOf` in `installs/reach_test.go` covers it.
+- **`byApp` on a manifest role** (`apps.Role.ByApp`, kept as `CustomRole.ByApp` and `Role.ByApp`) says that the app gives the role itself, on one record (a project's *Project admin*, a mailbox's *Member*), or holds it for its own work. Groups do not offer such a role (`RBAC.md` › *Built in forge 88c*); the app's own grants and the Share dialog work as before. Set it on every role that means nothing on the whole tenant.
+- An app installed before its manifest had the flag keeps the manifest it was installed with, so its per-record roles are still offered to groups until it is updated. The base apps every tenant has (Tasks, Assignments, Time tracking) are never updated in place, so this lasts in tenants made before forge 88c.

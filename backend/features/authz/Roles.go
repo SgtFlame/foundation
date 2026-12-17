@@ -53,6 +53,9 @@ type Role struct {
 	// AppRuns tells that the app's own principal may run an agent holding
 	// this app role (forge 49e-3, MayUseAgent).
 	AppRuns bool
+	// ByApp tells that the app grants or holds the role itself, so it is
+	// not offered for a group (forge 88c).
+	ByApp bool
 	// Pinned is the one tenant a contributed role is granted and held in
 	// (forge 68e-1: the Global spaces administrator, on the global
 	// tenant); a grant of it anywhere else is refused and holds nothing.

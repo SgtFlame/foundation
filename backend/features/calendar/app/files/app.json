@@ -111,6 +111,7 @@
     {
       "id": "calWriter",
       "title": "Calendar writer",
+      "byApp": true,
       "description": "Granted on one calendar (by the app, to its maker and those it is shared with for write): reads and changes its events and the holds proposals put on it",
       "actions": [
         "entity:calCalendar.read",
@@ -130,6 +131,7 @@
     {
       "id": "calReader",
       "title": "Calendar reader",
+      "byApp": true,
       "description": "Granted on one calendar shared for read: reads its events",
       "actions": [
         "entity:calCalendar.read",
@@ -146,6 +148,7 @@
     {
       "id": "calFreeBusy",
       "title": "Free/busy viewer",
+      "byApp": true,
       "description": "Granted on one calendar shared for freeBusy: sees when its events are, never what they are",
       "actions": [
         "entity:calCalendar.read",
@@ -160,6 +163,7 @@
     {
       "id": "planner",
       "title": "Planner",
+      "byApp": true,
       "description": "What the app itself needs to plan people's time (forge 46c): reads the Tasks app's tasks and projects, and writes Task plans. The app holds it; people need Calendar user instead.",
       "actions": [
         "entity:taskItem.read",

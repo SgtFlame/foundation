@@ -31,7 +31,11 @@ type CustomRole struct {
 	Members bool
 	// AppRuns lets the app's own principal run an agent holding the role
 	// (forge 49e-3: its manifest role's appRuns).
-	AppRuns  bool
+	AppRuns bool
+	// ByApp tells that the app grants the role itself, on one record, or
+	// holds it itself, so it is not offered for a group (forge 88c: its
+	// manifest role's byApp).
+	ByApp    bool
 	Revision int
 }
 
@@ -47,6 +51,14 @@ type RoleGrant struct {
 	Resource  string `gorm:"index;not null"` // "app", "tenant:1", "tenant:1/volume:42"
 	GrantedBy uint64 // 0: the system (setup, migration)
 	ExpiresAt *time.Time
+	// A grant worked out from a group's access (forge 88c, groupGrants) has
+	// no row of its own (ID 0) and names the group and the role held in it.
+	// One with no RoleID says only that they are in the group: groupsOf
+	// reads those and nothing that checks access sees them (forge 88e).
+	GroupID     uint64 `gorm:"-"`
+	GroupRoleID uint64 `gorm:"-"`
+	Group       string `gorm:"-"`
+	GroupRole   string `gorm:"-"`
 }
 
 // Audit kinds.
@@ -54,6 +66,9 @@ const (
 	AuditGrant  = "grant"
 	AuditRevoke = "revoke"
 	AuditDenied = "denied"
+	// AuditGroup is a change of a group, its members or its access (forge
+	// 88c); Resource is the group's and Action says what was done.
+	AuditGroup = "group"
 )
 
 // AccessAudit records every grant change and every denied check of an
@@ -73,5 +88,5 @@ type AccessAudit struct {
 // Models are authz's tables, for the application database: grants span
 // tenants.
 func Models() []any {
-	return []any{&CustomRole{}, &RoleGrant{}, &AccessAudit{}}
+	return []any{&CustomRole{}, &RoleGrant{}, &AccessAudit{}, &TenantGroup{}, &GroupRole{}, &GroupMember{}, &GroupAccess{}}
 }

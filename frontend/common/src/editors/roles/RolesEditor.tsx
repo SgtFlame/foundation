@@ -35,7 +35,7 @@ import DeleteIcon from '@mui/icons-material/Delete'
 import SaveIcon from '@mui/icons-material/Save'
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined'
 import ToolbarAction from '../../components/folders/ToolbarAction.tsx'
-import { agentsFor, grantable, granteeOf, granteeRequest, peopleFor, type Person } from '../../components/share/grants.ts'
+import { agentsFor, grantable, granteeOf, granteeRequest, grantKey, peopleFor, through, type Person } from '../../components/share/grants.ts'
 import { Authz, type ActionClass, type Decision, type Grant, type ResourceType, type Role } from '../../services/Authz.ts'
 import { permissions, tenantOf, useCan } from '../../session/permissions.ts'
 import { useSession } from '../../session/session.ts'
@@ -222,15 +222,15 @@ function Grants({ role, people, fail }: { role: Role; people: Person[]; fail: (e
     <Stack spacing={1.5}>
       <List dense disablePadding aria-label={`Holders of ${role.name}`}>
         {grants.map((g) => (
-          <ListItemButton key={g.id} disableRipple sx={{ cursor: 'default' }}>
+          <ListItemButton key={grantKey(g)} disableRipple sx={{ cursor: 'default' }}>
             {g.agentId && <SmartToyOutlined fontSize="small" sx={{ mr: 1 }} aria-label="Agent" />}
             <ListItemText
               primary={name(granteeOf(g))}
-              secondary={`on ${g.resource}${g.expiresAt ? ` · until ${new Date(g.expiresAt).toLocaleDateString()}` : ''} · since ${new Date(g.createdAt).toLocaleDateString()}`}
+              secondary={`on ${g.resource}${through(g)}${g.expiresAt ? ` · until ${new Date(g.expiresAt).toLocaleDateString()}` : ''} · since ${new Date(g.createdAt).toLocaleDateString()}`}
             />
-            <Tooltip title="Revoke">
+            <Tooltip title={g.groupId ? `Given by the group ${g.group}: change it in Tenants` : 'Revoke'}>
               <span>
-                <IconButton aria-label={`Revoke from ${name(granteeOf(g))}`} disabled={!can('grant.write', g.resource)} onClick={() => void run(() => Authz.revoke(g.id))}>
+                <IconButton aria-label={`Revoke from ${name(granteeOf(g))}`} disabled={!!g.groupId || !can('grant.write', g.resource)} onClick={() => void run(() => Authz.revoke(g.id))}>
                   <DeleteIcon fontSize="small" />
                 </IconButton>
               </span>

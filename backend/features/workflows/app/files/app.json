@@ -128,6 +128,7 @@
     {
       "id": "triggerReader",
       "title": "Workflow trigger reader",
+      "byApp": true,
       "description": "Held by the Workflows app itself (forge 50a-3) so its triggers can read the form submissions, CRM records, tasks and messages that start workflows; grant it to no one",
       "actions": [
         "entity:formsSubmission.read",
@@ -144,6 +145,7 @@
     {
       "id": "sequenceKeeper",
       "title": "Sequence keeper",
+      "byApp": true,
       "description": "Held by the Workflows app itself (forge 62e-1) so it can start and cancel a sales sequence's runs from its enrollments and mark an enrollment finished when its run ends; grant it to no one",
       "actions": [
         "entity:gtmEnrollment.read",
@@ -154,6 +156,7 @@
     {
       "id": "revenueReader",
       "title": "Revenue reader",
+      "byApp": true,
       "description": "Held by the Workflows app itself (forge 62i-2) so its revenue trigger can read MRR movements and billing subscriptions; grant it to no one",
       "actions": [
         "entity:gtmMrrMovement.read",

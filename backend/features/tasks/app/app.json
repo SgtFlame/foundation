@@ -181,6 +181,7 @@
     {
       "id": "projectAdmin",
       "title": "Project admin",
+      "byApp": true,
       "description": "Granted on one project by the app to its admins: changes the project, its people, statuses and labels, and every task, checklist and comment in it",
       "actions": [
         "entity:tasksProject.read",
@@ -208,6 +209,7 @@
     {
       "id": "member",
       "title": "Member",
+      "byApp": true,
       "description": "Granted on one project by the app to its members: reads it, makes and changes its tasks, checklists and labels, and comments",
       "actions": [
         "entity:tasksProject.read",
@@ -238,6 +240,7 @@
     {
       "id": "guest",
       "title": "Guest",
+      "byApp": true,
       "description": "Granted on one project by the app to its guests: reads that project alone, comments, and changes its tasks' status",
       "actions": [
         "entity:tasksProject.read",

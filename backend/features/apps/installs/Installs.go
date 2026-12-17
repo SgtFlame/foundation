@@ -11,6 +11,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -62,6 +64,11 @@ type Deps struct {
 	Roles *authz.Policy
 	// Config resolves the apps' settings sections and tells their changes.
 	Config configservice.Service
+	// Offered tells whether the tenant's people may install an app (forge
+	// 88a: one the deployment's catalog offers it, or one that is not the
+	// catalog's); nil lets every app be installed. The service principal,
+	// which seeding and the catalog install as, is not asked.
+	Offered func(ctx context.Context, tenant uint64, app string) (bool, error)
 }
 
 type change struct {
@@ -114,6 +121,22 @@ func (c *decision) version(n int) (apps.Version, []live.Problem) {
 	return v, missing
 }
 
+// offered refuses an app of the deployment's catalog that is not offered
+// to the tenant (forge 88a).
+func (c *decision) offered() []live.Problem {
+	if c.deps.Offered == nil || c.Principal.Kind == features.PrincipalService {
+		return nil
+	}
+	ok, err := c.deps.Offered(c.Context(), c.Principal.TenantID, c.Target.ID)
+	if err != nil {
+		return problem("target", "whether the app is offered here cannot be read: "+err.Error(), "try again")
+	}
+	if !ok {
+		return problem("target", fmt.Sprintf("the app %s is not offered to this tenant", c.Target.ID), "ask a Super Administrator to offer it, in Administration › Application catalog")
+	}
+	return nil
+}
+
 type spec struct {
 	id, title, description, args, example string
 	events                                []string
@@ -130,6 +153,9 @@ func specs() []spec {
 			decide: func(c *decision, n int) ([]live.NewEvent, []live.Problem) {
 				if c.exists && c.install.Installed() {
 					return nil, problem("target", fmt.Sprintf("the app %s is installed already, at version %d", c.Target.ID, c.install.Version.Version), "take a newer version with app.upgrade")
+				}
+				if problems := c.offered(); problems != nil {
+					return nil, problems
 				}
 				v, problems := c.version(n)
 				if problems != nil {
@@ -157,10 +183,18 @@ func specs() []spec {
 		},
 		{
 			id: "app.uninstall", title: "Uninstall an app", events: []string{EventUninstalled}, args: `{"type":"object","properties":{}}`, example: `{}`,
-			description: "Uninstalls an app from this tenant: its commands and queries leave the live core and its triggers stop; its records are kept until a purge, and installing it again finds them.",
+			description: "Uninstalls an app from this tenant: its commands and queries leave the live core and its triggers stop; its records are kept until a purge, and installing it again finds them. It is refused while another installed app requires it.",
 			decide: func(c *decision, _ int) ([]live.NewEvent, []live.Problem) {
 				if !c.exists || !c.install.Installed() {
 					return nil, problem("target", fmt.Sprintf("the app %s is not installed", c.Target.ID), "")
+				}
+				all, err := All(c.Context(), c.deps.Projections, c.Principal.TenantID)
+				if err != nil {
+					return nil, problem("", "the installed apps cannot be read: "+err.Error(), "")
+				}
+				if need := Dependents(all, c.Target.ID); len(need) > 0 {
+					slices.Sort(need)
+					return nil, problem("target", fmt.Sprintf("the app %s is needed by %s", c.Target.ID, strings.Join(need, ", ")), "uninstall those first")
 				}
 				return []live.NewEvent{{Type: EventUninstalled, Data: map[string]any{}}}, nil
 			},

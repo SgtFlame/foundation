@@ -14,7 +14,7 @@ type Source interface {
 	// CustomRoles is every tenant's custom roles.
 	CustomRoles(ctx context.Context) ([]CustomRole, error)
 	// Grants is a user's (or, with agent, an agent's) grants by id,
-	// expired ones included.
+	// expired ones included, then what their groups give them (forge 88c).
 	Grants(ctx context.Context, agent bool, id uint64) ([]RoleGrant, error)
 }
 
@@ -32,8 +32,11 @@ func (s dbSource) Grants(ctx context.Context, agent bool, id uint64) ([]RoleGran
 	if agent {
 		q = s.db.WithContext(ctx).Where("agent_id = ?", id)
 	}
-	err := q.Order("id").Find(&rows).Error
-	return rows, err
+	if err := q.Order("id").Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	groups, err := groupGrants(s.db.WithContext(ctx), agent, id)
+	return append(rows, groups...), err
 }
 
 // ReadSource reads grants and roles from the policy's own Source, for

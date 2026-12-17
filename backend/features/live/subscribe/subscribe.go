@@ -55,6 +55,7 @@ type OpenArgs struct {
 	Params               json.RawMessage
 	After                live.Position // where the client resumes; it gets a fresh snapshot
 	Sink                 Sink
+	once                 bool // a one-time read, which follows nothing
 }
 
 // Open checks access and starts the query's feed; it returns at once, with
@@ -88,13 +89,55 @@ func (s *Subscriptions) Open(args OpenArgs) *features.ServiceResponse {
 	if err := tools.CheckArgs(q.Params, args.Params); err != nil {
 		return args.Fail(http.StatusBadRequest, log.Code("invalid_params").New(err.Error()))
 	}
-	f := &feed{args: args, store: s.storeFor(args.Params)}
 	go func() {
-		if err := q.Run(f); err != nil && args.Context().Err() == nil {
-			args.Sink.Failed(*args.Fail(http.StatusInternalServerError, log.Wrapf(err, "query %s failed", args.Query)))
+		// What a query shows depends on what its reader may do, and no
+		// record changes when only that does (being added to a group): it
+		// runs again, with a fresh snapshot, whenever their access changes,
+		// and ends if they may no longer read it (forge 88f)
+		var access <-chan struct{}
+		if !args.once {
+			access = authz.WatchAccess(args.Context(), args.Principal)
+		}
+		for {
+			again, err := s.run(q, args, access)
+			if args.Context().Err() != nil {
+				return
+			}
+			if err != nil {
+				args.Sink.Failed(*args.Fail(http.StatusInternalServerError, log.Wrapf(err, "query %s failed", args.Query)))
+				return
+			}
+			if !again {
+				return
+			}
+			if q.Action != "" {
+				if err := authz.Check(args.Context(), args.Principal, q.Action, resource).Err(q.Action, resource); err != nil {
+					args.Sink.Failed(*args.Fail(authz.Status, err))
+					return
+				}
+			}
 		}
 	}()
 	return nil
+}
+
+// run runs q's feed until it ends or access is signalled, which again
+// tells. The feed has ended when run returns, so none of its results
+// follows the next one's.
+func (s *Subscriptions) run(q live.Query, args OpenArgs, access <-chan struct{}) (again bool, err error) {
+	ctx, cancel := context.WithCancel(args.Context())
+	defer cancel()
+	args.Ctx = ctx
+	ended := make(chan error, 1)
+	go func() { ended <- q.Run(&feed{args: args, store: s.storeFor(args.Params)}) }()
+	select {
+	case err = <-ended:
+		return false, err
+	case <-access:
+		cancel()
+		<-ended
+		return true, nil
+	}
 }
 
 // Once is a one-time read: the query's snapshot, after which the
@@ -104,7 +147,7 @@ func (s *Subscriptions) Once(args features.ServiceArgs, query string, params jso
 	defer cancel()
 	args.Ctx = ctx
 	got := make(chan once, 1)
-	if f := s.Open(OpenArgs{ServiceArgs: args, Query: query, Params: params, Sink: &onceSink{got: got}}); f != nil {
+	if f := s.Open(OpenArgs{ServiceArgs: args, Query: query, Params: params, Sink: &onceSink{got: got}, once: true}); f != nil {
 		return nil, nil, f
 	}
 	select {

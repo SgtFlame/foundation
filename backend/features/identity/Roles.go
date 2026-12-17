@@ -31,6 +31,16 @@ func Grant(ctx context.Context, tx *gorm.DB, args authz.GrantArgs) error {
 	return err
 }
 
+// JoinGroups adds a new member to the tenant's groups that take every new
+// member, inside tx (forge 88c).
+func JoinGroups(ctx context.Context, tx *gorm.DB, tenant, user, by uint64) error {
+	pol := authz.Installed()
+	if pol == nil {
+		return nil
+	}
+	return pol.JoinGroups(ctx, tx, tenant, user, by)
+}
+
 // RevokeUnder removes user's grants on resource and below inside tx (user
 // 0: everyone's).
 func RevokeUnder(ctx context.Context, tx *gorm.DB, user uint64, resource string, by uint64) error {
@@ -69,7 +79,8 @@ func MarkSuperAdmins(tx *gorm.DB, users []User) error {
 	return nil
 }
 
-// RolesOn is the names of the roles each user holds on resource exactly.
+// RolesOn is the names of the roles each user holds on resource exactly, by
+// grant or through a group.
 func RolesOn(resource string, users []uint64) (map[uint64][]string, error) {
 	out := map[uint64][]string{}
 	pol := authz.Installed()
@@ -80,13 +91,17 @@ func RolesOn(resource string, users []uint64) (map[uint64][]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	groups, err := pol.GroupGrantsOn(resource)
+	if err != nil {
+		return nil, err
+	}
 	roles, err := pol.Roles()
 	if err != nil {
 		return nil, err
 	}
-	for _, g := range grants {
-		if slices.Contains(users, g.UserID) {
-			out[g.UserID] = append(out[g.UserID], roles[g.RoleID].Name)
+	for _, g := range append(grants, groups...) {
+		if name := roles[g.RoleID].Name; slices.Contains(users, g.UserID) && !slices.Contains(out[g.UserID], name) {
+			out[g.UserID] = append(out[g.UserID], name)
 		}
 	}
 	return out, nil

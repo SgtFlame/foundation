@@ -351,7 +351,7 @@ func Owners(tenant uint64) []uint64 {
 	if pol == nil {
 		return nil
 	}
-	grants, err := pol.GrantsOn(nil, Resource("tenant", tenant), false)
+	grants, err := pol.HoldersOn(nil, tenant)
 	if err != nil {
 		return nil
 	}

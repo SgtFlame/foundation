@@ -3,6 +3,7 @@ package installs
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
 	"github.com/SgtFlame/foundation/backend/features/records"
+	"github.com/SgtFlame/foundation/backend/features/ui"
 )
 
 // Resolver is how the bus or the subscriptions find a command or query no
@@ -209,11 +211,15 @@ func specOf[T any](raw json.RawMessage) (T, error) {
 // Summary is one app in the app.installs query: what it puts on the live
 // core, for the Apps section (forge 05d) and the chat.
 type Summary struct {
-	App         string            `json:"app"`
-	Name        string            `json:"name"`
-	Icon        string            `json:"icon,omitempty"`
-	Description string            `json:"description,omitempty"`
-	Status      string            `json:"status"`
+	App         string `json:"app"`
+	Name        string `json:"name"`
+	Icon        string `json:"icon,omitempty"`
+	Description string `json:"description,omitempty"`
+	Status      string `json:"status"`
+	// Usable tells that it is installed and the reader may use it: what
+	// decides whether they see the app (reachOf). An app that shows
+	// another's records asks this, since a person may lack a role in it.
+	Usable      bool              `json:"usable"`
 	Version     int               `json:"version"`
 	Commands    []Entry           `json:"commands"`
 	Queries     []Entry           `json:"queries"`
@@ -271,7 +277,7 @@ func firstOf(a, b string) string {
 func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "app.installs", Source: "apps"}, Title: "Installed apps",
-		Description: "The apps installed in this tenant (and those uninstalled, with their data kept), keyed app.<appId>: {app, name, icon, description, status, version, commands, queries, editorKinds, triggers, connectors (the scripted connector types it installs), installedBy, installedAt, updatedAt}. Each command and query has the name it has on the live core, <appId>.<name>, its args' schema and the action it needs; send a command with live.command and read a query with live.query.",
+		Description: "The apps installed in this tenant (and those uninstalled, with their data kept), keyed app.<appId>: {app, name, icon, description, status, version, commands, queries, editorKinds, triggers, usable (installed, and the reader may use it), connectors (the scripted connector types it installs), installedBy, installedAt, updatedAt}. Each command and query has the name it has on the live core, <appId>.<name>, its args' schema and the action it needs; send a command with live.command and read a query with live.query.",
 		Params:      json.RawMessage(`{"type":"object","properties":{}}`),
 		Action:      "app.read",
 		Run: func(f live.Feed) error {
@@ -280,29 +286,42 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 			if err != nil {
 				return err
 			}
-			all := map[string]Summary{}
+			// Each app's summary with whether the reader may use it, which a
+			// change of their access runs the query again for
+			installed := map[string]apps.Install{}
+			summary := func(in apps.Install) Summary {
+				s := summaryOf(in)
+				s.Usable = in.Status == apps.InstallInstalled && slices.ContainsFunc(reachOf(in.Version, installed), func(r ui.Reach) bool {
+					return authz.Check(f.Context(), f.Args().Principal, r.Action, authz.Tenant(f.Args().Principal)+"/"+r.Resource).Allowed
+				})
+				return s
+			}
 			pos := live.Position{}
 			started := false
 			for e := range entries {
 				if e == nil {
 					started = true
+					all := map[string]Summary{}
+					for id, in := range installed {
+						all["app."+id] = summary(in)
+					}
 					f.Snapshot(all, pos)
 					continue
 				}
-				key := "app." + strings.TrimPrefix(e.Key, TargetType+".")
+				id := strings.TrimPrefix(e.Key, TargetType+".")
+				key := "app." + id
 				pos = live.Position{e.Value.Stream: e.Value.Seq}
 				var in apps.Install
 				if e.Deleted || json.Unmarshal(e.Value.Value, &in) != nil {
-					delete(all, key)
+					delete(installed, id)
 					if started {
 						f.Change(live.Delta{Op: "remove", Key: key}, pos)
 					}
 					continue
 				}
-				s := summaryOf(in)
-				all[key] = s
+				installed[id] = in
 				if started {
-					raw, _ := json.Marshal(s)
+					raw, _ := json.Marshal(summary(in))
 					f.Change(live.Delta{Op: "upsert", Key: key, Value: raw}, pos)
 				}
 			}

@@ -103,7 +103,8 @@ func (pol *Policy) Revoke(ctx context.Context, tx *gorm.DB, grantID, by uint64) 
 
 // RevokeUnder removes a user's grants on resource and everything under it,
 // as when they leave a tenant; user 0 removes everyone's, as when a tenant
-// is deleted.
+// is deleted. On a tenant itself it takes the user out of the tenant's
+// groups too, or deletes them (forge 88c).
 func (pol *Policy) RevokeUnder(ctx context.Context, tx *gorm.DB, user uint64, resource string, by uint64) error {
 	if tx == nil {
 		tx = pol.db
@@ -123,7 +124,14 @@ func (pol *Policy) RevokeUnder(ctx context.Context, tx *gorm.DB, user uint64, re
 		}
 		pol.auditIn(ctx, tx, AccessAudit{Kind: AuditRevoke, UserID: g.UserID, ActorID: by, TenantID: tenantOf(g.Resource), Resource: g.Resource})
 	}
-	if len(rows) > 0 {
+	left := false
+	if t := tenantOf(resource); t != 0 && resource == Resource("tenant", t) {
+		var err error
+		if left, err = pol.leaveGroups(ctx, tx, t, user, by); err != nil {
+			return err
+		}
+	}
+	if len(rows) > 0 || left {
 		pol.Changed()
 	}
 	return nil

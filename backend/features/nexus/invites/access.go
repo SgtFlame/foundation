@@ -64,7 +64,7 @@ func ContributeAccess(reg *extensions.Registry, deps func() AccessDeps) {
 		}, Out: []cognition.Pin{
 			cognition.DataPin("guests", "Space guests", "integer", "Guests who joined the tenant by a space"),
 			cognition.DataPin("members", "Members", "integer", "The tenant's members, not guests"),
-			cognition.DataPin("roles", "Roles", "json", "The tenant roles an audience may name: [{id, name, people}] by name"),
+			cognition.DataPin("roles", "Roles", "json", "The tenant roles an audience may name by name, then the tenant's groups and their roles: [{id, name, people, group}]"),
 			cognition.DataPin("deploymentMail", "Deployment mail", "bool", "Whether the deployment's mail sender is set"),
 			cognition.DataPin("joinBase", "Join links", "string", "Where an invite's link points, before its token: https://<guest host>/join/"),
 			cognition.DataPin("guestUsers", "Guests among them", "json", "Which of the users given are guests of the tenant, as text ids"),
@@ -93,7 +93,7 @@ func ContributeAccess(reg *extensions.Registry, deps func() AccessDeps) {
 			}
 			roles := []any{}
 			for _, r := range authz.TenantRoleChoices(ctx, p.TenantID) {
-				roles = append(roles, map[string]any{"id": r.ID, "name": r.Name, "people": r.People})
+				roles = append(roles, map[string]any{"id": r.ID, "name": r.Name, "people": r.People, "group": r.Group})
 			}
 			out["roles"] = roles
 			if d.IsGuest != nil {

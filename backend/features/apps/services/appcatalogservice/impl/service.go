@@ -1,0 +1,156 @@
+package impl
+
+import (
+	"context"
+	"net/http"
+	"slices"
+	"sync"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/apps"
+	"github.com/SgtFlame/foundation/backend/features/apps/catalog"
+	"github.com/SgtFlame/foundation/backend/features/authz"
+	"gorm.io/gorm"
+)
+
+var log = apps.Log.Tags("catalog")
+
+type service struct {
+	db   *gorm.DB
+	deps func() Deps
+	busy sync.Map // tenant → *sync.Mutex: one change of a tenant's apps at a time here
+}
+
+// check is authz.Check as a failure, nil when allowed.
+func check(args features.ServiceArgs, action, resource string) *features.ServiceResponse {
+	if err := authz.Check(args.Context(), args.Principal, action, resource).Err(action, resource); err != nil {
+		return args.Fail(authz.Status, err)
+	}
+	return nil
+}
+
+func internal(args features.ServiceArgs, err error) *features.ServiceResponse {
+	return args.Fail(http.StatusInternalServerError, log.Wrap(err))
+}
+
+// fail is a refusal whose message the caller reads.
+func fail(args features.ServiceArgs, status uint16, code, format string, a ...any) *features.ServiceResponse {
+	err := log.Code(code).Errorf(format, a...)
+	return args.Fail(status, log.Code(code).Public(err.Error()).Wrap(err))
+}
+
+// tenant fails unless id is a tenant apps can be installed in.
+func (s *service) tenant(args features.ServiceArgs, id uint64) *features.ServiceResponse {
+	if id == 0 || id == features.GlobalTenantID {
+		return fail(args, http.StatusBadRequest, "bad_tenant", "applications cannot be managed in tenant %d", id)
+	}
+	if id == features.LocalTenantID {
+		return nil // single-user mode's tenant has no row
+	}
+	if ask := s.deps().Tenant; ask != nil {
+		ok, err := ask(args.Context(), id)
+		if err != nil {
+			return internal(args, err)
+		}
+		if !ok {
+			return fail(args, http.StatusNotFound, "tenant_not_found", "there is no such tenant")
+		}
+	}
+	return nil
+}
+
+// pkg is an app that can be offered.
+func (s *service) pkg(args features.ServiceArgs, app string) (catalog.Package, *features.ServiceResponse) {
+	p, ok := catalog.Find(s.deps().Registry, app)
+	if !ok || !p.Offerable() {
+		return p, fail(args, http.StatusNotFound, "app_not_found", "there is no application %q to offer", app)
+	}
+	return p, nil
+}
+
+// offers are who each app is offered to, by app.
+type offers struct {
+	audience map[string]string
+	tenants  map[string][]uint64
+	within   map[string][]catalog.Package // app → the bundles that hold it
+}
+
+// to tells whether an app is offered to a tenant, itself or with a
+// bundle that holds it.
+func (o offers) to(app string, tenant uint64) bool {
+	return o.itself(app, tenant) || o.with(app, tenant) != ""
+}
+
+// with is the name of a bundle offered to the tenant that holds the
+// app, or "".
+func (o offers) with(app string, tenant uint64) string {
+	for _, c := range o.within[app] {
+		if o.itself(c.ID, tenant) {
+			return c.Title
+		}
+	}
+	return ""
+}
+
+func (o offers) itself(app string, tenant uint64) bool {
+	switch o.audience[app] {
+	case catalog.OfferAll:
+		return true
+	case catalog.OfferSelected:
+		return slices.Contains(o.tenants[app], tenant)
+	}
+	return false
+}
+
+func (s *service) offers(ctx context.Context) (offers, error) {
+	o := offers{audience: map[string]string{}, tenants: map[string][]uint64{}, within: map[string][]catalog.Package{}}
+	for _, p := range catalog.Packages.All(s.deps().Registry) {
+		if p.Kind == catalog.KindBundle {
+			for _, a := range p.Requires {
+				o.within[a] = append(o.within[a], p)
+			}
+		}
+	}
+	var rows []catalog.Offer
+	if err := s.db.WithContext(ctx).Find(&rows).Error; err != nil {
+		return o, err
+	}
+	for _, r := range rows {
+		o.audience[r.AppID] = r.Audience
+	}
+	var to []catalog.OfferTenant
+	if err := s.db.WithContext(ctx).Order("tenant_id").Find(&to).Error; err != nil {
+		return o, err
+	}
+	for _, r := range to {
+		o.tenants[r.AppID] = append(o.tenants[r.AppID], r.TenantID)
+	}
+	return o, nil
+}
+
+// changed tells every process the offers changed.
+func (s *service) changed() {
+	if f := s.deps().Changed; f != nil {
+		f()
+	}
+}
+
+// audit records a change of an app's offer or install, as its person's.
+func (s *service) audit(args features.ServiceArgs, kind string, tenant uint64, app, reason string) {
+	pol := s.deps().Policy
+	if pol == nil {
+		return
+	}
+	resource := "app/appCatalog:" + app
+	if tenant != 0 {
+		resource = authz.Resource("tenant", tenant) + "/app:" + app
+	}
+	pol.Audit(args.Context(), authz.AccessAudit{Kind: kind, ActorID: args.Principal.UserID, TenantID: tenant, Action: app, Resource: resource, Reason: reason})
+}
+
+// lock keeps two changes of one tenant's apps apart in this process.
+func (s *service) lock(tenant uint64) func() {
+	m, _ := s.busy.LoadOrStore(tenant, &sync.Mutex{})
+	m.(*sync.Mutex).Lock()
+	return m.(*sync.Mutex).Unlock
+}

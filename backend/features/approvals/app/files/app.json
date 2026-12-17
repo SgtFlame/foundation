@@ -76,6 +76,7 @@
     },
     {
       "id": "clientApprover",
+      "byApp": true,
       "title": "Client approver",
       "guests": true,
       "description": "A client's reviewer, a guest of the tenant (forge 66c-1): reads only the requests naming them as an approver and the decisions on those, and decides them; never the subjects themselves; and the requests to connect an account asked of them (forge 66d-4a); and the documents shared with them, until revoked (forge 66e-3)",

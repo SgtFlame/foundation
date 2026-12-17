@@ -21,6 +21,7 @@ var Allow = []Row{
 	{Package: "features/identity/services/userservice/impl", Owner: "identity", Storage: "application DB", Imports: []string{gormImp}},
 	{Package: "features/authz", Owner: "authz", Storage: "application DB: grants, custom roles, access audit", Imports: []string{gormImp}},
 	{Package: "features/authz/services/authzservice/impl", Owner: "authz", Storage: "application DB", Imports: []string{gormImp}},
+	{Package: "features/authz/services/groupservice/impl", Owner: "group", Storage: "application DB: groups", Imports: []string{gormImp}},
 	{Package: "features/secrets", Owner: "secrets", Storage: "application DB: secret audit", Imports: []string{gormImp}},
 	{Package: "features/secrets/services/secretsservice/impl", Owner: "secrets", Storage: "application DB", Imports: []string{gormImp}},
 	{Package: "features/logs/services/logsservice/impl", Owner: "logs", Storage: "application DB: user log levels", Imports: []string{gormImp}},
@@ -47,6 +48,7 @@ var Allow = []Row{
 	{Package: "features/ui/services/prefabservice/impl", Owner: "prefab", Storage: "tenant DB", Imports: []string{gormImp}},
 	{Package: "features/apps/manifests", Owner: "app", Storage: "tenant DB: app rows, versions", Imports: []string{gormImp}},
 	{Package: "features/apps/installs", Owner: "app", Storage: "tenant DB: installs", Imports: []string{gormImp}},
+	{Package: "features/apps/services/appcatalogservice/impl", Owner: "appcatalog", Storage: "application DB: app offers", Imports: []string{gormImp}},
 	{Package: "features/apps/services/appservice/impl", Owner: "app", Storage: "tenant DB", Imports: []string{gormImp}},
 	{Package: "features/records/data", Owner: "record", Storage: "tenant DB: large tables rec_*; record projections"},
 

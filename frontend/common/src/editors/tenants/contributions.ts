@@ -1,5 +1,7 @@
 import ApartmentIcon from '@mui/icons-material/Apartment'
+import StorefrontIcon from '@mui/icons-material/Storefront'
 import { lazy } from 'react'
+import { AppCatalogObject } from './AppCatalogObject.ts'
 import { TenantsObject } from './TenantsObject.ts'
 import { extensions } from '../../workbench/extensions/index.ts'
 import { commands, editors } from '../../workbench/points.ts'
@@ -21,4 +23,22 @@ extensions.contribute(commands, {
   section: 'Administration',
   when: (ctx) => canIn(ctx, 'tenant.list', 'app') || canIn(ctx, 'tenant.addMember'),
   run: ({ registry }) => registry.edit(new TenantsObject()),
+})
+
+extensions.contribute(editors, {
+  id: 'app-catalog',
+  source: 'identity',
+  name: 'Application catalog',
+  component: lazy(() => import('./AppCatalogEditor.tsx')),
+})
+
+extensions.contribute(commands, {
+  id: 'open-app-catalog',
+  source: 'identity',
+  order: 515,
+  title: 'Application catalog',
+  icon: StorefrontIcon,
+  section: 'Administration',
+  when: (ctx) => canIn(ctx, 'appCatalog.offer', 'app'),
+  run: ({ registry }) => registry.edit(new AppCatalogObject()),
 })

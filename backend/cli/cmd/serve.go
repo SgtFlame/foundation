@@ -92,10 +92,12 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/ai/settings"
 	"github.com/SgtFlame/foundation/backend/features/apps"
 	"github.com/SgtFlame/foundation/backend/features/apps/branches"
+	appcatalog "github.com/SgtFlame/foundation/backend/features/apps/catalog"
 	appdiff "github.com/SgtFlame/foundation/backend/features/apps/diff"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
 	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
 	"github.com/SgtFlame/foundation/backend/features/apps/ops"
+	"github.com/SgtFlame/foundation/backend/features/apps/rest/appcataloghandlers"
 	apphandlers "github.com/SgtFlame/foundation/backend/features/apps/rest/apphandlers"
 	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	appimpl "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/impl"
@@ -103,6 +105,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	authznodes "github.com/SgtFlame/foundation/backend/features/authz/nodes"
 	"github.com/SgtFlame/foundation/backend/features/authz/rest/authzhandlers"
+	"github.com/SgtFlame/foundation/backend/features/authz/rest/grouphandlers"
 	authzimpl "github.com/SgtFlame/foundation/backend/features/authz/services/authzservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/chronicle"
 	chroniclecontext "github.com/SgtFlame/foundation/backend/features/chronicle/context"
@@ -468,7 +471,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		if err != nil {
 			return err
 		}
-		if err := db.Migrate(appDB, slices.Concat(identity.Models(), logs.Models(), authz.Models(), secrets.Models())...); err != nil {
+		if err := db.Migrate(appDB, slices.Concat(identity.Models(), logs.Models(), authz.Models(), secrets.Models(), appcatalog.Models())...); err != nil {
 			return err
 		}
 		gdb, err := db.Open(db.WithPath(dbPath), db.WithPassword(dbPassword))
@@ -1244,7 +1247,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		var prefabService prefabservice.Service
 		appDeps = manifests.Deps{Projections: projections, DB: gdb, Prefabs: func() prefabservice.Service { return prefabService }}
 		branchDeps = branches.Deps{Projections: projections}
-		installDeps = installs.Deps{Projections: projections, DB: gdb, Nodes: liveNodeDeps, Roles: policy, Config: configService}
+		installDeps = installs.Deps{Projections: projections, DB: gdb, Nodes: liveNodeDeps, Roles: policy, Config: configService, Offered: wiring.AppOffered} // only offered catalog apps (forge 88a)
 		opsDeps = ops.Deps{Bus: liveBus, Store: projections}
 		appService = appproxy.Use(loc, func() appservice.Service {
 			return appimpl.CreateService(appimpl.WithDeps(func() appimpl.Deps {
@@ -1278,6 +1281,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		defer jobRunner.Close() // before the projections close
 		jobNodeDeps = jobsnodes.Deps{Runner: jobRunner, Store: projections}
 		branchDeps.Outbox = jobRunner.Outbox // a commit's semantic diff job (forge 19d)
+		wiringEnv.FireTrigger = jobRunner.Fire // a changed group's audience sweep (forge 88e)
 		infraOutbox = jobRunner.Outbox       // an apply's step jobs (forge 22f)
 		tenantIDs := func() ([]uint64, error) {
 			ids := []uint64{features.LocalTenantID}
@@ -1368,7 +1372,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			}
 		}
 		// features' own start work, such as seeding library apps (features/wiring)
-		if err := wiring.SeedAll(ctx, wiring.Started{Store: projections, Apps: appService, Bus: liveBus, Tenants: tenantIDs}); err != nil {
+		if err := wiring.SeedAll(ctx, wiring.Started{Store: projections, Apps: appService, Bus: liveBus, Tenants: tenantIDs, Changed: wiring.GrantChanges(nats.Conn())}); err != nil {
 			return err
 		}
 		// Scripted connector types (forge 07d), served in this process too
@@ -1494,6 +1498,10 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		prefabHandler.Register(api, prefabService)
 		appHandler := &apphandlers.AppHandler{}
 		appHandler.Register(api, appService)
+		groupHandler := &grouphandlers.GroupHandler{}
+		groupHandler.Register(api, wiring.Groups())
+		appCatalogHandler := &appcataloghandlers.AppCatalogHandler{}
+		appCatalogHandler.Register(api, wiring.AppCatalog())
 
 		indexHandler := &indexhandlers.IndexHandler{}
 		indexHandler.Register(volumes, indexService)

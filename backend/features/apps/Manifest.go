@@ -169,6 +169,10 @@ type Role struct {
 	// when a child on another agent ends). Only agents holding it are
 	// reached, never others, and each run stays held to the agent's grants.
 	AppRuns bool `json:"appRuns,omitempty"`
+	// ByApp marks a role the app grants itself, on one record (a mailbox's
+	// member), or holds itself, so it is not offered for a group, whose
+	// roles hold on the whole tenant (forge 88c).
+	ByApp bool `json:"byApp,omitempty"`
 }
 
 // Settings become the configuration section app.<id> when the app is
@@ -344,4 +348,13 @@ func (m Manifest) ForGuests(action string) bool {
 		}
 	}
 	return false
+}
+
+// Bundle tells whether the app is only a bundle of others: it
+// requires apps and has no parts of its own (forge 88a). Installed, it has
+// no page, so no icon; its apps have theirs.
+func (m Manifest) Bundle() bool {
+	return len(m.Requires.Apps) > 0 &&
+		len(m.Pages)+len(m.EditorKinds)+len(m.Entities)+len(m.Commands)+len(m.Queries)+len(m.Roles)+
+			len(m.Triggers)+len(m.Connectors)+len(m.Tools)+len(m.Projectors)+len(m.Ephemeral)+len(m.Panels) == 0
 }

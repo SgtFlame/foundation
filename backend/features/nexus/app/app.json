@@ -720,6 +720,7 @@
     {
       "id": "member",
       "title": "Private channel member",
+      "byApp": true,
       "description": "Granted on one private channel by the app to each of its members: sees the channel, its members, messages and reactions; guests hold it too (forge 68c-2)",
       "actions": [
         "entity:nexusChannel.read",
@@ -756,6 +757,7 @@
     {
       "id": "channelAgent",
       "title": "Channel agent",
+      "byApp": true,
       "description": "Granted on one channel by the app to each agent added to it (forge 28m): the agent sees that channel, its members and messages, and posts there; nothing else of the Nexus (it may ask for space memberships, forge 26k-2, but sees none); it edits its own messages, such as an assignment's status message (forge 49b-2); it pins its own messages (forge 49b-2)",
       "agentWarning": "The agent will read every message of this channel and may post in it",
       "actions": [
@@ -787,6 +789,7 @@
     {
       "id": "spaceMember",
       "title": "Space member",
+      "byApp": true,
       "description": "Granted on one space by the app to each of its members (forge 26k-1): sees a private space and its members; guests hold it too (forge 68c-2), and leave it with space.leave (forge 68g-1: the membership's delete rule keeps that to their own)",
       "actions": [
         "entity:nexusSpace.read",
@@ -815,6 +818,7 @@
     {
       "id": "spaceModerator",
       "title": "Space moderator",
+      "byApp": true,
       "description": "Granted on one space by the app to its owner and moderators (forge 26k-1): adds and removes its members, makes channels in it and starts posts in its announcements-only channels; guests hold it too (forge 68c-2)",
       "actions": [
         "entity:nexusSpace.read",
@@ -841,6 +845,7 @@
     {
       "id": "channelGuest",
       "title": "Channel guest",
+      "byApp": true,
       "description": "Granted on one channel by the app to each guest who is a member of it (forge 68d-1): reads the channel, its members, messages, reactions and votes, and sends what their space role allows (posting, replying, reacting, voting, reporting, reading marks and watches); members of the tenant need none",
       "actions": [
         "entity:nexusChannel.read",

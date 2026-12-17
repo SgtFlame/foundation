@@ -7,7 +7,8 @@ import (
 )
 
 // Grants lists the grants on a resource, or of a role: an app role's on
-// the application, a tenant role's within the principal's tenant.
+// the application, a tenant role's within the principal's tenant. On a
+// tenant, what its groups give follows, naming the group (forge 88d).
 func (s *service) Grants(args authzservice.GrantsArgs) authzservice.GrantsResponse {
 	resource, under := args.Resource, args.Under
 	if args.RoleID != 0 {
@@ -30,6 +31,11 @@ func (s *service) Grants(args authzservice.GrantsArgs) authzservice.GrantsRespon
 	if err != nil {
 		return authzservice.GrantsResponse{Common: *internal(args.ServiceArgs, err)}
 	}
+	groups, err := s.pol.GroupGrantsOn(resource)
+	if err != nil {
+		return authzservice.GrantsResponse{Common: *internal(args.ServiceArgs, err)}
+	}
+	grants = append(grants, groups...)
 	if args.RoleID != 0 {
 		kept := grants[:0]
 		for _, g := range grants {

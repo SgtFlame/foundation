@@ -319,6 +319,7 @@
     {
       "id": "pageMember",
       "title": "Member",
+      "byApp": true,
       "description": "Granted on one page: reads and changes it and every page under it, adds subpages and moves them within what is shared",
       "actions": [
         "entity:docsPage.read",
@@ -356,6 +357,7 @@
     {
       "id": "pageCommenter",
       "title": "Commenter",
+      "byApp": true,
       "description": "Granted on one page: reads it and every page under it, comments on them and suggests changes to their text (forge 35b-3)",
       "actions": [
         "entity:docsPage.read",
@@ -377,6 +379,7 @@
     {
       "id": "pageGuest",
       "title": "Guest",
+      "byApp": true,
       "description": "Granted on one page: reads it and every page under it with their comments, and nothing else",
       "actions": [
         "entity:docsPage.read",

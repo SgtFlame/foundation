@@ -1,0 +1,103 @@
+// Package appcataloghandlers is the application catalog over REST, and its
+// lists as live queries (forge 88a).
+package appcataloghandlers
+
+import (
+	"net/http"
+
+	"github.com/SgtFlame/foundation/backend/features/apps/rest/appcatalogdto"
+	"github.com/SgtFlame/foundation/backend/features/apps/services/appcatalogservice"
+	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/rest"
+	"github.com/gin-gonic/gin"
+)
+
+type AppCatalogHandler struct {
+	service appcatalogservice.Service
+}
+
+func (h *AppCatalogHandler) Register(router gin.IRouter, service appcatalogservice.Service) {
+	h.service = service
+
+	group := router.Group("/apps/catalog")
+
+	group.POST("/list", h.List)
+	group.POST("/offers", h.Offers)
+	group.POST("/set-offer", h.SetOffer)
+	group.POST("/offer-tenant", h.OfferTenant)
+	group.POST("/install", h.Install)
+	group.POST("/uninstall", h.Uninstall)
+}
+
+// List handles POST /api/v1/apps/catalog/list.
+func (h *AppCatalogHandler) List(c *gin.Context) {
+	var req appcatalogdto.ListRequest
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	resp := h.service.List(appcatalogservice.ListArgs{ServiceArgs: args, TenantID: req.TenantID})
+	c.JSON(int(resp.Common.Code), appcatalogdto.ListResponse{Status: rest.StatusFrom(resp.Common), Apps: appcatalogdto.ItemsFrom(resp.Apps)})
+}
+
+// Offers handles POST /api/v1/apps/catalog/offers.
+func (h *AppCatalogHandler) Offers(c *gin.Context) {
+	resp := h.service.Offers(appcatalogservice.OffersArgs{ServiceArgs: rest.Args(c)})
+	c.JSON(int(resp.Common.Code), appcatalogdto.OffersResponse{Status: rest.StatusFrom(resp.Common), Apps: appcatalogdto.OffersFrom(resp.Apps)})
+}
+
+// SetOffer handles POST /api/v1/apps/catalog/set-offer.
+func (h *AppCatalogHandler) SetOffer(c *gin.Context) {
+	var req appcatalogdto.SetOfferRequest
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	a, err := req.ToArgs(args)
+	if err != nil {
+		f := args.Fail(http.StatusBadRequest, logging.Code("bad_tenant").Public("A tenant id is not a number").Wrap(err))
+		c.JSON(int(f.Code), rest.StatusFrom(*f))
+		return
+	}
+	resp := h.service.SetOffer(a)
+	c.JSON(int(resp.Common.Code), rest.StatusFrom(resp.Common))
+}
+
+// OfferTenant handles POST /api/v1/apps/catalog/offer-tenant.
+func (h *AppCatalogHandler) OfferTenant(c *gin.Context) {
+	var req appcatalogdto.OfferTenantRequest
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	resp := h.service.OfferTenant(appcatalogservice.OfferTenantArgs{ServiceArgs: args, App: req.App, TenantID: req.TenantID, Offered: req.Offered})
+	c.JSON(int(resp.Common.Code), rest.StatusFrom(resp.Common))
+}
+
+// Install handles POST /api/v1/apps/catalog/install.
+func (h *AppCatalogHandler) Install(c *gin.Context) {
+	var req appcatalogdto.InstallRequest
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	resp := h.service.Install(appcatalogservice.InstallArgs{ServiceArgs: args, App: req.App, TenantID: req.TenantID, Update: req.Update})
+	if resp.Installed == nil {
+		resp.Installed = []string{}
+	}
+	c.JSON(int(resp.Common.Code), appcatalogdto.InstallResponse{Status: rest.StatusFrom(resp.Common), Installed: resp.Installed})
+}
+
+// Uninstall handles POST /api/v1/apps/catalog/uninstall.
+func (h *AppCatalogHandler) Uninstall(c *gin.Context) {
+	var req appcatalogdto.UninstallRequest
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	resp := h.service.Uninstall(appcatalogservice.UninstallArgs{ServiceArgs: args, App: req.App, TenantID: req.TenantID, WithApps: req.WithApps})
+	if resp.Uninstalled == nil {
+		resp.Uninstalled = []string{}
+	}
+	c.JSON(int(resp.Common.Code), appcatalogdto.UninstallResponse{Status: rest.StatusFrom(resp.Common), Uninstalled: resp.Uninstalled})
+}

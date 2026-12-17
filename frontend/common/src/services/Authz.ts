@@ -58,6 +58,10 @@ export interface Grant {
   grantedBy: string
   createdAt: string
   expiresAt?: string
+  // The group that gives it, and as which of its roles; id is then '0' (forge 88c)
+  groupId?: string
+  group?: string
+  groupRole?: string
 }
 
 export interface Held {

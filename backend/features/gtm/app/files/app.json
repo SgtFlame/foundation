@@ -340,6 +340,7 @@
     {
       "id": "planReader",
       "title": "Plan reader",
+      "byApp": true,
       "description": "Granted on one plan (forge 62m-2c): reads that plan and its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions, and changes none of them. The plan's page keeper holds it.",
       "actions": [
         "entity:gtmPlan.read",
@@ -374,6 +375,7 @@
     {
       "id": "lifecycleKeeper",
       "title": "Lifecycle keeper",
+      "byApp": true,
       "description": "Held by the Go to market app itself (forge 62b-1, 62b-4) so its triggers can read new contacts, companies, deals, activities and form submissions, keep marketing profiles, sign-ups' consents and lead scores, and score fit against the segments; grant it to no one",
       "actions": [
         "entity:crmContact.read",
@@ -396,6 +398,7 @@
     {
       "id": "bookingKeeper",
       "title": "Booking keeper",
+      "byApp": true,
       "description": "Held by the Go to market app itself (forge 62g-1) so booking pages can read the reps' calendars, occurrences and working hours, put a booked meeting on the rep's calendar and make the visitor's contact and deal; grant it to no one",
       "actions": [
         "entity:calCalendar.read",
@@ -418,6 +421,7 @@
     {
       "id": "sequenceSender",
       "title": "Sequence sender",
+      "byApp": true,
       "description": "Held by the Go to market app itself (forge 62e-2, 62e-3) so it can send sequence emails from the reps' mailboxes, check consent and suppressions again before each, keep each enrollment's thread, read replies, take contacts out, record their opt-outs and enroll them again after a not-now; grant it to no one",
       "actions": [
         "entity:gtmSequenceSend.*",
@@ -446,6 +450,7 @@
     {
       "id": "sdr",
       "title": "SDR agent",
+      "byApp": true,
       "description": "Granted by the Go to market app to a sequence's SDR agent on that sequence (forge 62e-4): reads the sequence, its enrollments and emails and writes drafts of its emails; grant it to no one",
       "actions": [
         "entity:gtmSequence.read",
@@ -465,6 +470,7 @@
     {
       "id": "sequenceRunner",
       "title": "Sequence runner",
+      "byApp": true,
       "description": "Granted by the Go to market app to a sequence's own workflow agent on that sequence (forge 62l-3): reads the sequence, its enrollments and SDR agent and queues its emails, whoever published it; grant it to no one",
       "actions": [
         "entity:gtmSequence.read",
@@ -484,6 +490,7 @@
     {
       "id": "revenueKeeper",
       "title": "Revenue keeper",
+      "byApp": true,
       "description": "Held by the Go to market app itself (forge 62i-1) so it can read billing's subscriptions and settings and keep each one's MRR and movements; grant it to no one",
       "agentWarning": "A Revenue keeper reads every billing subscription",
       "actions": [
@@ -497,6 +504,7 @@
     {
       "id": "adSpendKeeper",
       "title": "Ad spend keeper",
+      "byApp": true,
       "description": "Held by the Go to market app itself (forge 62j-6) so it can read its ad accounts' spend through their connections and keep it as gtmAdSpend days; grant it to no one",
       "agentWarning": "An Ad spend keeper reads every ad account's spend",
       "actions": [
@@ -509,6 +517,7 @@
     {
       "id": "joinKeeper",
       "title": "Join keeper",
+      "byApp": true,
       "description": "Held by the Go to market app itself (forge 68u-1) so it can record joins to Nexus spaces from landing pages, make or match their CRM contacts, keep their join touches and record the consent topics they ticked; grant it to no one",
       "actions": [
         "entity:gtmJoin.*",

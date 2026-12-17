@@ -27,6 +27,7 @@ import {
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import ToolbarAction from '../../components/folders/ToolbarAction.tsx'
+import PersonAccess from '../tenants/groups/PersonAccess.tsx'
 import { Logs, type UserLevel } from '../../services/Logs.ts'
 import { Tenants, type TenantSummary } from '../../services/Tenants.ts'
 import { Users, type UserSummary } from '../../services/Users.ts'
@@ -143,7 +144,8 @@ function UserDialog({
 }
 
 // Administration › Users: every user with their flags and tenants, and
-// full logging for one user (debug for 24 hours).
+// full logging for one user (debug for 24 hours). Access shows a user's
+// groups and what they can use in each tenant (forge 88d).
 function UsersEditor() {
   const s = useSession()
   const [users, setUsers] = useState<UserSummary[]>([])
@@ -151,6 +153,7 @@ function UsersEditor() {
   const [levels, setLevels] = useState<UserLevel[]>([])
   const [error, setError] = useState<string>()
   const [editing, setEditing] = useState<UserSummary | 'new'>()
+  const [person, setPerson] = useState<UserSummary>()
   const fail = useCallback((err: unknown) => setError((err as Error).message), [])
 
   const load = useCallback(() => {
@@ -226,7 +229,10 @@ function UsersEditor() {
                       />
                     </Tooltip>
                   </TableCell>
-                  <TableCell align="right">
+                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                    <Button size="small" aria-label={`Access of ${u.username}`} onClick={() => setPerson(u)}>
+                      Access
+                    </Button>
                     <IconButton size="small" aria-label={`Edit ${u.username}`} onClick={() => setEditing(u)}>
                       <EditIcon fontSize="small" />
                     </IconButton>
@@ -237,6 +243,14 @@ function UsersEditor() {
           </TableBody>
         </Table>
       </TableContainer>
+      {person && (
+        <PersonAccess
+          person={{ id: person.id, name: person.displayName }}
+          tenants={tenants.filter((t) => person.tenantIds.includes(t.id))}
+          everything={person.superAdmin}
+          onClose={() => setPerson(undefined)}
+        />
+      )}
       {editing && (
         <UserDialog
           user={editing === 'new' ? undefined : editing}

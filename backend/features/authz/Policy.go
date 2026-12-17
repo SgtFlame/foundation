@@ -30,6 +30,10 @@ type Policy struct {
 	grants map[grantee][]RoleGrant
 	roles  map[uint64]Role
 	warned map[string]bool // unknown actions already logged
+	gen    uint64          // counts the changes, so a read begun before one is not kept
+
+	watches   map[features.Principal]*accessWatch // whose access is watched (WatchAccess)
+	comparing bool                                // a comparison of them is due
 }
 
 // grantee is whose grants are cached: a user's, or an agent's.
@@ -71,6 +75,8 @@ func (pol *Policy) drop() {
 	defer pol.mu.Unlock()
 	pol.grants = map[grantee][]RoleGrant{}
 	pol.roles = nil
+	pol.gen++
+	pol.compareSoon()
 }
 
 // Roles is every role by ID: the built-in ones and every tenant's custom
@@ -99,7 +105,7 @@ func (pol *Policy) Roles() (map[uint64]Role, error) {
 // RoleFrom is a custom role as a Role.
 func RoleFrom(c CustomRole) Role {
 	r := Role{ID: c.ID, Name: c.Name, Description: c.Description, Scope: OnTenant, TenantID: c.TenantID, Revision: c.Revision, Permissions: []string{},
-		App: c.AppID, AppRole: c.AppRole, AgentWarning: c.AgentWarning, Guests: c.Guests, Members: c.Members, AppRuns: c.AppRuns}
+		App: c.AppID, AppRole: c.AppRole, AgentWarning: c.AgentWarning, Guests: c.Guests, Members: c.Members, AppRuns: c.AppRuns, ByApp: c.ByApp}
 	_ = json.Unmarshal([]byte(c.Permissions), &r.Permissions)
 	if c.Rules != "" {
 		_ = json.Unmarshal([]byte(c.Rules), &r.Rules)
@@ -119,9 +125,43 @@ func (pol *Policy) GrantsOfAgent(agent uint64) ([]RoleGrant, error) {
 	return pol.grantsOf(grantee{agent: true, id: agent})
 }
 
+// groupsOf is the groups a user is in, each a grant naming the group and
+// their role in it.
+func (pol *Policy) groupsOf(user uint64) ([]RoleGrant, error) {
+	all, err := pol.remembered(grantee{id: user})
+	if err != nil {
+		return nil, err
+	}
+	var out []RoleGrant
+	for _, g := range all {
+		if g.RoleID == 0 {
+			out = append(out, g)
+		}
+	}
+	return out, nil
+}
+
 func (pol *Policy) grantsOf(who grantee) ([]RoleGrant, error) {
+	cached, err := pol.remembered(who)
+	if err != nil {
+		return nil, err
+	}
+	now := pol.now()
+	out := make([]RoleGrant, 0, len(cached))
+	for _, g := range cached {
+		if g.RoleID != 0 && (g.ExpiresAt == nil || g.ExpiresAt.After(now)) {
+			out = append(out, g)
+		}
+	}
+	return out, nil
+}
+
+// remembered is what the source gives for a grantee, read once until
+// something changes.
+func (pol *Policy) remembered(who grantee) ([]RoleGrant, error) {
 	pol.mu.Lock()
 	cached, ok := pol.grants[who]
+	gen := pol.gen
 	pol.mu.Unlock()
 	if !ok {
 		rows, err := pol.source.Grants(context.Background(), who.agent, who.id)
@@ -129,18 +169,13 @@ func (pol *Policy) grantsOf(who grantee) ([]RoleGrant, error) {
 			return nil, err
 		}
 		pol.mu.Lock()
-		pol.grants[who] = rows
+		if pol.gen == gen {
+			pol.grants[who] = rows
+		}
 		pol.mu.Unlock()
 		cached = rows
 	}
-	now := pol.now()
-	out := make([]RoleGrant, 0, len(cached))
-	for _, g := range cached {
-		if g.ExpiresAt == nil || g.ExpiresAt.After(now) {
-			out = append(out, g)
-		}
-	}
-	return out, nil
+	return cached, nil
 }
 
 // Decide is Check against this policy.
@@ -224,7 +259,9 @@ func (pol *Policy) decide(ctx context.Context, p features.Principal, action, res
 		if allowing[0].Record != "" {
 			reason += " (its rows rules decide which records)"
 		}
-		if g.GrantedBy == 0 {
+		if g.GroupID != 0 {
+			reason += fmt.Sprintf(" by the group %s (as %s)", g.Group, g.GroupRole)
+		} else if g.GrantedBy == 0 {
 			reason += " by the system"
 		} else {
 			reason += " by user " + strconv.FormatUint(g.GrantedBy, 10)

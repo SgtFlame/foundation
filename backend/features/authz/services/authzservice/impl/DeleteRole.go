@@ -37,6 +37,9 @@ func (s *service) DeleteRole(args authzservice.DeleteRoleArgs) authzservice.Dele
 				return err
 			}
 		}
+		if err := authz.ForgetRole(tx, row.ID); err != nil {
+			return err
+		}
 		return tx.Delete(&row).Error
 	})
 	s.pol.Changed()
