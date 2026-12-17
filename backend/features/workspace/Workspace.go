@@ -1,7 +1,8 @@
 // Package workspace keeps a person's workspaces (forge 16a,
 // documentation/Workspaces.md): contexts a person switches between, each
 // holding the open editors and their layout (16b), the active Volumes and
-// Chronicle entries (16c) and the chats that belong to it (16d).
+// Chronicle entries (16c), the chats that belong to it (16d) and the
+// favorites at the top of the main menu and how the menu is shown (89).
 //
 // A workspace is CQRS state on the live core, on its own area (stream
 // EVT_<tenant>_ws), changed only by the workspace.* commands and read by
@@ -82,8 +83,14 @@ type Workspace struct {
 	// parts that write them define.
 	Layout  json.RawMessage `json:"layout,omitempty"`
 	Context json.RawMessage `json:"context,omitempty"`
-	// Version is raised by every change: workspace.update names the one it
-	// read.
+	// Favorites are at the top of the main menu while this workspace shows
+	// (forge 89b), changed by workspace.favorite.
+	Favorites []Favorite `json:"favorites,omitempty"`
+	// Menu is how the main menu is shown (forge 89a), changed by
+	// workspace.menu; nil until the person changes it.
+	Menu *Menu `json:"menu,omitempty"`
+	// Version is raised by every change but the favorites' and the menu's:
+	// workspace.update names the one it read.
 	Version   uint64    `json:"version"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
@@ -165,6 +172,8 @@ type change struct {
 	Position  int             `json:"position,omitempty"`
 	Layout    json.RawMessage `json:"layout,omitempty"`
 	Context   json.RawMessage `json:"context,omitempty"`
+	Favorites *[]Favorite     `json:"favorites,omitempty"`
+	Menu      *Menu           `json:"menu,omitempty"`
 }
 
 // fold is the workspace.workspaces projector's fold.
@@ -197,6 +206,18 @@ func fold(f live.Fold) (json.RawMessage, error) {
 		if c.Context != nil {
 			w.Context = c.Context
 		}
+	case EventFavorites:
+		if c.Favorites != nil {
+			w.Favorites = *c.Favorites
+		}
+		w.UpdatedAt = f.Event.Time
+		return json.Marshal(w)
+	case EventMenu:
+		if c.Menu != nil {
+			w.Menu = c.Menu
+		}
+		w.UpdatedAt = f.Event.Time
+		return json.Marshal(w)
 	case EventDeleted:
 		return nil, nil
 	default:
@@ -232,7 +253,7 @@ func checkName(name, self string, others []Workspace) (string, []live.Problem) {
 // NewID is a new workspace's id.
 func NewID() string { return "w" + strconv.FormatUint(features.NewTSID(), 10) }
 
-const describeFields = `{id, name, isDefault, position, layout, context, version, createdAt, updatedAt}`
+const describeFields = `{id, name, isDefault, position, layout, context, favorites, menu, version, createdAt, updatedAt}`
 
 // Contribute registers the projector, the workspace.* commands, the
 // workspace.list query and the workspace.list tool; deps returns their
@@ -301,7 +322,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 
 	register(live.Command{
 		Descriptor: extensions.Descriptor{ID: "workspace.create"}, Title: "Make a workspace",
-		Description: "Makes a workspace of yours, after the others in the Workspaces menu. With from, it duplicates that workspace's open editors and active Volumes and Chronicle entries. It does not switch to it: in the chat, switch with workspace.switch.",
+		Description: "Makes a workspace of yours, after the others in the Workspaces menu. With from, it duplicates that workspace's open editors, active Volumes and Chronicle entries, favorites and menu. It does not switch to it: in the chat, switch with workspace.switch.",
 		Args: json.RawMessage(`{"type":"object","properties":{
   "name":{"type":"string","description":"What the Workspaces menu calls it, unique among yours, at most 60 characters, e.g. Support"},
   "from":{"type":"string","description":"The id of a workspace of yours to duplicate"}},"required":["name"]}`),
@@ -343,7 +364,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			if err := json.Unmarshal(raw, &from); err != nil {
 				return nil, problem("", "args.from", err.Error(), "")
 			}
-			w.Layout, w.Context = from.Layout, from.Context
+			w.Layout, w.Context, w.Favorites, w.Menu = from.Layout, from.Context, from.Favorites, from.Menu
 		}
 		return []live.NewEvent{{Type: EventAdded, Data: change{Workspace: &w}}}, nil
 	})
@@ -483,6 +504,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		}
 		return []live.NewEvent{{Type: EventUpdated, Data: change{Layout: a.Layout, Context: a.Context}}}, nil
 	})
+
+	contributeMenu(register, missing)
 
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "workspace.list", Source: source}, Title: "Your workspaces",

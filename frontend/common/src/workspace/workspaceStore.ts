@@ -131,7 +131,7 @@ export const workspaces = {
     return true
   },
 
-  // Makes a workspace (a copy of from's layout and context when given) and
+  // Makes a workspace (a copy of from's layout, context, favorites and menu when given) and
   // resolves with its id; the id is made here, so a resend makes one
   async create(name: string, from?: string): Promise<string> {
     const id = `w${newRecordId()}`

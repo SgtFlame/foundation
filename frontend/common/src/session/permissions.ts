@@ -145,7 +145,7 @@ export function useCan(): Can {
   return (action, resource) => can(p, user, action, resource ?? tenant)
 }
 
-// canIn reads a contribution context's can (the Editors view passes
+// canIn reads a contribution context's can (the main menu passes
 // useCan's): whether a command's when() should show it
 export function canIn(ctx: Record<string, unknown>, action: string, resource?: string): boolean {
   return typeof ctx.can === 'function' && (ctx.can as Can)(action, resource)

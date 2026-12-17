@@ -12,10 +12,10 @@ import { contextViewId } from './chatFocus.ts'
 extensions.contribute(sideViews, {
   id: contextViewId,
   source: 'chronicle',
-  order: 200,
+  order: 115,
   title: 'Context',
   icon: AutoStoriesIcon,
-  width: 300,
+  section: 'AgentOS',
   component: lazy(() => import('./ContextView.tsx')),
 })
 

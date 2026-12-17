@@ -10,6 +10,8 @@ export interface Workspace {
   position: number
   layout?: unknown
   context?: unknown
+  favorites?: unknown // read through useFavorites (forge 89b)
+  menu?: unknown // through useMenuState (forge 89a)
   version: number
   createdAt?: string
   updatedAt?: string

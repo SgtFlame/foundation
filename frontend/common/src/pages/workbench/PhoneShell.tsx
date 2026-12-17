@@ -1,5 +1,5 @@
 // The workbench on a phone (forge 87a-3): one editor at a time, full
-// screen, under a top bar whose menu opens the side views as a drawer and
+// screen, under a top bar whose menu button opens the main menu as a drawer and
 // whose tabs menu switches between (and closes) the open editors. The
 // layout's model is the same one the desktop draws, so opening an editor
 // anywhere opens it here; nothing about the phone is saved in the
@@ -14,7 +14,7 @@ import { TabNode, TabSetNode, type Model } from 'flexlayout-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChatObject } from '../../editors/chat/ChatObject.ts'
 import type { EditorRegistry } from './EditorRegistry.ts'
-import SideBar from './SideBar.tsx'
+import MainMenu from './MainMenu.tsx'
 
 interface Open {
   node: TabNode
@@ -82,7 +82,7 @@ function PhoneShell({ model, registry, factory }: { model: Model; registry: Edit
       </Menu>
       <Drawer open={drawer} onClose={() => setDrawer(false)} slotProps={{ paper: { sx: { width: '92vw', maxWidth: 420 } } }}>
         <Box sx={{ display: 'flex', height: '100%' }}>
-          <SideBar registry={registry} wide />
+          <MainMenu registry={registry} wide />
         </Box>
       </Drawer>
       {/* Every open editor stays mounted, the front one shown */}

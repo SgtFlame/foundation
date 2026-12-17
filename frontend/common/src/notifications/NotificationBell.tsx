@@ -1,4 +1,4 @@
-// The notification centre (forge 26e-2): a bell in the side bar with the
+// The notification centre (forge 26e-2): a bell in the main menu with the
 // caller's unread count (notifications.count), a panel of their latest
 // notifications (notifications.mine), a toast for each new one while the
 // tab is shown and, once allowed, a browser notification while it is
@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import {
-  Badge, Box, Button, IconButton, List, ListItemButton, ListItemText, Popover, Snackbar, Stack, Tooltip, Typography,
+  Badge, Box, Button, List, ListItemButton, ListItemText, Popover, Snackbar, Stack, Tooltip, Typography,
 } from '@mui/material'
 import NotificationsIcon from '@mui/icons-material/Notifications'
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone'
@@ -20,6 +20,7 @@ import { live } from '../live/LiveConnection.ts'
 import { useQuery } from '../live/useQuery.ts'
 import { log } from '../logging/Logger.ts'
 import { openWorkbenchLink } from '../workbench/links.ts'
+import { MenuButton } from '../workbench/MenuButton.tsx'
 import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
 import { ago, countOf, deliver, fresh, quiet, released, type Notification } from './notificationText.ts'
 import { useStatusOf } from '../people/availabilityStore.ts'
@@ -32,7 +33,7 @@ function browserAllows(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window && window.Notification.permission === 'granted'
 }
 
-function NotificationBell({ registry }: { registry: EditorRegistry }) {
+function NotificationBell({ registry, collapsed }: { registry: EditorRegistry; collapsed?: boolean }) {
   const count = countOf(useQuery<unknown>('notifications.count', {}).data)
   const mine = useQuery<{ records?: Notification[] }>('notifications.mine', { limit: 30 })
   const list = mine.data?.records ?? []
@@ -139,13 +140,19 @@ function NotificationBell({ registry }: { registry: EditorRegistry }) {
 
   return (
     <>
-      <Tooltip title={(paused ? 'Notifications paused. ' : '') + (count > 0 ? `${count} unread notification${count === 1 ? '' : 's'}` : 'Notifications')} placement="right">
-        <IconButton aria-label="Notifications" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 0, color: count > 0 ? 'text.primary' : 'text.secondary' }}>
-          <Badge badgeContent={count} color={paused ? 'default' : 'primary'} max={99}>
-            {paused ? <NotificationsPausedIcon /> : count > 0 ? <NotificationsIcon /> : <NotificationsNoneIcon />}
-          </Badge>
-        </IconButton>
-      </Tooltip>
+      <MenuButton
+        name="Notifications"
+        label="Notifications"
+        tooltip={(paused ? 'Notifications paused. ' : '') + (count > 0 ? `${count} unread notification${count === 1 ? '' : 's'}` : 'Notifications')}
+        popup="dialog"
+        collapsed={collapsed}
+        color={count > 0 ? 'text.primary' : 'text.secondary'}
+        onClick={(e) => setAnchor(e.currentTarget)}
+      >
+        <Badge badgeContent={count} color={paused ? 'default' : 'primary'} max={99}>
+          {paused ? <NotificationsPausedIcon /> : count > 0 ? <NotificationsIcon /> : <NotificationsNoneIcon />}
+        </Badge>
+      </MenuButton>
       <Popover open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'center', horizontal: 'right' }} transformOrigin={{ vertical: 'center', horizontal: 'left' }}>
         <Box sx={{ width: 360, maxHeight: 520, display: 'flex', flexDirection: 'column' }} role="region" aria-label="Notifications">
           <Stack direction="row" sx={{ alignItems: 'center', px: 2, py: 1, borderBottom: 1, borderColor: 'divider' }}>

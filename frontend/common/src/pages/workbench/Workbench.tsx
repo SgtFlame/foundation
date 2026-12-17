@@ -23,7 +23,7 @@ import { useWorkspace, workspaces } from '../../workspace/workspaceStore.ts'
 import { bordersJson, syncBorders } from './borders.ts'
 import { createFactory } from './ComponentFactory.tsx'
 import { EditorRegistry } from './EditorRegistry.ts'
-import SideBar from './SideBar.tsx'
+import MainMenu from './MainMenu.tsx'
 import PhoneShell from './PhoneShell.tsx'
 import { useFormFactor } from '../../ui/formFactor.ts'
 
@@ -300,7 +300,7 @@ function Workbench() {
           <PhoneShell model={model} registry={registry} factory={factory} />
         ) : (
           <>
-            <SideBar registry={registry} />
+            <MainMenu registry={registry} />
             <div style={{ position: 'relative', flexGrow: 1 }}>
               <Layout model={model} factory={factory} />
             </div>

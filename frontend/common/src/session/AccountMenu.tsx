@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Avatar, Divider, IconButton, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, Tooltip } from '@mui/material'
+import { Avatar, Divider, ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem } from '@mui/material'
 import CheckIcon from '@mui/icons-material/Check'
 import LogoutIcon from '@mui/icons-material/Logout'
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts'
@@ -9,6 +9,7 @@ import { session, useSession } from './session.ts'
 import { AccountObject } from '../editors/account/AccountObject.ts'
 import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
 import { log } from '../logging/Logger.ts'
+import { MenuButton } from '../workbench/MenuButton.tsx'
 import { useStatusMenu } from '../people/StatusMenu.tsx'
 import { WithStatus } from '../people/StatusDot.tsx'
 import { EntityProfile, useAvailability, useMyProfile, usePeopleSync } from '../people/usePeople.ts'
@@ -21,11 +22,11 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?'
 }
 
-// The account button at the bottom of the side bar: who is signed in, the
+// The account button at the bottom of the main menu: who is signed in, the
 // tenant switcher, the account page and signing out. In single-user mode it
 // offers setting up accounts. With the People app (forge 26l-3a) it shows
 // the person's status dot and picture and sets their status.
-function AccountMenu({ registry }: { registry: EditorRegistry }) {
+function AccountMenu({ registry, collapsed }: { registry: EditorRegistry; collapsed?: boolean }) {
   const s = useSession()
   const navigate = useNavigate()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -52,17 +53,15 @@ function AccountMenu({ registry }: { registry: EditorRegistry }) {
 
   return (
     <>
-      <Tooltip title={title} placement="right">
-        <IconButton aria-label={`Account: ${title}`} aria-haspopup="menu" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: 0 }}>
-          {account ? (
-            <WithStatus state={mine?.state} label={mine?.label}>
-              <Avatar src={picture} sx={{ width: 26, height: 26, fontSize: 12 }}>{initials(account.user.displayName)}</Avatar>
-            </WithStatus>
-          ) : (
-            <PersonIcon />
-          )}
-        </IconButton>
-      </Tooltip>
+      <MenuButton name={`Account: ${title}`} label={account?.user.displayName ?? 'Single-user mode'} tooltip={title} popup="menu" collapsed={collapsed} onClick={(e) => setAnchor(e.currentTarget)}>
+        {account ? (
+          <WithStatus state={mine?.state} label={mine?.label}>
+            <Avatar src={picture} sx={{ width: 26, height: 26, fontSize: 12 }}>{initials(account.user.displayName)}</Avatar>
+          </WithStatus>
+        ) : (
+          <PersonIcon />
+        )}
+      </MenuButton>
       <Menu anchorEl={anchor} open={!!anchor} onClose={close} anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}>
         {account ? (
           [

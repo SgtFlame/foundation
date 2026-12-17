@@ -90,7 +90,7 @@ Decided while building:
 - `layout` is `{format: 1, layout: <flexlayout row>}`: the main area's rows, tabsets, weights, the active tabset and each tabset's selected tab (`workspace/layout.ts`, `layoutToSave`).
 - Only **restorable** tabs are kept: app editor kinds, and editors with `restorable: true`. A tabset left empty, and a row left empty, are removed. A tabset's selected tab stays selected when kept; otherwise the tab now in its place is selected.
 - Border tabs and their open state are not part of a workspace. They are contributions, the same in every workspace.
-- The side bar's open and collapsed views stay per browser.
+- The main menu's state is the workspace's own since forge 89 ([below](#built-in-forge-89)), not part of the layout.
 
 ### In the browser
 - **`Workbench.tsx`** holds the model in state. `EditorRegistry.setModel` swaps it under the same registry, so editors keep the registry they were given.
@@ -237,3 +237,13 @@ Decided while building:
 
 ![Show in… on a Support chat, Default ticked](../../forge/documentation/images/workspace-chats-show-in.png)
 ![Default's Chat tab: its own chat and one shown from Support](../../forge/documentation/images/workspace-chats-default.png)
+
+## Built in forge 89
+Each workspace has its own favorites and its own state of the main menu (forge `MainMenu.md`, 2026-12-17).
+
+- **`workspace.favorite {action, link, title?, icon?, position?}`** adds, removes or moves one favorite. Favorites are told apart by `link`: adding one already there, or removing or moving one that is not, changes nothing. At most 100 (`too_many_favorites`); a link of another form is `bad_favorite`.
+- **`workspace.menu {collapsed?, open?}`** sets whether the menu is collapsed and which sections the person opened or closed; what is left out stays.
+- **Neither needs a version, and neither raises `Version`.** Each changes one thing, so two windows cannot undo each other, and a layout or context save under way does not become `stale_workspace`.
+- Neither is a tool, an op or activity. *Duplicate* copies both.
+- **In the browser**: `favorites/useFavorites.ts` and `workspace/menuStore.ts` (`useMenuState()`). A window set to *Don't save this window* keeps its menu to itself, but shares the favorites. The last menu is kept in `localStorage` only so a reload draws it at once. The side view open in the menu's place is the browser's alone, and a switch closes it.
+- Tested by `TestFavorites`, `TestMenu` and forge's walk `walks/089.json`.
