@@ -30,14 +30,16 @@ package wiring
 
 import (
 	"context"
-	"github.com/SgtFlame/foundation/backend/features/config"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 
+	foundation "github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/ai/providers"
 	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
+	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/config"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
@@ -48,11 +50,13 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
+	"github.com/SgtFlame/foundation/backend/features/logging"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/services"
 	"github.com/SgtFlame/foundation/backend/features/usage"
 	"github.com/gin-gonic/gin"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -81,6 +85,12 @@ type Feature struct {
 	// must be idempotent, since every process runs it at every start
 	// (forge 30c; serve calls SeedAll).
 	Seed func(ctx context.Context, s Started) error
+	// SeedTenant seeds one tenant (optional), such as with a library app
+	// every tenant has: at each start for every tenant but the global one,
+	// before Seed, and for a tenant created later when it is created. It
+	// must be idempotent, as Seed. One tenant's failure is logged and
+	// leaves the others and the server running.
+	SeedTenant func(ctx context.Context, s Started, tenant uint64) error
 	// Routes adds the feature's public routes, outside /api/v1 and its
 	// session (optional; forge 45b: the public forms at /f/). serve calls
 	// RoutesAll on the root router once the services are made.
@@ -93,6 +103,9 @@ type Started struct {
 	Apps    appservice.Service
 	Bus     *bus.Bus
 	Tenants func() ([]uint64, error)
+	// Changed tells, until ctx ends, that the tenants may have changed; nil
+	// where tenants created later are not followed.
+	Changed func(ctx context.Context) (<-chan struct{}, error)
 }
 
 // Env is what a feature's contributions may read from the server. Its fields
@@ -321,17 +334,104 @@ func Adapters(o *adapter.Options) {
 	}
 }
 
-// SeedAll runs every registered feature's Seed, in name order.
+// SeedAll runs every registered feature's SeedTenant for each tenant and
+// its Seed, in name order, then seeds the tenants created later as they
+// are, until ctx ends.
 func SeedAll(ctx context.Context, s Started) error {
-	for _, f := range Features() {
-		if f.Seed == nil {
-			continue
-		}
-		if err := f.Seed(ctx, s); err != nil {
+	var changed <-chan struct{}
+	if s.Changed != nil {
+		c, err := s.Changed(ctx) // before the tenants are read, so none is missed
+		if err != nil {
 			return err
 		}
+		changed = c
 	}
+	ids, err := s.Tenants()
+	if err != nil {
+		return err
+	}
+	seeded := map[uint64]bool{foundation.GlobalTenantID: true}
+	failed := map[uint64]bool{}
+	for _, f := range Features() {
+		if f.SeedTenant != nil {
+			for _, t := range ids {
+				if !seeded[t] && !seedTenant(ctx, f, s, t) {
+					failed[t] = true
+				}
+			}
+		}
+		if f.Seed != nil {
+			if err := f.Seed(ctx, s); err != nil {
+				return err
+			}
+		}
+	}
+	if changed == nil {
+		return nil
+	}
+	for _, t := range ids {
+		seeded[t] = !failed[t]
+	}
+	go func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case _, ok := <-changed:
+				if !ok {
+					return
+				}
+			}
+			ids, err := s.Tenants()
+			if err != nil {
+				logging.In("wiring").Error(ctx, err, "cannot read the tenants to seed the new ones")
+				continue
+			}
+			for _, t := range ids {
+				if seeded[t] {
+					continue
+				}
+				done := true
+				for _, f := range Features() {
+					if f.SeedTenant != nil && !seedTenant(ctx, f, s, t) {
+						done = false // tried again at the next change
+					}
+				}
+				seeded[t] = done
+			}
+		}
+	}()
 	return nil
+}
+
+func seedTenant(ctx context.Context, f Feature, s Started, tenant uint64) bool {
+	if err := f.SeedTenant(ctx, s, tenant); err != nil {
+		if ctx.Err() == nil {
+			logging.In(f.Name).Error(ctx, err, "cannot seed tenant %d", tenant)
+		}
+		return false
+	}
+	return true
+}
+
+// GrantChanges is Started.Changed over the announcement authz makes of
+// every change of grants, which creating a tenant is (its creator becomes
+// its Owner; identity.Changed).
+func GrantChanges(nc *nats.Conn) func(ctx context.Context) (<-chan struct{}, error) {
+	return func(ctx context.Context) (<-chan struct{}, error) {
+		out := make(chan struct{}, 1)
+		sub, err := nc.Subscribe(authz.ChangedSubject, func(*nats.Msg) {
+			select {
+			case out <- struct{}{}:
+			default:
+			}
+		})
+		if err != nil {
+			return nil, logging.In("wiring").Wrap(err)
+		}
+		context.AfterFunc(ctx, func() { _ = sub.Unsubscribe() })
+		return out, nil
+	}
 }
 
 // RoutesAll adds every feature's public routes to router, in name order.

@@ -1370,7 +1370,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			}
 		}
 		// features' own start work, such as seeding library apps (features/wiring)
-		if err := wiring.SeedAll(ctx, wiring.Started{Store: projections, Apps: appService, Bus: liveBus, Tenants: tenantIDs}); err != nil {
+		if err := wiring.SeedAll(ctx, wiring.Started{Store: projections, Apps: appService, Bus: liveBus, Tenants: tenantIDs, Changed: wiring.GrantChanges(nats.Conn())}); err != nil {
 			return err
 		}
 		// Scripted connector types (forge 07d), served in this process too

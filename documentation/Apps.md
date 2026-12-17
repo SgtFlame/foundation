@@ -845,6 +845,7 @@ Which applications a deployment has, which tenants each is offered to, and insta
 - **`app.install`** asks `installs.Deps.Offered` and refuses a package the tenant is not offered; apps a tenant made itself need no offer, and the service principal (seeding, the catalog) is not asked.
 - **Bundles**: an app that requires apps and has no parts of its own (`Manifest.Bundle`). It has no page, so the workbench shows no icon for it; its apps have theirs. An offer of it is an offer of its apps (`OfferedWith`). Uninstalling it leaves them unless `WithApps`, which takes out those nothing else requires.
 - **REST** `/api/v1/apps/catalog/{list,offers,set-offer,offer-tenant,install,uninstall}`; live queries `apps.tenant {tenant}` and `apps.offers`, sent again on `svc.appcatalog.changed` and on the tenant's installs.
+- **Base apps of a new tenant**: a library app every tenant has is seeded by its feature's `SeedTenant` (`wiring.Feature`), not by looping over the tenants in `Seed`: `wiring.SeedAll` runs it for every tenant at the start and, following authz's change announcement (`wiring.GrantChanges`), for a tenant created later (`TestSeedsTenantsCreatedLater`). `Seed` stays for work done once per process.
 - **Browser**: Administration › Tenants has *Members* and *Applications* tabs; Administration › *Application catalog* sets every app's offer.
 
 Offers and installs of the catalog are audited (`offer`, `withdraw`, `install`, `update`, `uninstall`) but are outside the operation log, so they have no undo.
