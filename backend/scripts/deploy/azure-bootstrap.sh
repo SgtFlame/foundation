@@ -30,8 +30,11 @@
 # secret), --rotate (a new service principal secret).
 #
 # The hosts the connection makes (forge 23d-3): --ports LIST (the security
-# group's inbound ports, default 22/tcp,80/tcp,443/tcp,51820/udp: SSH until
-# the VPN works, HTTP and HTTPS for nginx, WireGuard), --disk-type TYPE
+# group's inbound ports, default the last run's, at first
+# 22/tcp,80/tcp,443/tcp,51820/udp: SSH until the VPN works, HTTP and HTTPS
+# for nginx, WireGuard), --ssh closed|open (drops 22/tcp from those ports,
+# or adds it back: close it only once SSH over WireGuard works, then run
+# infra deploy, which applies the change), --disk-type TYPE
 # (default StandardSSD_LRS) and --disk-size GB (default 128); they run as
 # the unseal identity. --dns-zone NAME (repeatable, e.g. trafnoai.com)
 # makes an Azure DNS zone in the core group and prints the name servers to
@@ -43,7 +46,7 @@ source "$here/lib.sh"
 
 server=http://localhost:8080 admin="" subscription="" location=westus2 prefix=axiom key_vault=""
 connection=Azure connect_cmd="foundation infra connect" alert_email="" budget=100 no_budget=""
-state="" rotate="" ports=22/tcp,80/tcp,443/tcp,51820/udp disk_type=StandardSSD_LRS disk_size=128 dns_zones=()
+state="" rotate="" ports="" ssh="" disk_type=StandardSSD_LRS disk_size=128 dns_zones=()
 if [[ -d /workspaces ]]; then state=/workspaces/.axiom-bootstrap; else state=$HOME/.axiom-bootstrap; fi
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -61,6 +64,7 @@ while [[ $# -gt 0 ]]; do
     --state) state=$2; shift 2 ;;
     --rotate) rotate=1; shift ;;
     --ports) ports=$2; shift 2 ;;
+    --ssh) ssh=$2; shift 2 ;;
     --disk-type) disk_type=$2; shift 2 ;;
     --disk-size) disk_size=$2; shift 2 ;;
     --dns-zone) dns_zones+=("$2"); shift 2 ;;
@@ -72,6 +76,18 @@ done
 [[ "$location" =~ ^[a-z0-9]+$ ]] || die "--location is an Azure location such as westus2"
 [[ -n "$no_budget" || "$alert_email" == *@* ]] || die "--alert-email is needed for the budget's alerts (or --no-budget)"
 [[ "$budget" =~ ^[0-9]+$ ]] || die "--budget is whole dollars"
+# The ports: given, else the last run's (azure.env), else the default; --ssh
+# then closes or opens 22/tcp.
+if [[ -z "$ports" ]]; then
+  ports=$(sed -n 's/^AZURE_PORTS=//p' "$state/azure.env" 2>/dev/null) || ports=""
+  ports=${ports:-22/tcp,80/tcp,443/tcp,51820/udp}
+fi
+case "$ssh" in
+  "") ;;
+  closed) ports=$(tr , '\n' <<<"$ports" | grep -vx 22/tcp | paste -sd, -) ;;
+  open) [[ ",$ports," == *,22/tcp,* ]] || ports=22/tcp${ports:+,$ports} ;;
+  *) die "--ssh is closed or open" ;;
+esac
 [[ "$ports" =~ ^([0-9]+/(tcp|udp))?(,[0-9]+/(tcp|udp))*$ ]] || die "--ports is port/protocol separated by commas, such as 22/tcp,443/tcp"
 [[ "$disk_type" =~ ^(Premium_LRS|StandardSSD_LRS|Standard_LRS|PremiumV2_LRS)$ ]] || die "--disk-type is Premium_LRS, StandardSSD_LRS, Standard_LRS or PremiumV2_LRS"
 if ! [[ "$disk_size" =~ ^[0-9]+$ ]] || (( disk_size < 30 )); then die "--disk-size is at least 30 (GB)"; fi
@@ -199,5 +215,6 @@ AZURE_UNSEAL_IDENTITY=$identity_id
 AXIOM_CONNECTION=$conn
 AXIOM_SSH_KEY=$key
 AZURE_DNS_ZONES="${dns_zones[*]}"
+AZURE_PORTS=$ports
 EOF
 log "done: the connection $connection ($conn) holds subscription $subscription; see $state/azure.env"
