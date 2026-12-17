@@ -65,3 +65,13 @@ export function describeResource(resource: string): string {
   const [kind, id] = last.split(':')
   return { tenant: 'the tenant', volume: `Volume ${id}`, kb: 'the knowledge base folders', record: `record ${id}` }[kind] ?? last
 }
+
+// A key for a grant in a list: one a group gives has no id of its own
+export function grantKey(g: Grant): string {
+  return g.groupId ? `${g.groupId}/${granteeOf(g)}/${g.roleId}` : g.id
+}
+
+// How a group gives a grant, for the line under a name; '' for a direct one
+export function through(g: Grant): string {
+  return g.groupId ? ` · through the group ${g.group}, as ${g.groupRole}` : ''
+}

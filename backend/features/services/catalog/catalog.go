@@ -22,6 +22,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/authz/services/authzservice"
 	authzproxy "github.com/SgtFlame/foundation/backend/features/authz/services/authzservice/proxy"
 	authzserver "github.com/SgtFlame/foundation/backend/features/authz/services/authzservice/server"
+	"github.com/SgtFlame/foundation/backend/features/authz/services/groupservice"
+	groupproxy "github.com/SgtFlame/foundation/backend/features/authz/services/groupservice/proxy"
+	groupserver "github.com/SgtFlame/foundation/backend/features/authz/services/groupservice/server"
 	"github.com/SgtFlame/foundation/backend/features/chronicle/services/chronicleservice"
 	chronicleproxy "github.com/SgtFlame/foundation/backend/features/chronicle/services/chronicleservice/proxy"
 	chronicleserver "github.com/SgtFlame/foundation/backend/features/chronicle/services/chronicleservice/server"
@@ -372,6 +375,25 @@ var Services = []services.Spec{
 			return filesserver.Serve(nc, svc.(filesservice.Service), opts...)
 		},
 		Manifest: services.Named(filesservice.Manifest, "files"),
+	},
+	{
+		Name:      "group",
+		Interface: reflect.TypeOf((*groupservice.Service)(nil)).Elem(),
+		Ops: []services.OpSpec{
+			{Name: "List"},
+			{Name: "Save"},
+			{Name: "Delete"},
+			{Name: "Members"},
+			{Name: "SetMembers"},
+			{Name: "SetAccess"},
+			{Name: "Choices"},
+			{Name: "Person"},
+		},
+		Proxy: func(c *services.Client) any { return groupproxy.New(c) },
+		Serve: func(nc *nats.Conn, svc any, opts ...services.ServerOption) (*services.Server, error) {
+			return groupserver.Serve(nc, svc.(groupservice.Service), opts...)
+		},
+		Manifest: services.Named(groupservice.Manifest, "group"),
 	},
 	{
 		Name:      "identity",

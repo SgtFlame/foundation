@@ -2,7 +2,8 @@
 // holds which role on one resource (a Volume, the tenant, the
 // application), granting a role to a member with an optional expiry, and
 // revoking. Grants on the resource's ancestors apply too and are listed
-// below, read-only. Agents (forge 07j) are offered beside people, with a
+// below, read-only, and so is what a group gives (forge 88d), which is
+// changed on the group. Agents (forge 07j) are offered beside people, with a
 // robot icon, and a page's Share button opens it on one record.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -27,7 +28,7 @@ import DeleteIcon from '@mui/icons-material/Delete'
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined'
 import ListItemIcon from '@mui/material/ListItemIcon'
 import { Authz, type Grant, type Role } from '../../services/Authz.ts'
-import { agentsFor, ancestors, describeResource, grantable, granteeOf, granteeRequest, peopleFor, type Person } from './grants.ts'
+import { agentsFor, ancestors, describeResource, grantable, granteeOf, granteeRequest, grantKey, peopleFor, through, type Person } from './grants.ts'
 import { permissions, useCan } from '../../session/permissions.ts'
 import { useSession } from '../../session/session.ts'
 
@@ -54,7 +55,7 @@ function GrantRow({ grant, role, person, onRevoke, mayRevoke }: { grant: Grant; 
       ) : null}
       <ListItemText
         primary={`${person?.name ?? (grant.agentId ? `Agent ${grant.agentId}` : `User ${grant.userId}`)}${person?.guest ? ' · guest' : ''}`}
-        secondary={`${role?.name ?? `Role ${grant.roleId}`}${expiry}`}
+        secondary={`${role?.name ?? `Role ${grant.roleId}`}${through(grant)}${expiry}`}
       />
     </ListItem>
   )
@@ -121,7 +122,7 @@ function ShareDialog({ resource, title, onClose }: { resource: string; title?: s
           </Typography>
           <List dense disablePadding aria-label="Grants here">
             {grants.map((g) => (
-              <GrantRow key={g.id} grant={g} role={roleById.get(g.roleId)} person={personById.get(granteeOf(g))} mayRevoke={mayGrant} onRevoke={() => void run(() => Authz.revoke(g.id))} />
+              <GrantRow key={grantKey(g)} grant={g} role={roleById.get(g.roleId)} person={personById.get(granteeOf(g))} mayRevoke={mayGrant} onRevoke={g.groupId ? undefined : () => void run(() => Authz.revoke(g.id))} />
             ))}
             {grants.length === 0 && (
               <Typography variant="body2" color="text.secondary">
@@ -183,7 +184,7 @@ function ShareDialog({ resource, title, onClose }: { resource: string; title?: s
               </Typography>
               <List dense disablePadding aria-label="Inherited grants">
                 {inherited.map((g) => (
-                  <GrantRow key={g.id} grant={g} role={roleById.get(g.roleId)} person={personById.get(granteeOf(g))} mayRevoke={false} />
+                  <GrantRow key={grantKey(g)} grant={g} role={roleById.get(g.roleId)} person={personById.get(granteeOf(g))} mayRevoke={false} />
                 ))}
               </List>
             </>

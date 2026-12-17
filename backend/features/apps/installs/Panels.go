@@ -120,13 +120,13 @@ func mayPanel(args features.ServiceArgs, d Deps, in apps.Install, p apps.Panel) 
 }
 
 // panelReach is a panel's reach as the page's.
-func panelReach(v apps.Version, p apps.Panel) []ui.Reach {
+func panelReach(v apps.Version, p apps.Panel, installed map[string]apps.Install) []ui.Reach {
 	var out []ui.Reach
 	for _, r := range apps.PanelReach(v, p) {
 		out = append(out, ui.Reach{Action: r.Action, Resource: r.Resource})
 	}
 	if len(out) == 0 {
-		return reachOf(v)
+		return reachOf(v, installed)
 	}
 	return out
 }

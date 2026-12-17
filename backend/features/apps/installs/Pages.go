@@ -113,7 +113,7 @@ func appsOf(installed map[string]apps.Install) ([]ui.App, []ui.EditorKind) {
 	for _, id := range slices.Sorted(maps.Keys(installed)) {
 		m := installed[id].Version.Manifest
 		out = append(out, ui.App{Descriptor: extensions.Descriptor{ID: id, Source: "apps"}, Title: m.Name, Description: m.Description, Icon: m.Icon,
-			Reach: reachOf(installed[id].Version)})
+			Reach: reachOf(installed[id].Version, installed)})
 		if m.HomeRoute() != "" {
 			kinds = append(kinds, ui.EditorKind{Descriptor: extensions.Descriptor{ID: ui.KindID(id, "main"), Source: "apps"}, App: id, Kind: "main",
 				Title: m.Name, Icon: m.Icon, Page: id + "/main"})
@@ -132,11 +132,24 @@ func appsOf(installed map[string]apps.Install) ([]ui.App, []ui.EditorKind) {
 
 // reachOf is who may use an app: whoever may read one of its own entity
 // types' records (its roles, the tenant's Owner and Administrators: the
-// fence of forge 05c), else whoever may read the app.
-func reachOf(v apps.Version) []ui.Reach {
-	var out []ui.Reach
-	for _, e := range v.Owned {
-		out = append(out, ui.Reach{Action: "record.read", Resource: apps.Path(v.App, e)})
+// fence of forge 05c). An app that owns none, such as Messaging over the
+// Nexus app, is for whoever may read records of the app it is built on,
+// the first it requires that has some (forge 88c); where there is no such
+// app, for whoever may read the app itself.
+func reachOf(v apps.Version, installed map[string]apps.Install) []ui.Reach {
+	of := func(v apps.Version) []ui.Reach {
+		var out []ui.Reach
+		for _, e := range v.Owned {
+			out = append(out, ui.Reach{Action: "record.read", Resource: apps.Path(v.App, e)})
+		}
+		return out
+	}
+	out := of(v)
+	for _, on := range v.Manifest.Requires.Apps {
+		if len(out) > 0 {
+			break
+		}
+		out = of(installed[on].Version)
 	}
 	if len(out) == 0 {
 		out = append(out, ui.Reach{Action: "app.read", Resource: "app:" + v.App})
@@ -174,7 +187,7 @@ func pageOf(args features.ServiceArgs, d Deps, id string) (ui.Page, bool, error)
 	m := v.Manifest
 	page := ui.Page{
 		Descriptor: extensions.Descriptor{ID: id, Source: "apps"}, App: app, Title: m.Name, Description: m.Description,
-		Reach: reachOf(v), Pins: v.Prefabs,
+		Reach: reachOf(v, c.installed(tenant)), Pins: v.Prefabs,
 		Graph: func(id string) (any, bool) {
 			g, ok := v.Graphs[id]
 			return g, ok
@@ -202,7 +215,7 @@ func pageOf(args features.ServiceArgs, d Deps, id string) (ui.Page, bool, error)
 		if !ok {
 			return ui.Page{}, true, fmt.Errorf("the app %s has no panel %s since version %d", app, id, v.Version)
 		}
-		page.Reach = panelReach(v, pn)
+		page.Reach = panelReach(v, pn, c.installed(tenant))
 		return panelPage(page, pn), true, nil
 	}
 	i := slices.IndexFunc(m.EditorKinds, func(k apps.EditorKind) bool { return k.Kind == name })

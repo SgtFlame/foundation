@@ -153,6 +153,9 @@ type Env struct {
 	// Subscriptions opens queries (forge 68d-2: guest.home runs each
 	// tenant's queries as the guest), set once they are made.
 	Subscriptions *subscribe.Subscriptions
+	// FireTrigger runs an app's scheduled trigger soon (jobs.Runner.Fire;
+	// forge 88e), set once the job runner is made.
+	FireTrigger func(args foundation.ServiceArgs, app, trigger string) error
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

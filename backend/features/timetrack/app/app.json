@@ -93,6 +93,7 @@
     {
       "id": "taskTime",
       "title": "Task time",
+      "byApp": true,
       "description": "Held by the app itself (not given to people): reads tasks and keeps their time spent, while Tasks is installed",
       "actions": [
         "entity:taskItem.read",

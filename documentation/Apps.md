@@ -849,3 +849,9 @@ Which applications a deployment has, which tenants each is offered to, and insta
 - **Browser**: Administration › Tenants has *Members* and *Applications* tabs; Administration › *Application catalog* sets every app's offer.
 
 Offers and installs of the catalog are audited (`offer`, `withdraw`, `install`, `update`, `uninstall`) but are outside the operation log, so they have no undo.
+
+## Changed in forge 88c: who an app is shown to, and roles the app gives
+
+- **Who an app is shown to** (`installs.reachOf`): whoever may read records of one of its own entity types, as before. An app that owns none, such as Messaging over the Nexus app, is now shown to whoever may read records of the first app it requires that has some; only where there is none is it shown to everyone who may read the app's definition. `TestReachOf` in `installs/reach_test.go` covers it.
+- **`byApp` on a manifest role** (`apps.Role.ByApp`, kept as `CustomRole.ByApp` and `Role.ByApp`) says that the app gives the role itself, on one record (a project's *Project admin*, a mailbox's *Member*), or holds it for its own work. Groups do not offer such a role (`RBAC.md` › *Built in forge 88c*); the app's own grants and the Share dialog work as before. Set it on every role that means nothing on the whole tenant.
+- An app installed before its manifest had the flag keeps the manifest it was installed with, so its per-record roles are still offered to groups until it is updated. The base apps every tenant has (Tasks, Assignments, Time tracking) are never updated in place, so this lasts in tenants made before forge 88c.

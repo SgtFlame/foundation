@@ -80,6 +80,7 @@
     {
       "id": "contributor",
       "title": "Client contributor",
+      "byApp": true,
       "description": "Granted on one client, for a subcontracted designer or writer: reads that client, its retainer and its accounts' counts, and no other client. Their reach into the client's content, tasks and pages comes from those apps' own roles, granted beside it",
       "actions": [
         "entity:cwClient.read",

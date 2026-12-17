@@ -66,10 +66,14 @@ type Grant struct {
 	GrantedBy uint64     `json:"grantedBy,string"`
 	CreatedAt time.Time  `json:"createdAt"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// The group that gives it, and the role held there (forge 88c); id is then 0
+	GroupID   uint64 `json:"groupId,string,omitempty"`
+	Group     string `json:"group,omitempty"`
+	GroupRole string `json:"groupRole,omitempty"`
 }
 
 func GrantFrom(g authz.RoleGrant) Grant {
-	return Grant{ID: g.ID, UserID: g.UserID, AgentID: g.AgentID, RoleID: g.RoleID, Resource: g.Resource, GrantedBy: g.GrantedBy, CreatedAt: g.CreatedAt, ExpiresAt: g.ExpiresAt}
+	return Grant{ID: g.ID, UserID: g.UserID, AgentID: g.AgentID, RoleID: g.RoleID, Resource: g.Resource, GrantedBy: g.GrantedBy, CreatedAt: g.CreatedAt, ExpiresAt: g.ExpiresAt, GroupID: g.GroupID, Group: g.Group, GroupRole: g.GroupRole}
 }
 
 func GrantsFrom(gs []authz.RoleGrant) []Grant {

@@ -560,6 +560,7 @@
     {
       "id": "asker",
       "title": "Asker",
+      "byApp": true,
       "description": "Granted by the app on one assignment to who gave it: reads it with its plan, journal and calls, steers it and edits its plan",
       "actions": [
         "entity:asgAssignment.read",
@@ -577,6 +578,7 @@
     {
       "id": "follower",
       "title": "Follower",
+      "byApp": true,
       "description": "Granted by the app on one assignment to its followers: reads it with its plan, journal and calls",
       "actions": [
         "entity:asgAssignment.read",
@@ -590,6 +592,7 @@
       "id": "assignee",
       "title": "Assignee",
       "agentWarning": "It lets the agent read its own assignment, plan and journal; its turns change them through the app.",
+      "byApp": true,
       "description": "Granted by the app on one assignment to its agent: reads the assignment, its plan, waits, journal and calls, and through the app's turn commands starts and ends its turns, edits its plan, notes, waits, finishes or fails; the app may run an agent holding it, to wake it when a sub-assignment ends",
       "actions": [
         "entity:asgAssignment.read",
@@ -622,6 +625,7 @@
       "id": "boardMember",
       "title": "Board member",
       "agentWarning": "It lets the agent read and edit one board of an assignment tree and read its versions.",
+      "byApp": true,
       "description": "Granted by the app on one board (49e-1) to the agents and people of the assignments on it: reads and edits its draft and reads its versions",
       "actions": [
         "entity:asgBoard.read",

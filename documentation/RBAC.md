@@ -11,7 +11,7 @@ Some examples:
 - A user is granted *Tenant Administrator* on the application. They can create and delete tenants.
 - A user is granted *Viewer* on one Volume in tenant A, without being a member of anything else there.
 
-Built: the `authz.Check` seam (slice 1), interim admin-only rules (slice 10), and in slice 11 the real check over role grants, the built-in and custom tenant roles, `authzservice`, the Role Editor, the Share dialog and tenant and user scopes in Settings; slice 12 checks `secret.*`. Groups, `authz.Filter`, the audit viewer, shares on files and graphs, and the rest are in [plans/RBAC.md](plans/RBAC.md).
+Built: the `authz.Check` seam (slice 1), interim admin-only rules (slice 10), and in slice 11 the real check over role grants, the built-in and custom tenant roles, `authzservice`, the Role Editor, the Share dialog and tenant and user scopes in Settings; slice 12 checks `secret.*`; forge 88c adds [groups](#built-in-forge-88c-groups). `authz.Filter`, the audit viewer, shares on files and graphs, and the rest are in [plans/RBAC.md](plans/RBAC.md).
 
 ## Decisions
 1. **Who may edit settings** (asked before slice 11): the app scope needs `config.write` on `app` (*Super Administrator*); a tenant scope needs `config.write` on `tenant:<id>` (*Owner* and *Administrator*); every user writes their own user scope. Secret fields also need `config.writeSecrets` on the scope's resource (and, at the app scope since slice 12, `secret.write` on `app` instead).
@@ -19,7 +19,7 @@ Built: the `authz.Check` seam (slice 1), interim admin-only rules (slice 10), an
 5. **Tenant Administrator and content** (asked before slice 11): no content. *Tenant Administrator* manages tenants and their memberships; reading a tenant's content needs a grant in that tenant. *Super Administrator* still sees everything.
 7. **The `Admin` flag** (asked before slice 11): a one-time migration grants *Super Administrator* on `app` to every user with the flag, and the flag goes. *Application Administrator* is a separate, secrets-only built-in role, which *Super Administrator* includes (Secrets 5). New members get *Editor* on their tenant by default, and a tenant's creator gets *Owner*.
 
-Questions 3 (groups), 4 (custom system roles) and 6 (time-limited grants) wait for a decision after seeing slice 11; see [plans/RBAC.md](plans/RBAC.md).
+Question 3 (groups) is answered by [forge 88c](#built-in-forge-88c-groups). Questions 4 (custom system roles) and 6 (time-limited grants) wait for a decision after seeing slice 11; see [plans/RBAC.md](plans/RBAC.md).
 
 ## Resources
 Resources form a tree, and each resource has a path:
@@ -301,3 +301,26 @@ A role may be `Pinned` to one tenant (granted only on `tenant:<id>`, `GrantableO
 ## Changed in forge 68s-2
 
 A feature may **vouch** for one action that the grants deny: `authz.Vouch(action, id, voucher)` registers a `Voucher(ctx, p, resource) (reason, ok)` that `Check` asks only after the policy denied, for that action alone (a nil voucher removes it). The Nexus spaces vouch `volume.read` on the Volumes a space attaches for those holding a role in it (`Nexus.md` › *Changed in forge 68s-2*). A check that must stand on the principal's own grants (attaching a Volume) runs on `authz.WithoutVouchers(ctx)`, which vouchers' own checks run on too. Vouch only read actions, and keep a voucher cheap: it runs on every denied check of its action.
+
+## Built in forge 88c: groups
+
+A tenant's **groups** give people roles together instead of one at a time. A group has a few roles of its own (*Manager*, *Member* and *Reader* to begin with); each person or agent in it holds one; and its **access** maps each of its roles to at most one role per app and one tenant role. The Finance group's Manager might give Billing's manager and its Reader Billing's viewer, so a CFO is put in Finance as Manager and a CEO as Reader.
+
+- **Where**: `authz/Groups.go` holds the tables (`TenantGroup`, `GroupRole`, `GroupMember`, `GroupAccess`, in the application database with the grants) and `authz/services/groupservice` the operations. `wiring/groups.go` wires them.
+- **Evaluation**: nobody is granted anything. When a principal's grants are read (`dbSource.Grants`), `groupGrants` adds what their groups give as grants on the tenant (`RoleGrant` with ID 0 and `GroupID`, `Group`, `GroupRole`), so `Check`, row rules, `HasRole`, `GET /authz/me` and other processes see them with no change of their own, and each names the group it comes from. Access adds up across groups and direct grants: no group takes away what another gives.
+- **An app's role is kept by the app's and the role's ids**, not by a role row, so access survives the app being uninstalled and gives its role again when it is installed again. A tenant role is kept by its id, and leaves every group when it is deleted (`ForgetRole`).
+- **What a group may give** (`Policy.GroupMay`): a built-in tenant role, the tenant's custom roles and its apps' roles; not a role held on the application, one pinned to another tenant, one only a Super Administrator gives, or one whose every permission is held only in another tenant (the root tenant's infrastructure). An app's role whose manifest says `byApp` is left out too (`Apps.md` › *Changed in forge 88c*).
+- **Who may**: every operation needs `tenant.manageGroups` on the tenant (Owners and Administrators). Putting someone in a group, taking them out, changing the role they hold or what a role gives also needs `MayGrant` for every role that would be given or taken, so an Administrator cannot make an Owner through a group.
+- **New members**: a group may name one of its roles for every new member of the tenant (`JoinRoleID`; `identity`'s `AddMember` calls `Policy.JoinGroups`). Those already members are not added. Someone who leaves the tenant leaves its groups, and a deleted tenant's groups are deleted (`RevokeUnder`).
+- **Not in groups**: guests, apps and other groups.
+- **REST** `/api/v1/authz/groups/{list,save,delete,members,set-members,set-access,choices,person}`; live queries `groups.list`, `groups.members`, `groups.choices` and `groups.person`, sent again on authz's change announcement. Every change is audited (`AuditGroup`, on `tenant:<t>/group:<g>`); like grants, groups are outside the operation log and have no undo.
+- **Tests**: `groupservice/impl/impl_test.go` (`TestGroupsGiveRoles`, `TestGroupsDoNotEscalate`, `TestGroupsSaveAndJoin`).
+- **Who holds a role**: `Policy.HoldersOn(tenant)` is the grants on a tenant and what its groups give, and `GroupGrantsOn` the second alone; a lookup of a tenant role's holders asks those, not `GrantsOn` (`authz.Owners`, the members list's roles and `POST /authz/grants` do, so the Share dialog and the Role Editor show access through a group, read only).
+
+## Built in forge 88d: the Groups screens
+
+Administration › Tenants has a *Groups* tab (`editors/tenants/groups/`) for who holds `tenant.manageGroups`: the list, then one group with *People* (add several at once, change a role, take out) and *Access* (a row per application, a column per group role, each cell saved when it is chosen; adding an application starts each role with the app's role that fits its name, `suggest.ts`, and leaves a Reader empty where nothing only reads; adding a bundle adds its applications). *Access* on a person, in *Members*, in a group and in Administration › Users, opens `PersonAccess`: their groups with a role in each, changed there as on the group, and every role they hold with what gives it. Both are live queries, so a change on one shows on the other.
+
+## Built in forge 88e: groups as audiences
+
+`authz.TenantRoles` gives, beside a person's tenant roles, the ids of the groups they are in and of their role in each (their ids are unique among role ids), so `HoldsRole`, the *Tenant roles* node and row rules' `principal.holdsRole('role:<id>')` take a group or a group role wherever they take a tenant role. A group with no access counts too: the source gives each membership as a grant with no role (`RoleID` 0), which only `groupsOf` reads. `TenantRoleChoices` lists the groups after the roles, with `group: true`. What follows groups by a copy is told by `groupimpl.Deps.Changed` (`Nexus.md` › *Changed in forge 88e*).

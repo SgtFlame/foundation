@@ -169,6 +169,10 @@ type Role struct {
 	// when a child on another agent ends). Only agents holding it are
 	// reached, never others, and each run stays held to the agent's grants.
 	AppRuns bool `json:"appRuns,omitempty"`
+	// ByApp marks a role the app grants itself, on one record (a mailbox's
+	// member), or holds itself, so it is not offered for a group, whose
+	// roles hold on the whole tenant (forge 88c).
+	ByApp bool `json:"byApp,omitempty"`
 }
 
 // Settings become the configuration section app.<id> when the app is

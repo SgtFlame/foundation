@@ -105,6 +105,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	authznodes "github.com/SgtFlame/foundation/backend/features/authz/nodes"
 	"github.com/SgtFlame/foundation/backend/features/authz/rest/authzhandlers"
+	"github.com/SgtFlame/foundation/backend/features/authz/rest/grouphandlers"
 	authzimpl "github.com/SgtFlame/foundation/backend/features/authz/services/authzservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/chronicle"
 	chroniclecontext "github.com/SgtFlame/foundation/backend/features/chronicle/context"
@@ -1280,6 +1281,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		defer jobRunner.Close() // before the projections close
 		jobNodeDeps = jobsnodes.Deps{Runner: jobRunner, Store: projections}
 		branchDeps.Outbox = jobRunner.Outbox // a commit's semantic diff job (forge 19d)
+		wiringEnv.FireTrigger = jobRunner.Fire // a changed group's audience sweep (forge 88e)
 		infraOutbox = jobRunner.Outbox       // an apply's step jobs (forge 22f)
 		tenantIDs := func() ([]uint64, error) {
 			ids := []uint64{features.LocalTenantID}
@@ -1496,6 +1498,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		prefabHandler.Register(api, prefabService)
 		appHandler := &apphandlers.AppHandler{}
 		appHandler.Register(api, appService)
+		groupHandler := &grouphandlers.GroupHandler{}
+		groupHandler.Register(api, wiring.Groups())
 		appCatalogHandler := &appcataloghandlers.AppCatalogHandler{}
 		appCatalogHandler.Register(api, wiring.AppCatalog())
 

@@ -44,6 +44,9 @@ func (s *service) AddMember(args tenantservice.AddMemberArgs) tenantservice.AddM
 			if err := identity.Grant(args.Context(), tx, grant); err != nil {
 				return err
 			}
+			if err := identity.JoinGroups(args.Context(), tx, args.TenantID, args.UserID, args.Principal.UserID); err != nil {
+				return err
+			}
 		}
 		return tx.Model(&identity.User{}).Where("id = ?", args.UserID).UpdateColumn("policy_version", gorm.Expr("policy_version + 1")).Error
 	})

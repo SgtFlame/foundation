@@ -72,6 +72,7 @@
     {
       "id": "editor",
       "title": "Dashboard editor",
+      "byApp": true,
       "description": "Granted on one dashboard by its Share: reads and changes it and adds, changes and removes its widgets",
       "actions": [
         "entity:dashDashboard.read",
@@ -86,6 +87,7 @@
     {
       "id": "viewer",
       "title": "Dashboard viewer",
+      "byApp": true,
       "description": "Granted on one dashboard by its Share: reads it and its widgets; each widget's numbers are still only the records the viewer may read",
       "actions": [
         "entity:dashDashboard.read",
