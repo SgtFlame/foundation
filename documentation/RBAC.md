@@ -324,3 +324,14 @@ Administration › Tenants has a *Groups* tab (`editors/tenants/groups/`) for wh
 ## Built in forge 88e: groups as audiences
 
 `authz.TenantRoles` gives, beside a person's tenant roles, the ids of the groups they are in and of their role in each (their ids are unique among role ids), so `HoldsRole`, the *Tenant roles* node and row rules' `principal.holdsRole('role:<id>')` take a group or a group role wherever they take a tenant role. A group with no access counts too: the source gives each membership as a grant with no role (`RoleID` 0), which only `groupsOf` reads. `TenantRoleChoices` lists the groups after the roles, with `group: true`. What follows groups by a copy is told by `groupimpl.Deps.Changed` (`Nexus.md` › *Changed in forge 88e*).
+
+## Built in forge 88f: open pages follow access
+
+Being added to a group changes no record, so an open page used to keep what it had until it was reloaded. Now every live subscription runs again, with a fresh snapshot, when what its reader may do changes, and ends with the refusal when they may no longer read it (`live/subscribe`; before, a revoked grant left an open query running).
+
+- `authz.WatchAccess(ctx, principal)` (`authz/Watch.go`) signals when that principal's grants, groups or a role they hold differ from before. It compares after every announced change (100 ms after the first, so one gesture is one signal), and a change to somebody else's access signals nothing. Service principals are never signalled, and neither is a grant running out by its date.
+- `authz.me {}` is `GET /authz/me` as a live query; the browser's `permissions` (`useCan`, the side bar's apps) follow it.
+- A subscription that ended with a refusal does not start again by itself if the access comes back; the page is reopened.
+- A read of someone's grants that began before a change is no longer kept after it.
+
+`TestAccessChangesRunQueriesAgain` covers a change of group role, of what the group gives, somebody else's change and losing access.

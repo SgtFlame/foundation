@@ -101,7 +101,8 @@ type RoleChoice struct {
 // TenantRoleChoices lists the tenant roles an audience of the tenant may
 // name (forge 68f-1, a space's Access tab): the built-in tenant roles, the
 // contributed ones and the tenant's custom roles, never an app's roles or a
-// role pinned to another tenant, each with the people holding it on the
+// role pinned to another tenant or giving nothing in this one (the root
+// tenant's infrastructure roles), each with the people holding it on the
 // tenant itself, by name; then the tenant's groups (forge 88e), each as a
 // whole and then by its roles.
 func TenantRoleChoices(ctx context.Context, tenant uint64) []RoleChoice {
@@ -129,7 +130,7 @@ func TenantRoleChoices(ctx context.Context, tenant uint64) []RoleChoice {
 		}
 	}
 	for id, r := range roles {
-		if r.Scope != OnTenant || r.App != "" || (r.TenantID != 0 && r.TenantID != tenant) || (r.Pinned != 0 && r.Pinned != tenant) {
+		if r.Scope != OnTenant || r.App != "" || (r.TenantID != 0 && r.TenantID != tenant) || (r.Pinned != 0 && r.Pinned != tenant) || !pol.heldIn(r, tenant) {
 			continue
 		}
 		out = append(out, RoleChoice{ID: strconv.FormatUint(id, 10), Name: r.Name, People: len(people[id])})

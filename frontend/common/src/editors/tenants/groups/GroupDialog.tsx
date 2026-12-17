@@ -91,7 +91,7 @@ function GroupDialog({ tenantId, group, onClose, onSaved }: { tenantId: string; 
             label="New members of the tenant"
             value={joining ? join : -1}
             onChange={(e) => setJoin(Number(e.target.value))}
-            helperText="Applies to people added from now on. Add those already here on the group's Members tab."
+            helperText="Applies to people added from now on. Add those already here on the group's People tab."
           >
             <MenuItem value={-1}>Are not added</MenuItem>
             {roles

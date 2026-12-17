@@ -108,7 +108,7 @@ Answered before building (2026-11-07), each with its proposal: forge iteration q
   - `app.install {version?}` (the last when left out): refused when installed already, when the app has no such version, and when the tenant lacks what it **requires** (`apps.Missing`: a primitive not in the catalog, an app not installed), each named at `requires.primitives[<id>]` or `requires.apps[<id>]` (code `app_requires`).
   - `app.upgrade {version?}`: only to a newer version, checked the same way.
   - `app.uninstall {}`: the commands and queries leave the live core; records stay, and installing again finds them.
-- **`app.installs {}`** (`app.read`): every install keyed `app.<appId>`, `{app, name, icon, description, status, version, commands, queries, editorKinds, triggers, …}`, each command and query by its live name with its args' schema and action: what the Apps section (5d) and the chat read.
+- **`app.installs {}`** (`app.read`): every install keyed `app.<appId>`, `{app, name, icon, description, status, usable, version, commands, queries, editorKinds, triggers, …}`, each command and query by its live name with its args' schema and action: what the Apps section (5d) and the chat read. `usable` (forge 88f) tells that the app is installed and the reader may use it, by the rule that decides who sees the app. A page that shows another app's records tests `usable`, never `status`: with groups, a person often has no role in an app their tenant has.
 
 ### The app's commands and queries
 - **On the live core** (forge 05b question 3): `installs.CommandFor` and `installs.QueryFor` wrap `livenodes.CommandFor`/`QueryFor` as the bus's and the subscriptions' `Resolve`. `<appId>.<name>` of an installed app is its command or query, built from the pinned graph's spec.

@@ -388,7 +388,7 @@ func TestPublishInstallUpgradeUninstall(t *testing.T) {
 	var all map[string]installs.Summary
 	f.once("app.installs", map[string]any{}, &all)
 	s := all["app.tasks"]
-	if s.Version != 1 || s.Status != apps.InstallInstalled || len(s.Commands) != 1 || s.Commands[0].Name != "tasks.task.reassign" ||
+	if s.Version != 1 || s.Status != apps.InstallInstalled || !s.Usable || len(s.Commands) != 1 || s.Commands[0].Name != "tasks.task.reassign" ||
 		s.Queries[0].Name != "tasks.myTasks" || s.EditorKinds[0].Kind != "task" || s.Triggers[0].ID != "taskDone" {
 		t.Errorf("app.installs: %+v", s)
 	}

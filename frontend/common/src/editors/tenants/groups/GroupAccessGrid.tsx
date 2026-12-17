@@ -25,6 +25,12 @@ interface Addable {
   apps: string[]
 }
 
+// Those whose name has the words, then those used by one that has
+function matching(all: Addable[], words: string): Addable[] {
+  const named = all.filter((a) => a.label.toLowerCase().includes(words))
+  return [...named, ...all.filter((a) => !named.includes(a) && a.hint?.toLowerCase().includes(words))]
+}
+
 // What each of a group's roles gives: a row per application, a column per
 // role of the group. A cell is saved when it is chosen. The Messaging
 // spaces that name the group follow, read only: a space is changed on its
@@ -183,7 +189,7 @@ function GroupAccessGrid({ tenantId, group, apps, registry, run }: { tenantId: s
         size="small"
         options={addable}
         getOptionLabel={(a) => a.label}
-        filterOptions={(all, { inputValue }) => all.filter((a) => `${a.label} ${a.hint ?? ''}`.toLowerCase().includes(inputValue.trim().toLowerCase()))}
+        filterOptions={(all, { inputValue }) => matching(all, inputValue.trim().toLowerCase())}
         isOptionEqualToValue={(a, b) => a.key === b.key}
         renderOption={({ key: _, ...props }, a) => (
           <li key={a.key} {...props}>

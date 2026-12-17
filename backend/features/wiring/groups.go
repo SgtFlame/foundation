@@ -5,6 +5,7 @@ import (
 
 	foundation "github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/authz/rest/authzhandlers"
 	"github.com/SgtFlame/foundation/backend/features/authz/rest/grouphandlers"
 	"github.com/SgtFlame/foundation/backend/features/authz/services/groupservice"
 	groupimpl "github.com/SgtFlame/foundation/backend/features/authz/services/groupservice/impl"
@@ -24,6 +25,7 @@ func init() {
 		Name: "groups",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
 			groupsEnv = env
+			authzhandlers.ContributeLive(reg)
 			grouphandlers.ContributeLive(reg, Groups, func(ctx context.Context) (<-chan struct{}, error) {
 				nc := env.servicesConn()
 				if nc == nil {

@@ -30,6 +30,10 @@ type Policy struct {
 	grants map[grantee][]RoleGrant
 	roles  map[uint64]Role
 	warned map[string]bool // unknown actions already logged
+	gen    uint64          // counts the changes, so a read begun before one is not kept
+
+	watches   map[features.Principal]*accessWatch // whose access is watched (WatchAccess)
+	comparing bool                                // a comparison of them is due
 }
 
 // grantee is whose grants are cached: a user's, or an agent's.
@@ -71,6 +75,8 @@ func (pol *Policy) drop() {
 	defer pol.mu.Unlock()
 	pol.grants = map[grantee][]RoleGrant{}
 	pol.roles = nil
+	pol.gen++
+	pol.compareSoon()
 }
 
 // Roles is every role by ID: the built-in ones and every tenant's custom
@@ -155,6 +161,7 @@ func (pol *Policy) grantsOf(who grantee) ([]RoleGrant, error) {
 func (pol *Policy) remembered(who grantee) ([]RoleGrant, error) {
 	pol.mu.Lock()
 	cached, ok := pol.grants[who]
+	gen := pol.gen
 	pol.mu.Unlock()
 	if !ok {
 		rows, err := pol.source.Grants(context.Background(), who.agent, who.id)
@@ -162,7 +169,9 @@ func (pol *Policy) remembered(who grantee) ([]RoleGrant, error) {
 			return nil, err
 		}
 		pol.mu.Lock()
-		pol.grants[who] = rows
+		if pol.gen == gen {
+			pol.grants[who] = rows
+		}
 		pol.mu.Unlock()
 		cached = rows
 	}

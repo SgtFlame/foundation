@@ -50,6 +50,7 @@ function GroupMembers({ tenantId, group, people, onPerson, run }: { tenantId: st
             void run(async () => {
               await Groups.setMembers(tenantId, group.id, adding.map((p) => ({ ...granteeRequest(p.id), roleId: as.id })))
               setAdding([])
+              setPicked('') // a Manager once is not a Manager for whoever comes next
             })
           }
         >

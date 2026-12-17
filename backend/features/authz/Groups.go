@@ -216,6 +216,12 @@ func (pol *Policy) GroupMay(role Role, tenant uint64) bool {
 	if role.Scope != OnTenant || role.SuperOnly || !GrantableOn(role, Resource("tenant", tenant)) {
 		return false
 	}
+	return pol.heldIn(role, tenant)
+}
+
+// heldIn tells whether a tenant role gives anything in the tenant: false
+// when its every permission is held only in another one.
+func (pol *Policy) heldIn(role Role, tenant uint64) bool {
 	for _, perm := range role.Permissions {
 		if _, plain, ok := ScopedPermission(perm); ok {
 			perm = plain

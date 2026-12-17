@@ -283,3 +283,7 @@ A guest (68b's guest session, which has no tenant) holds **one live connection a
 ## Changed in forge 68f-2: acting in another tenant from a member's connection
 
 `liveservice.MemberArgs(args, tenant)` is the one rule by which a member's request names another tenant (today the global tenant, for its Global spaces administrators): it gives the principal there, or refuses. The live connection's frames use it, and so do `POST /collab/docs/open {tenant}` and a room opened there. In the browser, an app tab opened with `AppEditorObject.tenant` sends that tenant in `ui.open` and on its document rooms (`useUiHost().tenant`). Never let a request name a tenant any other way.
+
+## Changed in forge 88f: a subscription follows its reader's access
+
+`subscribe.Open` runs a query again, with a fresh snapshot, when what its reader may do changes, and ends it with the refusal when they no longer hold its action (`RBAC.md` › *Built in forge 88f*). A query's `Run` must therefore end soon after its feed's context does: the next run waits for it. A one-time read (`Once`) follows nothing.

@@ -5,9 +5,12 @@
 // self actions need no grant, a user-owned type under "user:<id>" is
 // theirs, an app's role holds its scoped permissions only on its scope, and
 // a fenced type's records under an app are reached only past the fence.
+// They are followed over the live connection (authz.me), so being added to
+// a group shows what it gives at once (forge 88f).
 
 import { useEffect, useSyncExternalStore } from 'react'
 import { Authz, type MeResponse } from '../services/Authz.ts'
+import { live } from '../live/LiveConnection.ts'
 import { log } from '../logging/Logger.ts'
 import { session, useSession, type SessionState } from './session.ts'
 
@@ -15,11 +18,21 @@ const permissionsLog = log.In('authz').Tags('permissions')
 
 let me: MeResponse | undefined
 let loading: Promise<void> | undefined
+let unfollow: (() => void) | undefined
 const listeners = new Set<() => void>()
 
 function set(next: MeResponse | undefined) {
   me = next
   for (const l of listeners) l()
+}
+
+// Keeps the permissions current from here on, until the user changes
+function follow() {
+  unfollow ??= live.subscribe('authz.me', {}, {
+    onSnapshot: (data) => set(data as MeResponse),
+    onChange: () => {},
+    onError: () => (unfollow = undefined), // the next load tries again
+  })
 }
 
 export const permissions = {
@@ -35,6 +48,7 @@ export const permissions = {
     loading ??= (async () => {
       try {
         set(await Authz.me())
+        follow()
       } catch (err) {
         permissionsLog.fromError(err).warn('cannot read your permissions')
         set(undefined)
@@ -53,6 +67,8 @@ session.subscribe(() => {
   const user = s.status === 'signedIn' ? s.account?.user.id : s.status
   if (user !== lastUser) {
     lastUser = user
+    unfollow?.()
+    unfollow = undefined
     set(undefined)
   }
 })
