@@ -2254,3 +2254,7 @@ Later parts: the Lesson editor (170k-6) shows each segment's clip state, *Regene
 Built `guide.voices`, `clipStatus` on `guide.describe`'s draft, the `guide:<id>` undo scope with guide items, spoken clips kept as the tenant's service; in the browser `narration.ts` (with the shared fixture `ssml/testdata/checks.json`), `recording.ts`/`recorder.ts` (*Record steps*), `pick.ts` (*Pick*), callouts in short Markdown; `ops.group` in one pass (the undo list of a large tenant took minutes).
 
 Later parts: guided lessons (170k-7) play published guides through the same player; the first lessons (170k-8) are made in the Lesson editor and their walks run in CI.
+
+### Forge 170k-7: guided lessons (2026-12-19)
+
+`nexusMessage.lessonGuide` and `nexus.lesson.add|update {guide}`; `guide.lesson {lesson}` and `guide.clip {lesson, …}` for anyone who may read a guided lesson, guests included (`guides.Deps.LessonGuide`); `GuideRef` `lesson`/`tenant`; the `guide.lesson` primitive and `playerHost`/`usePlayerHost`. See `Guides.md` › *Changed in forge 170k-7*. Tests: `TestLessons` (guide refused when missing or malformed, listed by `nexus.lessons`). Later parts: a page showing a guide to readers who hold no `guide.read` goes through a lesson.
