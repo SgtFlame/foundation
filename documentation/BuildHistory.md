@@ -2210,3 +2210,7 @@ The workbench's side bar and Editors view became one `MainMenu` of sections (`do
 ### forge 23e-3a: the NATS keys in Vault (2026-12-19)
 
 The deployment's NATS keys may live in Vault (`--nats-keys vault:<path>`, `natsauth.VaultKeys`, `natsauth.OpenKeys`), read by serve with its own token after unsealing, so a hosted deployment keeps no NATS seed on a disk ([ControlPlane.md](ControlPlane.md) › *Changed in forge 23e-3a*). Later parts: open a deployment's keys only through `natsauth.OpenKeys` (never `DirKeys` of a flag's value), read creds as data (`Options.CredsData`), and keep any new deployment secret beside them through the `Keys` interface.
+
+### forge 170j-6: managed Volumes and the global documentation vault (2026-12-19)
+
+A managed Volume holds exactly what its last deploy sent (`POST /kb/volumes/deploy`, a Super Administrator's `volume.deploy` on `app`), read-only to everyone; deployed with `global`, it lives in the global tenant's `managed/<name>` and every member of every tenant reads it: the `library` source searches it beside the caller's own store, `kb.read` and collaboration rooms find its files through `volumeservice.Locate` (read only), and `kb.volumes` lists it with `global: true`. Guests read it only through a space that attaches it (68s-2). Forge deploys its documentation there as the *Axiom Documentation* ([MultiTenant.md](MultiTenant.md) › *Changed in forge 170j-6*). Later parts: never copy shared reference text into each tenant; deploy it once as a global managed Volume.

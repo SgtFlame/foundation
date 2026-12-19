@@ -139,3 +139,4 @@ What is built. Each document describes a feature as it works now, with what was 
 | [GTM.md](GTM.md) › *Changed in forge 62f-5* | Uploaded images on landing pages: `gtmAsset`, `asset:<id>` images, served with the published page at `/p/<tenant>/<slug>/i/<id>` |
 | [Nexus.md](Nexus.md) › *Changed in forge 66g-2* | Record cards: a person may post `{entity, id, view}`, read through `nexus.card` as each reader may read the record |
 | [Approvals.md](Approvals.md) › *Changed in forge 66g-3* | Report and connect cards in the client's space, the guest routes that download a report and connect an account from them, `approvals.overview`, *Join your space* / *Open your space* on the review page |
+| [MultiTenant.md](MultiTenant.md) › *Changed in forge 170j-6* | Managed Volumes only a deploy writes; global ones (the Axiom Documentation) read by every member of every tenant |
