@@ -364,3 +364,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 **Anchors** (forge 170k-1, `documentation/Guides.md`): guides point at places by anchor, never by CSS selector: give a new menu entry, toolbar action or panel a `data-guide` anchor, a server-driven node a guide name (`guide` on the template node, `ui:<name>`), and a new flex-layout its `registerLayout`; resolve them only with `guides.resolve` (`src/guides/`).
 
 **Guides** (forge 170k-2, `documentation/Guides.md` › *Changed in forge 170k-2*): a guide is a `def` definition changed only by `guide.*` ops and read by `guide.list|describe|check`; a step's `until` is checked against the commands that exist (`guides.Check`) and, in the browser, only by `guides.holds`; Axiom's own guides live in the global tenant (read with `global: true`).
+
+
+**The guide player** (forge 170k-3, `documentation/Guides.md` › *Changed in forge 170k-3*): play a guide only through `playGuide`, `loadGuide` or a `workbench:guide/<id>` link; it advances only when `holds` says so, never on a timer; give a command that makes something a learner may want removed a remover with `registerRemover`.
