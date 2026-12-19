@@ -27,6 +27,27 @@ type Volume struct {
 	ID   string `json:"id"`   // its marker's id, as text
 	Name string `json:"name"` // its folder's name
 	Path string `json:"path"` // from the knowledge base root, with '/'
+	// Global marks a global managed Volume (forge 170j-6), read from the
+	// global tenant by every member.
+	Global bool `json:"global,omitempty"`
+}
+
+// Global are the global managed Volumes p reads by being a member of
+// another tenant (forge 170j-6), each named by its title; none for the
+// global tenant's own principals, whose Readable already lists them.
+func Global(base string, p features.Principal) []Volume {
+	out := []Volume{}
+	if p.TenantID == features.GlobalTenantID || !volumeservice.MayReadGlobal(p) {
+		return out
+	}
+	for _, v := range volumeservice.GlobalVolumes(base) {
+		name := v.Title
+		if name == "" {
+			name = v.Name
+		}
+		out = append(out, Volume{ID: strconv.FormatUint(v.ID, 10), Name: name, Path: volumeservice.ManagedFolder + "/" + v.Name, Global: true})
+	}
+	return out
 }
 
 // Every is how often kb.volumes looks again for Volumes made, removed or
@@ -38,12 +59,13 @@ var Every = 15 * time.Second
 func Contribute(reg *extensions.Registry, root func() string) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "kb.volumes", Source: "kb"}, Title: "Volumes",
-		Description: "The Volumes (knowledge base folders of markdown files) the person may read by their own grants (not those a Nexus space lends them, forge 68s-3), by name: {volumes: [{id, name, path}]}, sorted by name. Replaced whole when a Volume appears, goes or becomes readable.",
+		Description: "The Volumes (knowledge base folders of markdown files) the person may read by their own grants (not those a Nexus space lends them, forge 68s-3), by name, then the global managed Volumes every member reads, such as the Axiom Documentation (forge 170j-6, `global: true`): {volumes: [{id, name, path, global?}]}. Replaced whole when a Volume appears, goes or becomes readable.",
 		Params:      json.RawMessage(`{"type":"object","properties":{}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{}`)},
 		Run: func(f live.Feed) error {
 			list := func() any {
-				return map[string]any{"volumes": Readable(authz.WithoutVouchers(f.Context()), f.Args().Principal, kbservice.RootFor(root(), f.Args().Principal))}
+				p := f.Args().Principal
+				return map[string]any{"volumes": append(Readable(authz.WithoutVouchers(f.Context()), p, kbservice.RootFor(root(), p)), Global(root(), p)...)}
 			}
 			last := list()
 			f.Snapshot(last, live.Position{})
@@ -84,7 +106,8 @@ func Readable(ctx context.Context, p features.Principal, root string) []Volume {
 			return nil
 		}
 		res := authz.Tenant(p) + "/" + authz.Resource("volume", marker.ID)
-		if authz.Check(ctx, p, "volume.read", res).Allowed {
+		global := marker.Managed != nil && marker.Managed.Global && volumeservice.MayReadGlobal(p)
+		if global || authz.Check(ctx, p, "volume.read", res).Allowed {
 			out = append(out, Volume{ID: strconv.FormatUint(marker.ID, 10), Name: d.Name(), Path: volumeservice.Rel(root, dir)})
 		}
 		return filepath.SkipDir // Volumes do not nest

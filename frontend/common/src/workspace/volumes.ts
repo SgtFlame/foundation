@@ -6,6 +6,7 @@ export interface VolumeItem {
   id: string
   name: string
   path: string // from the knowledge base root, with '/'
+  global?: boolean // a global managed Volume every member reads, such as the Axiom Documentation (forge 170j-6)
 }
 
 export function useVolumes(): { volumes: VolumeItem[]; loading: boolean } {

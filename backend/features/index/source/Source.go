@@ -6,6 +6,7 @@ package indexsource
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -39,22 +40,79 @@ func Contribute(reg *extensions.Registry, stores Stores, base string) {
 		Title:      "Volumes",
 		Axis:       retrieval.AxisLibrary,
 		VectorSearch: func(ctx context.Context, vector []float32, k int, f retrieval.Filter) ([]retrieval.Segment, error) {
-			src, store, err := tenantOf(ctx, stores, base)
-			if err != nil {
-				return nil, err
-			}
-			matches, err := store.VectorSearch(ctx, vector, k, indexservice.Filter{VolumeIDs: f.VolumeIDs, ExceptVolumeIDs: f.ExceptVolumeIDs})
-			return src.segments(readable(ctx, matches)), err
+			return search(ctx, stores, base, k, f, func(store indexservice.Store, filter indexservice.Filter) ([]indexservice.Match, error) {
+				return store.VectorSearch(ctx, vector, k, filter)
+			})
 		},
 		KeywordSearch: func(ctx context.Context, query string, k int, f retrieval.Filter) ([]retrieval.Segment, error) {
-			src, store, err := tenantOf(ctx, stores, base)
-			if err != nil {
-				return nil, err
-			}
-			matches, err := store.KeywordSearch(ctx, query, k, indexservice.Filter{VolumeIDs: f.VolumeIDs, ExceptVolumeIDs: f.ExceptVolumeIDs})
-			return src.segments(readable(ctx, matches)), err
+			return search(ctx, stores, base, k, f, func(store indexservice.Store, filter indexservice.Filter) ([]indexservice.Match, error) {
+				return store.KeywordSearch(ctx, query, k, filter)
+			})
 		},
 	})
+}
+
+// search runs one search in the caller's tenant's store and, for a
+// member of another tenant, in the global tenant's store narrowed to its
+// global managed Volumes (forge 170j-6: the Axiom Documentation), taking
+// the two rankings in turn up to k.
+func search(ctx context.Context, stores Stores, base string, k int, f retrieval.Filter,
+	run func(indexservice.Store, indexservice.Filter) ([]indexservice.Match, error)) ([]retrieval.Segment, error) {
+	src, store, err := tenantOf(ctx, stores, base)
+	if err != nil {
+		return nil, err
+	}
+	matches, err := run(store, indexservice.Filter{VolumeIDs: f.VolumeIDs, ExceptVolumeIDs: f.ExceptVolumeIDs})
+	if err != nil {
+		return nil, err
+	}
+	own := src.segments(readable(ctx, matches))
+	ids := globalIDs(ctx, base, src.tenant, f)
+	if len(ids) == 0 {
+		return own, nil
+	}
+	gstore, err := stores(ctx, features.GlobalTenantID)
+	if err != nil {
+		return own, nil // the documentation is extra: a failing store leaves the caller's own results
+	}
+	gmatches, err := run(gstore, indexservice.Filter{VolumeIDs: ids})
+	if err != nil {
+		return own, nil
+	}
+	global := source{root: kbservice.TenantRoot(base, features.GlobalTenantID), tenant: features.GlobalTenantID}.segments(gmatches)
+	out := make([]retrieval.Segment, 0, min(k, len(own)+len(global)))
+	for i := 0; len(out) < k && (i < len(own) || i < len(global)); i++ {
+		if i < len(own) {
+			out = append(out, own[i])
+		}
+		if i < len(global) && len(out) < k {
+			out = append(out, global[i])
+		}
+	}
+	return out, nil
+}
+
+// globalIDs is the global managed Volumes the call's principal reads by
+// being a member, narrowed by the filter; none for the global tenant
+// itself (whose own search already holds them) or for a guest.
+func globalIDs(ctx context.Context, base string, tenant uint64, f retrieval.Filter) []uint64 {
+	if tenant == features.GlobalTenantID {
+		return nil
+	}
+	if p, _, ok := features.CallFrom(ctx); ok && !volumeservice.MayReadGlobal(p) {
+		return nil
+	}
+	var ids []uint64
+	for _, id := range volumeservice.GlobalIDs(base) {
+		if len(f.VolumeIDs) > 0 && !slices.Contains(f.VolumeIDs, id) {
+			continue
+		}
+		if slices.Contains(f.ExceptVolumeIDs, id) {
+			continue
+		}
+		ids = append(ids, id)
+	}
+	return ids
 }
 
 // tenantOf is the call's tenant's root and store; a call naming no
@@ -66,7 +124,7 @@ func tenantOf(ctx context.Context, stores Stores, base string) (source, indexser
 		tenant = features.LocalTenantID
 	}
 	store, err := stores(ctx, tenant)
-	return source{root: kbservice.TenantRoot(base, tenant)}, store, err
+	return source{root: kbservice.TenantRoot(base, tenant), tenant: tenant}, store, err
 }
 
 // readable keeps the matches in Volumes the call's principal may read.
@@ -92,7 +150,8 @@ func readable(ctx context.Context, matches []indexservice.Match) []indexservice.
 }
 
 type source struct {
-	root string
+	root   string
+	tenant uint64
 }
 
 // segments turns matches into segments, locating each chunk from its

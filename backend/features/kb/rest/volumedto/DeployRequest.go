@@ -1,0 +1,34 @@
+package volumedto
+
+import (
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/dataclass"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
+)
+
+// DeployFile is one file of a managed Volume's deploy.
+type DeployFile struct {
+	Path string `json:"path"`
+	Text string `json:"text"`
+}
+
+type DeployRequest struct {
+	Name   string       `json:"name"`
+	Title  string       `json:"title,omitempty"`
+	Global bool         `json:"global,omitempty"`
+	Class  string       `json:"class,omitempty"`
+	Files  []DeployFile `json:"files"`
+	DryRun bool         `json:"dryRun,omitempty"`
+}
+
+// ToArgs converts the request to the service's DeployArgs.
+func (r DeployRequest) ToArgs(args features.ServiceArgs) volumeservice.DeployArgs {
+	files := make([]volumeservice.ManagedFile, len(r.Files))
+	for i, f := range r.Files {
+		files[i] = volumeservice.ManagedFile{Path: f.Path, Text: f.Text}
+	}
+	return volumeservice.DeployArgs{
+		ServiceArgs: args, Name: r.Name, Title: r.Title, Global: r.Global,
+		Class: dataclass.Class(r.Class), Files: files, DryRun: r.DryRun,
+	}
+}

@@ -25,8 +25,15 @@ func Resource(p features.Principal, root, dir string) string {
 // Check checks read or write ("read"/"write") on dir: volume.<access> inside
 // a Volume, kb.<access> outside one. It fails with authz.Status.
 func Check(args features.ServiceArgs, root, dir, access string) *features.ServiceResponse {
-	if access == "write" && Mirrored(root, dir) {
-		return args.Fail(authz.Status, Log.Code("volume_read_only").Errorf("this Volume mirrors a git repository: change the repository instead"))
+	if access == "write" {
+		if marker, ok := VolumeOf(root, dir); ok && marker.Mirror != nil {
+			return args.Fail(authz.Status, Log.Code("volume_read_only").Errorf("this Volume mirrors a git repository: change the repository instead"))
+		} else if ok && marker.Managed != nil {
+			return args.Fail(authz.Status, Log.Code("volume_read_only").Errorf("this Volume is managed: only a deploy changes it"))
+		}
+	}
+	if access == "read" && readsGlobal(args.Principal, root, dir) {
+		return nil
 	}
 	res := Resource(args.Principal, root, dir)
 	action := "kb." + access
@@ -42,8 +49,11 @@ func Check(args features.ServiceArgs, root, dir, access string) *features.Servic
 // May tells whether the principal has access ("read"/"write") to dir,
 // without failing.
 func May(args features.ServiceArgs, root, dir, access string) bool {
-	if access == "write" && Mirrored(root, dir) {
+	if access == "write" && ReadOnly(root, dir) {
 		return false
+	}
+	if access == "read" && readsGlobal(args.Principal, root, dir) {
+		return true
 	}
 	res := Resource(args.Principal, root, dir)
 	action := "kb." + access
@@ -77,4 +87,23 @@ func Mirrored(root, dir string) bool {
 			return false
 		}
 	}
+}
+
+// VolumeOf reads the marker of the Volume holding dir.
+func VolumeOf(root, dir string) (Marker, bool) {
+	for ; ; dir = filepath.Dir(dir) {
+		if marker, err := ReadMarker(dir); err == nil {
+			return marker, true
+		}
+		if dir == root || dir == filepath.Dir(dir) {
+			return Marker{}, false
+		}
+	}
+}
+
+// ReadOnly tells whether dir lies in a Volume no person may write: a
+// repository mirror (forge 24e) or a managed Volume (forge 170j-6).
+func ReadOnly(root, dir string) bool {
+	marker, ok := VolumeOf(root, dir)
+	return ok && (marker.Mirror != nil || marker.Managed != nil)
 }

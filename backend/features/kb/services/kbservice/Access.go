@@ -22,6 +22,7 @@ func ContributeAccess(reg *extensions.Registry) {
 			{Name: "read", Title: "Open the Volume and its files", Class: authz.ClassRead, AsMaker: true},
 			{Name: "write", Title: "Edit its files and make folders and files", Class: authz.ClassWrite},
 			{Name: "classify", Title: "Set how sensitive its files are, which decides the models that may read them", Class: authz.ClassAdmin},
+			{Name: "deploy", Title: "Deploy managed Volumes, such as the Axiom Documentation, that nobody else may change", Class: authz.ClassAdmin, On: authz.OnApp},
 		},
 	})
 }
