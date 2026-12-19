@@ -309,9 +309,8 @@ const (
 	// GroupNetwork is networking a location's hosts share.
 	GroupNetwork = "net"
 	// GroupCore is what a location's deployment needs before any host
-	// exists, made by the bootstrap (forge 23d-1,
-	// scripts/deploy/azure-bootstrap.sh): the Key Vault holding Vault's
-	// unseal key and the identity hosts use to reach it.
+	// exists, made by forge's Azure bootstrap (forge 23d-1): the Key Vault
+	// holding Vault's unseal key and the identity hosts use to reach it.
 	GroupCore = "core"
 )
 
