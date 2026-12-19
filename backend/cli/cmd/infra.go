@@ -16,5 +16,6 @@ func init() {
 	infraCmd.AddCommand(infracli.ImportCommand("import <dir>"))
 	infraCmd.AddCommand(infracli.ConnectCommand("connect"))
 	infraCmd.AddCommand(infracli.DeployCommand("deploy"))
+	infraCmd.AddCommand(infracli.AdoptCommand("adopt"))
 	rootCmd.AddCommand(infraCmd)
 }
