@@ -181,6 +181,11 @@ type Deps struct {
 	// (forge 170k-6, the Lesson editor's voice picker); nil when there is
 	// none.
 	Voices func(args features.ServiceArgs, language string) (speech.Voices, *connectors.Error)
+	// LessonGuide gives the guide a guided lesson names, when the
+	// principal may read that lesson (a published post of a lessons
+	// channel, forge 170k-7): how a guest, who holds no guide.read, plays
+	// a lesson's guide; nil when there are no lessons.
+	LessonGuide func(args features.ServiceArgs, lesson string) (string, bool)
 	// Outbox makes sure the def area's outbox is followed before a command
 	// enqueues narration jobs (jobs.Runner.Outbox); nil in tests.
 	Outbox func(args features.ServiceArgs, area live.Area) error

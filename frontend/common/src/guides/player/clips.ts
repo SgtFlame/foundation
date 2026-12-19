@@ -15,13 +15,19 @@ export interface StepClips {
 
 const cache = new Map<string, Promise<{ url?: string; ms?: number }>>()
 
-function call<T>(name: string, args: unknown): Promise<T> {
+function call<T>(name: string, args: unknown, tenant?: string): Promise<T> {
   return new Promise((resolve, reject) => {
     let result: T | undefined
     live
-      .call(name, args, (event, data) => {
-        if (event === 'result') result = data as T
-      })
+      .call(
+        name,
+        args,
+        (event, data) => {
+          if (event === 'result') result = data as T
+        },
+        undefined,
+        tenant,
+      )
       .then(() => (result === undefined ? reject(new Error(`${name} gave no result`)) : resolve(result)), reject)
   })
 }
@@ -41,10 +47,15 @@ interface ClipResult {
 }
 
 function segmentClip(ref: GuideRef, step: string, segment: string): Promise<{ url?: string; ms?: number }> {
-  const key = [ref.global ? 'g' : 't', ref.draft ? 'd' : 'p', ref.id, step, segment].join('/')
+  const key = ref.lesson
+    ? ['l', ref.tenant ?? '', ref.lesson, step, segment].join('/')
+    : [ref.global ? 'g' : 't', ref.draft ? 'd' : 'p', ref.id, step, segment].join('/')
   let p = cache.get(key)
   if (!p) {
-    p = call<ClipResult>('guide.clip', { id: ref.id, global: !!ref.global, published: !ref.draft, step, segment })
+    const args = ref.lesson
+      ? { lesson: ref.lesson, step, segment }
+      : { id: ref.id, global: !!ref.global, published: !ref.draft, step, segment }
+    p = call<ClipResult>('guide.clip', args, ref.lesson ? ref.tenant : undefined)
       .then((r) => (r.found && r.data ? { url: blobURL(r.data, r.contentType || 'audio/mpeg'), ms: r.durationMs } : {}))
       .catch(() => ({}))
     // a draft's clips change as the author edits: read them again next time
