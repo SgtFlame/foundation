@@ -2206,3 +2206,7 @@ Built for forge 68l-1 (`documentation/Notifications.md` › *Built in forge 68l-
 ### Forge 89: one main menu, with favorites
 
 The workbench's side bar and Editors view became one `MainMenu` of sections (`documentation/Contributors.md` › *Built in forge 89*), and each workspace holds its favorites and the menu's state (`documentation/Workspaces.md` › *Built in forge 89*): `workspace.favorite` and `workspace.menu`, which need no version and do not raise it. Later parts: contribute a command or side view with a `section`; give a new kind of thing favorites with a `workbench.subjectOpener` and a `workbench.favoriteSource`. Tested by `TestFavorites` and `TestMenu`.
+
+### forge 23e-3a: the NATS keys in Vault (2026-12-19)
+
+The deployment's NATS keys may live in Vault (`--nats-keys vault:<path>`, `natsauth.VaultKeys`, `natsauth.OpenKeys`), read by serve with its own token after unsealing, so a hosted deployment keeps no NATS seed on a disk ([ControlPlane.md](ControlPlane.md) › *Changed in forge 23e-3a*). Later parts: open a deployment's keys only through `natsauth.OpenKeys` (never `DirKeys` of a flag's value), read creds as data (`Options.CredsData`), and keep any new deployment secret beside them through the `Keys` interface.
