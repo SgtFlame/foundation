@@ -105,6 +105,9 @@ type Update struct {
 	// Variant picks an instance's variant; "" clears it (null in the
 	// command's args), and nil leaves it.
 	Variant *string `json:"variant,omitempty"`
+	// Guide names the node for guides; "" clears it (null in the
+	// command's args), and nil leaves it (forge 170k-1).
+	Guide *string `json:"guide,omitempty"`
 }
 
 // Move puts the node at Path under the node at ParentPath (into its slot
@@ -493,6 +496,9 @@ func update(p *ui.Prefab, in Update) error {
 	}
 	if in.Variant != nil {
 		n.Variant = *in.Variant
+	}
+	if in.Guide != nil {
+		n.Guide = *in.Guide
 	}
 	return nil
 }

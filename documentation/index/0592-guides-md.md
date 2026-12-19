@@ -1,0 +1,1 @@
+| [Guides.md](Guides.md) | Guides for guided lessons (forge 170k): anchors naming places on the page (flex-layout tabs, tabsets, dock zones, splitters, borders from the model; graph nodes, pins and edges; marked menu entries, the chat composer, server-driven nodes by guide name), `guides.resolve`, `reveal`, `list` (forge 170k-1) |

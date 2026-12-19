@@ -1,0 +1,3 @@
+### forge 170k-1: anchors (2026-12-19)
+
+Anchors for guided lessons (`frontend/common/src/guides/`: the grammar, `resolve`, `reveal`, `list`, `window.axiomGuides`; the workbench's layout registered as `main`; `data-guide` on the main menu's entries, sections and foot, and on the chat composer) and guide names on server-driven nodes (`ui.Node.Guide`, kept by the evaluator, set by `prefab.updateNode {guide}`, checked by `ui.CheckPrefab`, drawn as `data-guide="ui:<name>"`) ([Guides.md](Guides.md)). Later parts: 170k-2's `guide.check` takes its catalog from the same names, and 170k-3's player resolves every step's anchor with `guides.resolve`, never a selector of its own.

@@ -544,8 +544,8 @@ func commandSpecs() []spec {
 		},
 		{
 			id: "prefab.updateNode", title: "Change a node", events: []string{EventNodeUpdated},
-			description: "Changes the node at path: each prop, binding and event handler given is set, one given as null is cleared, and one left out stays, so designers changing different props of one node do not overwrite each other. key renames the node, which changes its path and its subtree's. variant picks a prefab instance's variant (null clears it); its own props override the variant's.",
-			args:        `{"type":"object","properties":{"path":{"type":"string","description":"A node's key path, such as root/row/title"},"props":{"type":"object","description":"prop → value, merged; null clears one"},"bind":{"type":"object","description":"prop → path, or null to clear"},"on":{"type":"object","description":"event → {handler, payload?}, or null to clear"},"key":{"type":"string","description":"A new key, unique among its siblings"},"variant":{"type":"string","description":"One of the instanced prefab's variants, or null for none"}},"required":["path"]}`,
+			description: "Changes the node at path: each prop, binding and event handler given is set, one given as null is cleared, and one left out stays, so designers changing different props of one node do not overwrite each other. key renames the node, which changes its path and its subtree's. variant picks a prefab instance's variant (null clears it); its own props override the variant's. guide names the node for guided lessons, ui:<guide> (null clears it).",
+			args:        `{"type":"object","properties":{"path":{"type":"string","description":"A node's key path, such as root/row/title"},"props":{"type":"object","description":"prop → value, merged; null clears one"},"bind":{"type":"object","description":"prop → path, or null to clear"},"on":{"type":"object","description":"event → {handler, payload?}, or null to clear"},"key":{"type":"string","description":"A new key, unique among its siblings"},"variant":{"type":"string","description":"One of the instanced prefab's variants, or null for none"},"guide":{"type":"string","description":"The node's guide name, an anchor guides point at as ui:<guide>, such as lessons.new; null for none"}},"required":["path"]}`,
 			example:     `{"path":"root/title","props":{"variant":"body2"}}`,
 			decide: func(c *decision) ([]live.NewEvent, []live.Problem) {
 				u, problems := args[Update](c)
@@ -553,10 +553,13 @@ func commandSpecs() []spec {
 					return nil, problems
 				}
 				// null clears the variant; the event says so with ""
-				var raw struct{ Variant json.RawMessage }
+				var raw struct{ Variant, Guide json.RawMessage }
 				_ = json.Unmarshal(c.Args, &raw)
 				if string(raw.Variant) == "null" {
 					u.Variant = new(string)
+				}
+				if string(raw.Guide) == "null" {
+					u.Guide = new(string)
 				}
 				at, problems := c.node(u.Path, "args.path")
 				if problems != nil {
@@ -584,7 +587,10 @@ func commandSpecs() []spec {
 				if u.Variant != nil && *u.Variant == n.Variant {
 					u.Variant = nil
 				}
-				if len(u.Props)+len(u.Bind)+len(u.On) == 0 && u.Key == "" && u.Variant == nil {
+				if u.Guide != nil && *u.Guide == n.Guide {
+					u.Guide = nil
+				}
+				if len(u.Props)+len(u.Bind)+len(u.On) == 0 && u.Key == "" && u.Variant == nil && u.Guide == nil {
 					return nil, nil
 				}
 				return ev(EventNodeUpdated, u), nil

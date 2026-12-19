@@ -11,17 +11,19 @@ export interface MenuButtonProps {
   collapsed?: boolean
   color?: string
   popup?: 'menu' | 'dialog'
+  guide?: string // its anchor, data-guide (forge 170k-1)
   onClick: (e: MouseEvent<HTMLElement>) => void
   children: ReactNode // the icon
 }
 
-export function MenuButton({ name, label, tooltip, collapsed, color, popup, onClick, children }: MenuButtonProps) {
+export function MenuButton({ name, label, tooltip, collapsed, color, popup, guide, onClick, children }: MenuButtonProps) {
   return (
     <Tooltip title={collapsed ? (tooltip ?? label) : tooltip && tooltip !== label ? tooltip : ''} placement="right">
       <ListItemButton
         dense
         aria-label={name}
         aria-haspopup={popup}
+        data-guide={guide}
         onClick={onClick}
         sx={{ flexGrow: 0, minHeight: 40, py: 0, px: collapsed ? 0 : 1.5, gap: 1.5, justifyContent: collapsed ? 'center' : undefined, color }}
       >

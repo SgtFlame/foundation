@@ -1,0 +1,1 @@
+**Anchors** (forge 170k-1, `documentation/Guides.md`): guides point at places by anchor, never by CSS selector: give a new menu entry, toolbar action or panel a `data-guide` anchor, a server-driven node a guide name (`guide` on the template node, `ui:<name>`), and a new flex-layout its `registerLayout`; resolve them only with `guides.resolve` (`src/guides/`).

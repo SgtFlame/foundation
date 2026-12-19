@@ -116,10 +116,13 @@ func kpOf(path []string) string { return strings.Join(path, "/") }
 // node per row and a when or an empty slot none.
 func (e *evaluator) nodes(r *Render, sc *scope, n *Node, path []string, key string) []*Node {
 	out := e.expand(r, sc, n, path, key)
-	if n.Src != "" {
+	if n.Src != "" || n.Guide != "" {
 		for _, o := range out {
 			if o.Src == "" {
 				o.Src = n.Src
+			}
+			if o.Guide == "" {
+				o.Guide = n.Guide
 			}
 		}
 	}

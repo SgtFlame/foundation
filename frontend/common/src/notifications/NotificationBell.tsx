@@ -141,6 +141,7 @@ function NotificationBell({ registry, collapsed }: { registry: EditorRegistry; c
   return (
     <>
       <MenuButton
+        guide="notifications"
         name="Notifications"
         label="Notifications"
         tooltip={(paused ? 'Notifications paused. ' : '') + (count > 0 ? `${count} unread notification${count === 1 ? '' : 's'}` : 'Notifications')}

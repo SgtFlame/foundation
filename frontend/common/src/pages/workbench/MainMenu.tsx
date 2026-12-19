@@ -33,9 +33,12 @@ import { showFavorite, useMenuSections, type MenuEntry, type MenuIcon, type Show
 const menuLog = log.In('workbench').Tags('menu')
 const favoritesId = 'Favorites'
 
-function Entry({ title, icon: Icon, view, wide, onClick, onContextMenu }: { title: string; icon?: MenuIcon; view?: boolean; wide?: boolean; onClick: () => void; onContextMenu: (e: MouseEvent) => void }) {
+// An entry's anchor (forge 170k-1): editors:<command> or sideview:<view>
+const guideOf = (e: MenuEntry) => (e.view ? `sideview:${e.view.id}` : e.command ? `editors:${e.command.id}` : undefined)
+
+function Entry({ title, icon: Icon, view, wide, guide, onClick, onContextMenu }: { title: string; icon?: MenuIcon; view?: boolean; wide?: boolean; guide?: string; onClick: () => void; onContextMenu: (e: MouseEvent) => void }) {
   return (
-    <ListItemButton dense onClick={onClick} onContextMenu={onContextMenu} sx={{ pl: 3, py: 0.25, minHeight: wide ? 44 : 32 }}>
+    <ListItemButton dense data-guide={guide} onClick={onClick} onContextMenu={onContextMenu} sx={{ pl: 3, py: 0.25, minHeight: wide ? 44 : 32 }}>
       <ListItemIcon sx={{ minWidth: 32 }}>{Icon ? <Icon fontSize="small" /> : title.slice(0, 1)}</ListItemIcon>
       <ListItemText primary={title} slotProps={{ primary: { noWrap: true } }} />
       {view && <ChevronRightIcon fontSize="small" sx={{ color: 'text.secondary' }} />}
@@ -111,7 +114,7 @@ function MainMenu({ registry, wide }: { registry: EditorRegistry; wide?: boolean
   const favoriteEntries = (
     <List disablePadding aria-label={favoritesId}>
       {shown.map((s) => (
-        <Entry key={s.favorite.link} title={s.title} icon={s.icon} view={!!s.view} wide={wide} onClick={() => runFavorite(s)} onContextMenu={(e) => context.open(e, s.favorite)} />
+        <Entry key={s.favorite.link} title={s.title} icon={s.icon} view={!!s.view} wide={wide} guide={s.entry ? guideOf(s.entry) : undefined} onClick={() => runFavorite(s)} onContextMenu={(e) => context.open(e, s.favorite)} />
       ))}
       {shown.length === 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ pl: 3, pr: 2, pb: 1 }}>Right-click anything in this menu to add it here.</Typography>
@@ -124,7 +127,7 @@ function MainMenu({ registry, wide }: { registry: EditorRegistry; wide?: boolean
       <List disablePadding aria-label={id}>
         {sections.find((s) => s.id === id)?.entries.map((e) => {
           const favorite: Favorite = { link: e.link, title: e.title }
-          return <Entry key={e.link} title={e.title} icon={e.icon} view={!!e.view} wide={wide} onClick={() => run(e, id)} onContextMenu={(ev) => context.open(ev, favorite)} />
+          return <Entry key={e.link} title={e.title} icon={e.icon} view={!!e.view} wide={wide} guide={guideOf(e)} onClick={() => run(e, id)} onContextMenu={(ev) => context.open(ev, favorite)} />
         })}
       </List>
     )
@@ -178,7 +181,7 @@ function MainMenu({ registry, wide }: { registry: EditorRegistry; wide?: boolean
               if (collapsed) {
                 return (
                   <Tooltip key={id} title={id} placement="right">
-                    <ListItemButton aria-label={id} aria-haspopup="dialog" aria-expanded={fly === id} selected={fly === id} data-section={id} onClick={() => { setFlyView(undefined); setFly(id) }} sx={{ justifyContent: 'center', px: 0, minHeight: 44, color: 'text.secondary' }}>
+                    <ListItemButton aria-label={id} aria-haspopup="dialog" aria-expanded={fly === id} selected={fly === id} data-section={id} data-guide={`section:${id}`} onClick={() => { setFlyView(undefined); setFly(id) }} sx={{ justifyContent: 'center', px: 0, minHeight: 44, color: 'text.secondary' }}>
                       <Icon />
                     </ListItemButton>
                   </Tooltip>
@@ -188,7 +191,7 @@ function MainMenu({ registry, wide }: { registry: EditorRegistry; wide?: boolean
               return (
                 <Box key={id}>
                   <Box sx={{ position: 'relative' }}>
-                    <ListItemButton dense aria-expanded={open} onClick={() => change({ open: { [id]: !open } })} sx={{ pl: 1.5, pr: 1.5, minHeight: wide ? 44 : 36, py: 0, color: 'text.secondary' }}>
+                    <ListItemButton dense data-guide={`section:${id}`} aria-expanded={open} onClick={() => change({ open: { [id]: !open } })} sx={{ pl: 1.5, pr: 1.5, minHeight: wide ? 44 : 36, py: 0, color: 'text.secondary' }}>
                       <ListItemIcon sx={{ minWidth: 32, color: 'inherit' }}><Icon fontSize="small" /></ListItemIcon>
                       <ListItemText primary={id} slotProps={{ primary: { variant: 'body2' } }} />
                       {open ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
@@ -204,9 +207,11 @@ function MainMenu({ registry, wide }: { registry: EditorRegistry; wide?: boolean
       <Divider />
       <Stack sx={{ py: 0.5, flexShrink: 0 }}>
         {items.map((it) => (
-          <Suspense key={it.id} fallback={null}>
-            <it.component registry={registry} collapsed={collapsed} />
-          </Suspense>
+          <Box key={it.id} data-guide={`sidebar:${it.id}`} sx={{ display: 'contents' }}>
+            <Suspense fallback={null}>
+              <it.component registry={registry} collapsed={collapsed} />
+            </Suspense>
+          </Box>
         ))}
         <NotificationBell registry={registry} collapsed={collapsed} />
         <WorkspaceMenu collapsed={collapsed} />
