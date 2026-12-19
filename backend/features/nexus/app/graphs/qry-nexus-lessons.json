@@ -1,0 +1,485 @@
+{
+  "id": "qry-nexus-lessons",
+  "name": "lessons",
+  "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, minutes, draft, done, replies, author, doneCount (leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "query": "lessons",
+    "title": "A lessons channel",
+    "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, minutes, draft, done, replies, author, doneCount (leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "description": "The lessons channel's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(channel ?? \"\") == \"\" ? \"none\" : string(channel)"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isAdmin",
+      "type": "authz.hasRole",
+      "title": "Holds Nexus administrator",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "role": "admin"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The caller's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "spcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") == \"\" ? \"none\" : string(chan.space)"
+      }
+    },
+    {
+      "id": "isMod",
+      "type": "authz.hasRole",
+      "title": "Moderates the channel's space",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "role": "spaceModerator"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "title": "The lessons channel",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: cid}, limit: 500}"
+      }
+    },
+    {
+      "id": "secs",
+      "type": "records.query",
+      "title": "Its sections",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusLessonSection"
+      }
+    },
+    {
+      "id": "lq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: cid, parent: \"\"}, limit: 1000}"
+      }
+    },
+    {
+      "id": "msgs",
+      "type": "records.query",
+      "title": "Its lessons",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "dq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: cid, user: me}, limit: 1000}"
+      }
+    },
+    {
+      "id": "marks",
+      "type": "records.query",
+      "title": "The caller's done marks",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusLessonDone"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet doneIds = map(marks ?? [], string(#.lesson ?? \"\"));\nlet ls = sortBy(filter(msgs ?? [], string(#.lessonKind ?? \"\") != \"\" \u0026\u0026 !(#.deleted ?? false) \u0026\u0026 (!(#.draft ?? false) || lead || string(#.author ?? \"\") == me)), string(#.lessonRank ?? \"\"));\nlet ss = sortBy(filter(secs ?? [], string(#.space ?? \"\") == string(chan?.space ?? \"\")), string(#.rank ?? \"\"));\nlet sections = map(ss, let s = #; let mine = filter(ls, string(#.lessonSection ?? \"\") == string(s._id)); let pub = filter(mine, !(#.draft ?? false));\n  {id: string(s._id), title: string(s.title ?? \"\"), lessons: map(mine, let l = #; {id: string(l._id), title: string(l.subject ?? \"\"), kind: string(l.lessonKind ?? \"text\"), minutes: int(l.lessonMinutes ?? 0), draft: l.draft ?? false, done: string(l._id) in doneIds, replies: int(l.replies ?? 0), author: string(l.author ?? \"\"), doneCount: lead ? int(l.doneCount ?? 0) : nil}), done: len(filter(pub, string(#._id) in doneIds)), total: len(pub)});\nlet order = flatten(map(sections, #.lessons));\nlet pubAll = filter(order, !#.draft);\nlet next = filter(pubAll, !#.done);\nchan == nil || string(chan.style ?? \"\") != \"lessons\" ? {found: false} :\n{found: true, lead: lead, name: string(chan.name ?? \"\"), sections: sections, done: len(filter(pubAll, #.done)), total: len(pubAll), next: len(next) \u003e 0 ? next[0].id : \"\"}\n"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAdmin",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spcId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMod",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "secs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lq",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "lq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msgs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "dq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "marks",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "out",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "out",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "out",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "out",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "isAdmin",
+        "pin": "has"
+      },
+      "to": {
+        "node": "out",
+        "pin": "admin"
+      }
+    },
+    {
+      "from": {
+        "node": "isMod",
+        "pin": "has"
+      },
+      "to": {
+        "node": "out",
+        "pin": "mod"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "out",
+        "pin": "roles"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "secs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "secs"
+      }
+    },
+    {
+      "from": {
+        "node": "msgs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "msgs"
+      }
+    },
+    {
+      "from": {
+        "node": "marks",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "marks"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

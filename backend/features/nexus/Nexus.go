@@ -68,6 +68,8 @@ const (
 	EntityBadgeHolder   = "nexusBadgeHolder"   // forge 68j-2: a person holding a badge
 	EntityUserBlock     = "nexusUserBlock"     // forge 68k-1: one person blocking another in the tenant
 	EntityDmAsk         = "nexusDmAsk"         // forge 68k-1: a direct conversation asked for in a space
+	EntityLessonSection = "nexusLessonSection" // forge 170j-2: a section of a lessons channel
+	EntityLessonDone    = "nexusLessonDone"    // forge 170j-2: one reader's mark that they finished a lesson
 )
 
 //go:embed app

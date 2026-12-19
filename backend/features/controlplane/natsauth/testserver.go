@@ -30,7 +30,7 @@ func StartTestSecure(t testing.TB) *TestServer {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	conf := "listen: 127.0.0.1:-1\nserver_name: secure\njetstream: { store_dir: " + quote(filepath.Join(dir, "js")) + " }\nno_sys_acc: false\n" +
+	conf := "listen: 127.0.0.1:-1\nserver_name: secure\nmax_payload: 8MB\njetstream: { store_dir: " + quote(filepath.Join(dir, "js")) + " }\nno_sys_acc: false\n" +
 		d.ServerConfig(filepath.Join(dir, "resolver"))
 	path := filepath.Join(dir, "nats.conf")
 	if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {

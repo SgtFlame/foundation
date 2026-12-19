@@ -82,6 +82,14 @@ func (o Options) connectOptions(name string) []nats.Option {
 
 // Start starts the embedded server (or connects to opts.URL) and waits
 // until JetStream is ready.
+// MaxPayload is the largest message the live core sends (forge 170j-2):
+// an app version's event carries copies of all its graphs, and the Nexus
+// app's passed NATS's 1 MiB default. Every NATS server Foundation runs or
+// configures (embedded, test, the control plane's nats-server.conf, the
+// deploy scripts') sets max_payload to it; an external server with less is
+// warned of at start.
+const MaxPayload = 8 << 20
+
 func Start(ctx context.Context, opts Options) (*Server, error) {
 	if opts.URL != "" {
 		nc, err := nats.Connect(opts.URL, opts.connectOptions("foundation")...)
@@ -93,6 +101,7 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 	so := &server.Options{
 		ServerName: "foundation",
 		JetStream:  true,
+		MaxPayload: MaxPayload,
 		StoreDir:   filepath.Clean(opts.Dir),
 		DontListen: opts.Listen == "",
 		NoSigs:     true,
@@ -142,6 +151,9 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 }
 
 func connected(ns *server.Server, nc *nats.Conn, opts Options) (*Server, error) {
+	if ns == nil && nc.MaxPayload() < MaxPayload {
+		log.With("maxPayload", nc.MaxPayload()).Warn(context.Background(), "the NATS server takes messages of at most %d bytes: set max_payload: 8MB in its configuration, or large apps fail to publish", nc.MaxPayload())
+	}
 	js, err := jetstream.New(nc)
 	if err != nil {
 		nc.Close()
