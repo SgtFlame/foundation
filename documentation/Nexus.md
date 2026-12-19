@@ -600,3 +600,7 @@ A channel's `style` may be **`lessons`** (`channel.create`): sections of ordered
 - **`nexus.lessons {channel}`** (guests too) is the channel kept current: `{found, lead, name, sections: [{id, title, lessons: [{id, title, kind, minutes, draft, done, replies, author, doneCount}], done, total}], done, total, next}`, drafts only for leads, `doneCount` only for leads (question 1), `next` the first published lesson the caller has not marked done.
 
 Tested by `TestLessons` (`lessons_test.go`): leads and readers, drafts, a guest, done marks and counts, moves within and between sections, a moderator editing another's lesson. The Nexus app's version event passed NATS's 1 MiB default with these graphs, so every NATS server now takes 8 MiB messages (`natsd.MaxPayload`, `Live.md` › *Changed in forge 170j-2*). Not built: the clients (170j-3), guided lessons (170k-7).
+
+## Changed in forge 170j-3
+
+Guests' `channelGuest` role holds `entity:nexusMember.update`, so a guest's `nexus.channel.markRead` succeeds and a channel they read stops counting as unread in the guest client (the member type's own update rule still lets a person change only their own membership, and guests reach no `record.*` command). The lessons page itself is forge's (Messaging's `msgLessons`). Tested in `TestLessons`.

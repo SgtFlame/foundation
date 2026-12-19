@@ -165,6 +165,11 @@ func TestLessons(t *testing.T) {
 	if res := asGuest("lesson.done", "l2"); res.Common.Code >= 300 {
 		t.Fatalf("Gil marking l2 done: %s %+v", res.Common.Message, res.Problems)
 	}
+	// and keeps a lessons channel read (forge 170j-3: the guest client's unread count)
+	if res := s.bus.Execute(bus.Request{ServiceArgs: features.ServiceArgs{Ctx: context.Background(), Principal: guest},
+		ID: fmt.Sprintf("c%d", s.n.Add(1)), Type: "nexus.channel.markRead", Target: "les", Args: json.RawMessage(`{"count": 2}`)}); res.Common.Code >= 300 {
+		t.Fatalf("Gil marking the channel read: %s %+v", res.Common.Message, res.Problems)
+	}
 	if res := asGuest("lesson.publish", "l3"); res.Common.Code < 300 {
 		t.Fatal("Gil published a lesson")
 	}

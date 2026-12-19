@@ -195,6 +195,11 @@ import FolderOpenIcon from '@mui/icons-material/FolderOpen'
 import FindInPageIcon from '@mui/icons-material/FindInPage'
 import SearchOffIcon from '@mui/icons-material/SearchOff'
 
+// Lessons channels (forge 170j-3)
+import SchoolIcon from '@mui/icons-material/School'
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
+
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
   circle: CircleIcon,
@@ -367,6 +372,9 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   folder_open: FolderOpenIcon,
   find_in_page: FindInPageIcon,
   search_off: SearchOffIcon,
+  school: SchoolIcon,
+  radio_button_unchecked: RadioButtonUncheckedIcon,
+  visibility_off: VisibilityOffIcon,
 }
 
 // An icon by name, as a component for places that take one (the main menu)
