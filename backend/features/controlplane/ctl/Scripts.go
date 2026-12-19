@@ -67,6 +67,40 @@ func LoadOrMakeSigningKey(path string) (ed25519.PrivateKey, error) {
 	return MakeSigningKey(path)
 }
 
+// KeyStore keeps named secrets, such as the deployment's NATS keys
+// (natsauth.Keys, a directory or Vault); a missing name is os.ErrNotExist.
+type KeyStore interface {
+	Get(name string) ([]byte, error)
+	Put(name string, value []byte) error
+}
+
+// LoadOrMakeSigningKeyIn is LoadOrMakeSigningKey over a KeyStore (forge
+// 23e-3a: with the NATS keys in Vault, so is the script signing key).
+func LoadOrMakeSigningKeyIn(s KeyStore, name string) (ed25519.PrivateKey, error) {
+	raw, err := s.Get(name)
+	if err == nil {
+		seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(raw)))
+		if err != nil || len(seed) != ed25519.SeedSize {
+			return nil, log.Code("bad_signing_key").Errorf("%s is not a script signing key", name)
+		}
+		return ed25519.NewKeyFromSeed(seed), nil
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return nil, log.Wrap(err)
+	}
+	return MakeSigningKeyIn(s, name)
+}
+
+// MakeSigningKeyIn makes a new script signing key in a KeyStore, replacing
+// any (a rotation, as MakeSigningKey).
+func MakeSigningKeyIn(s KeyStore, name string) (ed25519.PrivateKey, error) {
+	_, k, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, log.Wrap(err)
+	}
+	return k, log.Wrap(s.Put(name, []byte(base64.StdEncoding.EncodeToString(k.Seed())+"\n")))
+}
+
 // MakeSigningKey makes a new script signing key at path, replacing any
 // (a rotation: daemons then accept only scripts the new key signs, once
 // desired state carries it).

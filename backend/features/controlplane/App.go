@@ -17,6 +17,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
 	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
 	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/records"
@@ -134,6 +135,21 @@ func ScriptKeyPath(keysDir, dataDir string) string {
 		return filepath.Join(keysDir, "script-signing.key")
 	}
 	return filepath.Join(dataDir, "script-signing.key")
+}
+
+// RepoKey is RepoKeyFile over the deployment's keys wherever they are
+// (forge 23e-3a: a directory or Vault); "" without keys or a key.
+func RepoKey(keys ctl.KeyStore) func() string {
+	return func() string {
+		if keys == nil {
+			return ""
+		}
+		raw, err := keys.Get("repo-signing.asc")
+		if err != nil {
+			return ""
+		}
+		return string(raw)
+	}
 }
 
 // RepoKeyFile reads the first-party repository's armored public key

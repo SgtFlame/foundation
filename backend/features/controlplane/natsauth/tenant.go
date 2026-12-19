@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,6 +45,14 @@ func (d *Deployment) AddTenant(tenant uint64, limits Limits) (*Account, error) {
 // in keys, so an account added by `cli nats tenant add` while serve runs
 // is found. The returned function has natsd.Creds's signature.
 func Minter(d *Deployment, keys Keys, name string) func(ctx context.Context, tenant uint64) ([]byte, error) {
+	return MinterCreating(d, keys, name, nil)
+}
+
+// MinterCreating is Minter that makes a missing tenant's account with
+// create (forge 23e-3a: serve with the operator's signing key makes a new
+// tenant's account on its first use, so a tenant made in the app needs no
+// `cli nats tenant add`).
+func MinterCreating(d *Deployment, keys Keys, name string, create func(tenant uint64) error) func(ctx context.Context, tenant uint64) ([]byte, error) {
 	var mu sync.Mutex
 	return func(_ context.Context, tenant uint64) ([]byte, error) {
 		mu.Lock()
@@ -56,6 +63,17 @@ func Minter(d *Deployment, keys Keys, name string) func(ctx context.Context, ten
 				d = again
 				a = d.Account(TenantAccount(tenant))
 			}
+		}
+		if a == nil && create != nil && keys != nil {
+			if err := create(tenant); err != nil {
+				return nil, err
+			}
+			again, err := Load(keys)
+			if err != nil {
+				return nil, err
+			}
+			d = again
+			a = d.Account(TenantAccount(tenant))
 		}
 		if a == nil {
 			return nil, log.Code("no_tenant_account").Errorf("tenant %d has no NATS account", tenant)
@@ -72,7 +90,7 @@ func Minter(d *Deployment, keys Keys, name string) func(ctx context.Context, ten
 const EnvKeys = "FOUNDATION_NATS_KEYS"
 
 // TenantAccounts is how serve reaches each tenant's account: with a
-// deployment's keys directory (`cli nats init`; keysDir, else
+// deployment's keys (a directory, or `vault:<path>`, forge 23e-3a) (`cli nats init`; keysDir, else
 // $FOUNDATION_NATS_KEYS) every tenant's streams and buckets live in its
 // own account T<id>, reached at o's URL and CA by a user minted from the
 // keys; without one it is nil and every tenant shares the account serve
@@ -85,12 +103,29 @@ func TenantAccounts(o natsd.Options, keysDir string) (*natsd.PerTenant, error) {
 	if keysDir == "" {
 		return nil, nil
 	}
-	keys := DirKeys(keysDir)
+	keys, err := OpenKeys(keysDir)
+	if err != nil {
+		return nil, err
+	}
 	d, err := Load(keys)
 	if err != nil {
 		return nil, err
 	}
-	return natsd.NewPerTenant(o, Minter(d, keys, "serve")), nil
+	var create func(uint64) error
+	if d.Operator.Key != nil || d.Operator.Signing != nil {
+		// Made by this process alone for now: two processes making the
+		// same new tenant's account at once would race (cleanup, 23e-3a).
+		create = func(tenant uint64) error {
+			sys, err := SysConn(o, keysDir, "serve-accounts")
+			if err != nil {
+				return err
+			}
+			defer sys.Close()
+			_, err = ApplyTenant(keys, sys, tenant, Limits{})
+			return err
+		}
+	}
+	return natsd.NewPerTenant(o, MinterCreating(d, keys, "serve", create)), nil
 }
 
 // AccountConn connects to one of the deployment's accounts (the control
@@ -102,7 +137,11 @@ func AccountConn(o natsd.Options, keysDir, account, name string) (*natsd.Server,
 	if keysDir == "" || o.URL == "" {
 		return nil, nil
 	}
-	d, err := Load(DirKeys(keysDir))
+	keys, err := OpenKeys(keysDir)
+	if err != nil {
+		return nil, err
+	}
+	d, err := Load(keys)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +168,18 @@ func KeysDir(dir string) string {
 // SysConn connects as the deployment's system user (<keys>/sys.creds),
 // which pushes accounts.
 func SysConn(o natsd.Options, keysDir, name string) (*nats.Conn, error) {
-	o.Creds, o.CredsData = filepath.Join(KeysDir(keysDir), "sys.creds"), nil
+	keys, err := OpenKeys(KeysDir(keysDir))
+	if err != nil {
+		return nil, err
+	}
+	if keys == nil {
+		return nil, log.Code("no_keys").Errorf("no NATS keys: give --nats-keys")
+	}
+	creds, err := keys.Get("sys.creds")
+	if err != nil {
+		return nil, log.Wrapf(err, "read the system user's creds")
+	}
+	o.Creds, o.CredsData = "", creds
 	nc, err := nats.Connect(o.URL, natsd.ConnectOptions(o, name)...)
 	return nc, log.Wrapf(err, "connect as the system user")
 }

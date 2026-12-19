@@ -162,3 +162,41 @@ func TestApplyTenant(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 }
+
+// TestNewTenantAccountOnFirstUse (forge 23e-3a): with the operator's key
+// in the keys, serve's first use of a tenant without an account makes it,
+// saves it and pushes it, and the tenant's JetStream then works.
+func TestNewTenantAccountOnFirstUse(t *testing.T) {
+	s := StartTestSecure(t)
+	dir := t.TempDir()
+	keys := DirKeys(dir)
+	if err := s.D.Save(keys); err != nil {
+		t.Fatal(err)
+	}
+	sys, err := s.D.Account(System).NewUser("sys", Everything, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := keys.Put("sys.creds", sys.Creds); err != nil {
+		t.Fatal(err)
+	}
+	acc, err := TenantAccounts(natsd.Options{URL: s.URL}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer acc.Close()
+	js, err := acc.For(context.Background(), 7)
+	if err != nil {
+		t.Fatalf("tenant 7's JetStream: %v", err)
+	}
+	if _, err := js.CreateKeyValue(context.Background(), jetstream.KeyValueConfig{Bucket: "t7"}); err != nil {
+		t.Fatalf("a bucket in the new account: %v", err)
+	}
+	again, err := Load(keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Account(TenantAccount(7)) == nil {
+		t.Fatal("the new account was not saved")
+	}
+}
