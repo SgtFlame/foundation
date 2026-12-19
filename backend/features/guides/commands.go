@@ -26,9 +26,12 @@ const (
 	EventPublished   = "published"   // {published}
 	EventDeleted     = "deleted"
 	EventRestored    = "restored"
+	// EventNarrationAsked marks a guide.narrate; it changes nothing, its
+	// commit carries the jobs (forge 170k-5).
+	EventNarrationAsked = "narrationAsked"
 )
 
-const guideFields = `{id, title, description, voice, steps: [{id, title, do, anchor, to, text, until: {kind, tab, tabset, side, command, args, anchor, value}, say, narration: {segments: [{id, style, spans}]}, cues: [{id, at: {ms, segment}, show, anchor, until}]}], rev, published: {version, rev, content, publishedAt}, deleted, createdAt, updatedAt}`
+const guideFields = `{id, title, description, voice, steps: [{id, title, do, anchor, to, text, until: {kind, tab, tabset, side, command, args, anchor, value}, say, narration: {segments: [{id, style, spans}]}, cues: [{id, at: {ms, segment}, show, anchor, until}], clips: {<segment>: {key, file, durationMs, voice, provider, recorded, madeAt}}}], rev, published: {version, rev, content, publishedAt}, deleted, createdAt, updatedAt}`
 
 type change struct {
 	Content     *Content   `json:"content,omitempty"`
@@ -391,6 +394,10 @@ func contributeCommands(reg *extensions.Registry, deps func() Deps) {
 		if ps := contentShape(&a.Content); ps != nil {
 			return nil, ps
 		}
+		for i := range a.Content.Steps {
+			ownClips(d, deps(), &a.Content.Steps[i])
+		}
+		enqueueNarrations(d, deps(), Guide{ID: d.Target.ID, Voice: a.Content.Voice, Steps: a.Content.Steps}, nil, "")
 		typ := EventImported
 		if !exists {
 			typ = EventCreated
@@ -441,6 +448,11 @@ func contributeCommands(reg *extensions.Registry, deps func() Deps) {
 			d.Undo("")
 			return nil, nil
 		}
+		if c.Voice != nil {
+			after := g
+			after.Voice = *c.Voice
+			enqueueNarrations(d, deps(), after, nil, "")
+		}
 		d.Undo("", live.OpOf("guide.setInfo", d.Target.ID, undo))
 		return []live.NewEvent{{Type: EventInfo, Data: c}}, nil
 	})
@@ -490,6 +502,8 @@ func contributeCommands(reg *extensions.Registry, deps func() Deps) {
 			}
 			after = *a.After
 		}
+		ownClips(d, deps(), &s)
+		enqueueNarrations(d, deps(), Guide{ID: g.ID, Voice: g.Voice, Steps: []Step{s}}, nil, "")
 		d.Undo("", live.OpOf("guide.removeStep", d.Target.ID, map[string]any{"id": s.ID}))
 		return []live.NewEvent{{Type: EventStepAdded, Data: change{Step: &s, After: after}}}, nil
 	})
@@ -739,6 +753,8 @@ func contributeCommands(reg *extensions.Registry, deps func() Deps) {
 		}
 		s := g.Steps[i]
 		s.Narration = n
+		carryClips(&s, g.Voice)
+		pruneClips(&s)
 		if ps := shape(s, "args"); len(ps) > 0 {
 			return nil, ps
 		}
@@ -746,6 +762,10 @@ func contributeCommands(reg *extensions.Registry, deps func() Deps) {
 			d.Undo("")
 			return nil, nil
 		}
+		after := g
+		after.Steps = slices.Clone(g.Steps)
+		after.Steps[i] = s
+		enqueueNarrations(d, deps(), after, []string{s.ID}, "")
 		var was any
 		if g.Steps[i].Narration != nil {
 			was = g.Steps[i].Narration
@@ -820,6 +840,7 @@ func contributeCommands(reg *extensions.Registry, deps func() Deps) {
 		d.Undo("", live.OpOf("guide.delete", d.Target.ID, map[string]any{}))
 		return []live.NewEvent{{Type: EventRestored, Data: change{}}}, nil
 	})
+	contributeNarration(reg, deps, register, live_, stepOf)
 }
 
 func same(a, b any) bool {

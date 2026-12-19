@@ -510,6 +510,9 @@ func steps() []step {
 		s("guide.updateStep", "lesson", m{"id": "c", "text": nil}),
 		s("guide.moveStep", "lesson", m{"id": "b", "after": ""}),
 		s("guide.setNarration", "lesson", m{"step": "a", "text": "Press New lesson. It opens a form."}),
+		s("guide.setClip", "lesson", m{"step": "a", "segment": "s1", "clip": m{"file": m{"id": "rec1", "name": "s1.webm"}, "durationMs": 1200, "recorded": true}}),
+		s("guide.setClip", "lesson", m{"step": "a", "segment": "s1", "clip": m{"file": m{"id": "rec2", "name": "s1.webm"}, "durationMs": 1300, "recorded": true}}),
+		s("guide.removeClip", "lesson", m{"step": "a", "segment": "s1"}),
 		s("guide.setCue", "lesson", m{"step": "a", "cue": m{"id": "c1", "at": m{"segment": "s2"}, "show": "pointer"}}),
 		s("guide.setCue", "lesson", m{"step": "a", "cue": m{"id": "c1", "at": m{"ms": 400}, "show": "spotlight"}}),
 		s("guide.removeCue", "lesson", m{"step": "a", "id": "c1"}),
@@ -602,7 +605,7 @@ func TestEveryOpUndoes(t *testing.T) {
 // 06b).
 func irreversible(command string) bool {
 	return slices.Contains([]string{"bp.publish", "prefab.publish", "entity.publish", "app.publish",
-		"guide.publish", "app.install", "app.upgrade", "app.uninstall", "app.branch.create", "app.branch.abandon", "app.commit", "app.discard", "app.approve", "app.explain", "app.merge.request", "app.merge.resolve", "app.merge.approve", "app.merge.complete"}, command)
+		"guide.publish", "guide.narrate", "app.install", "app.upgrade", "app.uninstall", "app.branch.create", "app.branch.abandon", "app.commit", "app.discard", "app.approve", "app.explain", "app.merge.request", "app.merge.resolve", "app.merge.approve", "app.merge.complete"}, command)
 }
 
 func mustJSON(v any) string {

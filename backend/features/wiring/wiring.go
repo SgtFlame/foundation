@@ -156,6 +156,10 @@ type Env struct {
 	// FireTrigger runs an app's scheduled trigger soon (jobs.Runner.Fire;
 	// forge 88e), set once the job runner is made.
 	FireTrigger func(args foundation.ServiceArgs, app, trigger string) error
+	// Outbox makes sure an area's outbox is followed before a Go command
+	// there enqueues a job (jobs.Runner.Outbox; forge 170k-5), set once
+	// the job runner is made.
+	Outbox func(args foundation.ServiceArgs, area live.Area) error
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

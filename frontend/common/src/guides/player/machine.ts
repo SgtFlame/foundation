@@ -79,6 +79,8 @@ export type PlayerEvent =
   | { type: 'next'; at: number }
   | { type: 'back'; at: number }
   | { type: 'replay'; at: number }
+  // the step's clips are ready and begin: its clock starts again with them
+  | { type: 'narrate'; at: number }
   | { type: 'pause'; at: number }
   | { type: 'resume'; at: number }
   | { type: 'speed'; speed: number; at: number }
@@ -122,6 +124,8 @@ export function reduce(s: PlayerState, e: PlayerEvent, steps: readonly GuideStep
       return goTo(s, s.phase === 'done' ? steps.length - 1 : s.index - 1, e.at, steps.length)
     case 'replay':
       return s.phase === 'done' ? s : { ...s, clockBase: 0, clockAt: e.at, nudgedAt: e.at, replays: s.replays + 1 }
+    case 'narrate':
+      return s.phase === 'play' ? { ...s, clockBase: 0, clockAt: e.at } : s
     case 'pause':
       return s.paused ? s : { ...s, paused: true, clockBase: elapsed(s, e.at) }
     case 'resume':
@@ -151,11 +155,34 @@ export function narrationText(step: GuideStep): string {
   return (step.say ?? '').trim()
 }
 
-// narrationMs estimates how long saying a step takes at 1× (about fifteen
-// characters a second), until its clip says how long it is (170k-5)
-export function narrationMs(step: GuideStep): number {
-  const n = narrationText(step).length
-  return n ? Math.max(1500, Math.round((n / 15) * 1000)) : 0
+// Durations are a step's clips' lengths by segment id, in ms at 1×
+// (forge 170k-5); a segment without a clip is estimated.
+export type Durations = Record<string, number>
+
+const estimate = (text: string) => (text ? Math.max(1500, Math.round((text.length / 15) * 1000)) : 0)
+
+function segmentText(seg: { spans: NarrationSpan[] }): string {
+  return seg.spans.map((sp) => sp.alias ?? sp.text ?? '').join('').trim()
+}
+
+// narrationMs is how long saying a step takes at 1×: its clips' lengths,
+// else about fifteen characters a second
+export function narrationMs(step: GuideStep, durations?: Durations): number {
+  const segs = step.narration?.segments ?? []
+  if (!segs.length) return estimate(narrationText(step))
+  return segs.reduce((ms, seg) => ms + (durations?.[seg.id] ?? estimate(segmentText(seg))), 0)
+}
+
+// segmentStarts is when each narration segment begins, in ms at 1×: after
+// the clips (or estimates) of the segments before it
+export function segmentStarts(step: GuideStep, durations?: Durations): Record<string, number> {
+  const out: Record<string, number> = {}
+  let at = 0
+  for (const seg of step.narration?.segments ?? []) {
+    out[seg.id] = at
+    at += durations?.[seg.id] ?? estimate(segmentText(seg))
+  }
+  return out
 }
 
 // waitsOnNext is a step the learner ends with Next: a read step, or one
@@ -174,9 +201,9 @@ export function uiOnly(step: GuideStep): boolean {
 
 // nudgeDue says the learner has waited long enough on a step for the
 // callout to say its line again: twice the narration, at least ten seconds
-export function nudgeDue(s: PlayerState, step: GuideStep, now: number): boolean {
+export function nudgeDue(s: PlayerState, step: GuideStep, now: number, durations?: Durations): boolean {
   if (s.phase !== 'play' || s.paused || waitsOnNext(step)) return false
-  return now - s.nudgedAt >= Math.max(10_000, 2 * narrationMs(step) / s.speed)
+  return now - s.nudgedAt >= Math.max(10_000, 2 * narrationMs(step, durations) / s.speed)
 }
 
 // defaultShows are what a step shows without cues of its own
@@ -204,15 +231,17 @@ export interface Showing {
 }
 
 // showing gives what a step shows at a time into it: its own cues while
-// they last (a cue at a segment shows from the start until clips give
-// segments times, 170k-5), with the callout and caption always; without
-// cues, its defaults.
-export function showing(step: GuideStep, ms: number): Showing[] {
-  if (!step.cues?.length) return defaultShows(step).map((show) => ({ show, anchor: show === 'callout' || show === 'caption' ? step.anchor : step.anchor }))
+// they last (a cue at a segment from when that segment begins, by its
+// clips' lengths or estimates), with the callout and caption always;
+// without cues, its defaults.
+export function showing(step: GuideStep, ms: number, durations?: Durations): Showing[] {
+  if (!step.cues?.length) return defaultShows(step).map((show) => ({ show, anchor: step.anchor }))
+  const starts = segmentStarts(step, durations)
+  const at = (a: GuideAt | undefined) => (a === undefined ? undefined : a.segment !== undefined ? starts[a.segment] ?? 0 : a.ms ?? 0)
   const out: Showing[] = [{ show: 'callout', anchor: step.anchor }, { show: 'caption' }]
   for (const c of step.cues) {
-    const from = c.at.ms ?? 0
-    const to = c.until?.ms
+    const from = at(c.at) ?? 0
+    const to = at(c.until)
     if (ms < from || (to !== undefined && ms >= to)) continue
     if (c.show === 'callout' || c.show === 'caption') continue
     out.push({ show: c.show, anchor: c.anchor || step.anchor })

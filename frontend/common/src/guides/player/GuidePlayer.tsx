@@ -27,9 +27,10 @@ import { parseAnchor } from '../anchors.ts'
 import { layoutModel } from '../layouts.ts'
 import { findTab, findTabset, resolve, reveal, type Rect } from '../resolve.ts'
 import { holds } from '../until.ts'
+import { guideClips, type StepClips } from './clips.ts'
 import { elapsed, narrationText, nudgeDue, showing, speeds, uiOnly, waitsOnNext, type GuideStep, type Showing } from './machine.ts'
 import { removalOf, removeMade } from './removers.ts'
-import { dispatch, endGuide, guideRun, madeByRun, useGuideRun, type Run } from './run.ts'
+import { dispatch, endGuide, guideRun, madeByRun, noteAudio, useGuideRun, type Run } from './run.ts'
 
 const TICK = 200
 const HELD_MS = 900
@@ -115,6 +116,11 @@ function Playing({ run }: { run: Run }) {
   const [failed, setFailed] = useState<string>()
   const stepStart = useRef({ index: -1, at: 0, revealed: false })
   const audio = useRef<HTMLAudioElement | null>(null)
+  // The step's narration clips (170k-5): their lengths time the step's
+  // cues and nudges, and they play in order
+  const [clips, setClips] = useState<{ index: number; clips?: StepClips }>({ index: -1 })
+  const durations = useRef<StepClips['durations']>({})
+  durations.current = clips.index === state.index ? clips.clips?.durations ?? {} : {}
 
   // The watch: anchors, the until, nudges, each tick
   useEffect(() => {
@@ -155,7 +161,7 @@ function Playing({ run }: { run: Run }) {
         window.setTimeout(() => dispatch({ type: 'advance', at: Date.now() }), HELD_MS)
         return
       }
-      if (nudgeDue(s, st, t)) dispatch({ type: 'nudge', at: t })
+      if (nudgeDue(s, st, t, durations.current)) dispatch({ type: 'nudge', at: t })
     }
     tick()
     const id = window.setInterval(tick, TICK)
@@ -176,21 +182,52 @@ function Playing({ run }: { run: Run }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // The step's clip, when it has one (170k-5): played again on Replay and
-  // on a nudge, at the bar's speed, paused with it
-  const clip = step && run.options.clip?.(step, state.index)
+  // The step's clips, when it has them (170k-5): played in order, again on
+  // Replay and on a nudge, at the bar's speed, paused with it
+  const load = run.options.clips ?? (run.options.source ? guideClips(run.options.source) : undefined)
+  const loadRef = useRef(load)
+  loadRef.current = load
+  useEffect(() => {
+    let live = true
+    const st = guide.steps[state.index]
+    setClips({ index: state.index })
+    if (!st || !loadRef.current || !st.narration?.segments.length) return
+    loadRef.current(st).then((c) => {
+      if (!live) return
+      setClips({ index: state.index, clips: c })
+      if (c.urls.length) dispatch({ type: 'narrate', at: Date.now() })
+    }, () => undefined)
+    return () => {
+      live = false
+    }
+  }, [guide, state.index])
+  const urls = clips.index === state.index ? clips.clips?.urls : undefined
   useEffect(() => {
     audio.current?.pause()
     audio.current = null
-    if (!clip || state.phase !== 'play') return
-    const a = new Audio(clip)
-    a.playbackRate = state.speed
-    a.muted = state.muted
-    audio.current = a
-    void a.play().catch(() => undefined)
-    return () => a.pause()
+    noteAudio({ clips: urls?.length ?? 0 })
+    if (!urls?.length || state.phase !== 'play') return
+    let stopped = false
+    const play = (i: number) => {
+      if (stopped || i >= urls.length) {
+        audio.current = null
+        return
+      }
+      const a = new Audio(urls[i])
+      a.playbackRate = runNow()?.state.speed ?? 1
+      a.muted = !!runNow()?.state.muted
+      a.onended = () => play(i + 1)
+      audio.current = a
+      noteAudio({ clips: urls.length, playing: i + 1 })
+      if (!runNow()?.state.paused) void a.play().catch(() => undefined)
+    }
+    play(0)
+    return () => {
+      stopped = true
+      audio.current?.pause()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clip, state.index, state.nudges, state.replays])
+  }, [urls, state.index, state.nudges, state.replays])
   useEffect(() => {
     const a = audio.current
     if (!a) return
@@ -203,7 +240,7 @@ function Playing({ run }: { run: Run }) {
   if (state.phase === 'done' || state.phase === 'exited') return <Ending run={run} />
   if (!step) return null
   const ms = elapsed(state, now)
-  const shows = state.phase === 'play' || state.phase === 'held' ? showing(step, ms) : [{ show: 'callout' as const }]
+  const shows = state.phase === 'play' || state.phase === 'held' ? showing(step, ms, durations.current) : [{ show: 'callout' as const }]
   const has = (show: Showing['show']) => shows.some((s) => s.show === show)
   const rectFor = (s: Showing) => (s.anchor && s.anchor !== step.anchor ? placed.cues[s.anchor] : placed.anchor)
   const text = narrationText(step) || step.title || ''
@@ -269,7 +306,7 @@ function Ring({ rect }: { rect: Rect }) {
 function Pointer({ rect }: { rect: Rect }) {
   const c = center(rect)
   return (
-    <Box aria-hidden sx={{ position: 'fixed', left: c.x - 10, top: c.y - 10, width: 20, height: 20, pointerEvents: 'none', zIndex: Z + 2 }}>
+    <Box aria-hidden data-guide-pointer sx={{ position: 'fixed', left: c.x - 10, top: c.y - 10, width: 20, height: 20, pointerEvents: 'none', zIndex: Z + 2 }}>
       <Box sx={{ position: 'absolute', inset: 0, borderRadius: '50%', bgcolor: 'warning.main', animation: `${pulse} 1.4s ease-out infinite` }} />
       <Box sx={{ position: 'absolute', inset: 6, borderRadius: '50%', bgcolor: 'warning.main' }} />
     </Box>

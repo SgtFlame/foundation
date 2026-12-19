@@ -12,12 +12,17 @@
 package guides
 
 import (
+	"context"
+	"io"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/SgtFlame/foundation/backend/features/records"
+	"github.com/SgtFlame/foundation/backend/features/speech"
 	"github.com/SgtFlame/foundation/backend/features/text/ssml"
 )
 
@@ -94,6 +99,8 @@ type Step struct {
 	Say       string          `json:"say,omitempty"`
 	Narration *ssml.Narration `json:"narration,omitempty"`
 	Cues      []Cue           `json:"cues,omitempty"`
+	// Clips are the narration's audio by segment id (forge 170k-5).
+	Clips map[string]Clip `json:"clips,omitempty"`
 }
 
 // Until is what the learner must make true for a step to end:
@@ -161,4 +168,24 @@ type Deps struct {
 	// Command tells whether a command type exists for an until, beyond
 	// the registry's own (an installed app's <appId>.<name>); nil is none.
 	Command func(args features.ServiceArgs, name string) bool
+	// Files keeps narration clips (forge 170k-5); nil in tests, where a
+	// clip's file is not checked.
+	Files ClipFiles
+	// Speak speaks a segment (speech.Synthesize on the tenant's text to
+	// speech connection); nil when there is none.
+	Speak func(args features.ServiceArgs, a speech.SynthesizeArgs) (speech.Synthesized, *connectors.Error)
+	// Send sends a command as args' principal (guide.setClip from the
+	// narrate job and guide.record).
+	Send func(args features.ServiceArgs, command, target string, a any) error
+	// Outbox makes sure the def area's outbox is followed before a command
+	// enqueues narration jobs (jobs.Runner.Outbox); nil in tests.
+	Outbox func(args features.ServiceArgs, area live.Area) error
+}
+
+// ClipFiles is the file store narration clips are kept in (the records'
+// files, FILES_<tenant>).
+type ClipFiles interface {
+	Uploader(ctx context.Context, tenant uint64, id string) (user uint64, ok bool, err error)
+	Put(ctx context.Context, tenant, user uint64, name, contentType string, r io.Reader, max int64) (records.FileRef, error)
+	Open(ctx context.Context, tenant uint64, id string) (io.ReadCloser, records.FileRef, bool, error)
 }
