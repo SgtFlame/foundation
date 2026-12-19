@@ -72,7 +72,7 @@ func TestRefusals(t *testing.T) {
 }
 
 func TestHostSeedTwice(t *testing.T) {
-	rep, err := CheckHostSeed(context.Background(), script(t), "--acme-email", "", "--wg-peer", "abc=10.99.0.2")
+	rep, err := CheckHostSeed(context.Background(), script(t), "--acme-email", "", "--wg-peer", "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg==10.99.0.2")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,15 +18,22 @@
 # --release TAG and --repo OWNER/NAME (default SgtFlame/forge: gh downloads
 # the release's packages and SHA256SUMS) or --packages DIR, --acme-email
 # EMAIL (Let's Encrypt's notices), --wg-peer KEY=10.99.0.N (repeatable: a
-# WireGuard peer's public key; make the key on the device with wg genkey),
-# --state DIR (the bootstrap's, holding azure.env).
+# WireGuard peer's public key; make the key on the device, such as in the
+# WireGuard app), --wg-remove KEY (repeatable: drop a peer), --state DIR
+# (the bootstrap's, holding azure.env).
+#
+# The peers are kept in <state>/wg-peers (public keys only), so a later run
+# without --wg-peer keeps them. SSH goes over WireGuard (10.99.0.1) when it
+# answers there, else to the VM's public address, so the VM stays
+# reachable once port 22 is closed (azure-bootstrap.sh --ports without
+# 22/tcp, then infra deploy).
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 log() { echo "host-seed: $*" >&2; }
 die() { log "$*"; exit 1; }
 
-admin="" domain="" zone="" no_dns="" host="" release="" repo=SgtFlame/forge packages="" acme_email="" peers=() state=""
+admin="" domain="" zone="" no_dns="" host="" release="" repo=SgtFlame/forge packages="" acme_email="" add_peers=() remove_peers=() state=""
 if [[ -d /workspaces ]]; then state=/workspaces/.axiom-bootstrap; else state=$HOME/.axiom-bootstrap; fi
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -39,7 +46,8 @@ while [[ $# -gt 0 ]]; do
     --repo) repo=$2; shift 2 ;;
     --packages) packages=$2; shift 2 ;;
     --acme-email) acme_email=$2; shift 2 ;;
-    --wg-peer) peers+=(--wg-peer "$2"); shift 2 ;;
+    --wg-peer) add_peers+=("$2"); shift 2 ;;
+    --wg-remove) remove_peers+=("$2"); shift 2 ;;
     --state) state=$2; shift 2 ;;
     *) die "unknown option $1" ;;
   esac
@@ -53,6 +61,29 @@ for tool in az jq ssh ssh-add ssh-agent tar; do
 done
 # shellcheck disable=SC1091 # written by azure-bootstrap.sh
 source "$state/azure.env"
+
+# The WireGuard peers: those kept from earlier runs, with --wg-peer added
+# (a key given again moves to its new address) and --wg-remove dropped.
+peer_re='^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw480]=\=10\.99\.0\.([2-9]|[1-9][0-9]|1[0-9][0-9]|2[0-4][0-9]|25[0-4])$'
+declare -A peer_of=()
+if [[ -r "$state/wg-peers" ]]; then
+  while read -r p; do
+    [[ -n "$p" ]] && peer_of[${p%=*}]=$p
+  done <"$state/wg-peers"
+fi
+for p in ${add_peers[@]+"${add_peers[@]}"}; do
+  [[ "$p" =~ $peer_re ]] || die "--wg-peer $p is not KEY=10.99.0.N (a WireGuard public key, N from 2 to 254)"
+  peer_of[${p%=*}]=$p
+done
+for k in ${remove_peers[@]+"${remove_peers[@]}"}; do
+  unset "peer_of[$k]"
+done
+peers=()
+for k in "${!peer_of[@]}"; do
+  peers+=(--wg-peer "${peer_of[$k]}")
+done
+dup=$(for k in "${!peer_of[@]}"; do echo "${peer_of[$k]##*=}"; done | sort | uniq -d | head -1)
+[[ -z "$dup" ]] || die "two WireGuard peers have the address $dup"
 host=${host:-$AZURE_LOCATION-main-1}
 zone=${zone:-${domain#*.}}
 
@@ -106,8 +137,22 @@ compgen -G "$packages/*.deb" >/dev/null || die "no packages in $packages"
 eval "$(ssh-agent -s)" >/dev/null
 trap 'ssh-agent -k >/dev/null 2>&1' EXIT
 ssh-add "$AXIOM_SSH_KEY" <"${BOOTSTRAP_TTY:-/dev/tty}" >&2
-ssh_opts=(-o IdentitiesOnly=yes -i "$AXIOM_SSH_KEY" -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$state/known_hosts" -o ConnectTimeout=20 -o BatchMode=yes)
-remote=$AZURE_PREFIX@$ip
+# The VM's key is known by its name (HostKeyAlias), whichever address SSH
+# goes to; a key known only by the public address (earlier runs) is copied.
+known=$state/known_hosts
+if [[ -r "$known" ]] && ! ssh-keygen -F "$host" -f "$known" >/dev/null 2>&1; then
+  by_ip=$(ssh-keygen -F "$ip" -f "$known" 2>/dev/null | grep -v '^#' | awk -v h="$host" '{ $1 = h; print }') || by_ip=""
+  [[ -z "$by_ip" ]] || printf '%s\n' "$by_ip" >>"$known"
+fi
+ssh_opts=(-o IdentitiesOnly=yes -i "$AXIOM_SSH_KEY" -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$known" -o "HostKeyAlias=$host" -o BatchMode=yes)
+# Over WireGuard when the tunnel answers, else the public address.
+if ssh "${ssh_opts[@]}" -o ConnectTimeout=5 "$AZURE_PREFIX@10.99.0.1" true 2>/dev/null; then
+  remote=$AZURE_PREFIX@10.99.0.1
+  log "reaching $host over WireGuard (10.99.0.1)"
+else
+  remote=$AZURE_PREFIX@$ip
+fi
+ssh_opts+=(-o ConnectTimeout=20)
 # vm_sh SCRIPT: a shell line on the VM; vm_run CMD ARG...: one command,
 # each argument quoted for the VM's shell (ssh joins them into one line).
 # shellcheck disable=SC2029 # the line is meant for the VM
@@ -153,6 +198,7 @@ result=$({ printf '%s\n' "$recovery"; printf '%s' "$password" | jq -Rs .; } |
   vm_run sudo /var/lib/axiom-seed/host.sh setup "${common[@]}" --principal-id "$principal_id" \
     --domain "$domain" --acme-email "$acme_email" "${peers[@]}")
 unset recovery password
+for k in "${!peer_of[@]}"; do echo "${peer_of[$k]}"; done | sort -t= -k2 >"$state/wg-peers"
 wg_key=$(jq -r '.wireguardPublicKey // empty' <<<"$result")
 
 cat >&2 <<DONE
@@ -160,8 +206,9 @@ host-seed: done. Sign in as $admin at https://$domain once its name reaches
 $ip (the zone's name servers set at the registrar) and Let's Encrypt has
 answered; the host asks every five minutes.
 
-WireGuard: give each device a key of its own (wg genkey | tee key | wg pubkey),
-run again with --wg-peer <its public key>=10.99.0.N, and use:
+WireGuard peers: ${#peer_of[@]} ($state/wg-peers). Give each device a key of
+its own (the WireGuard app's "Add empty tunnel" makes one), run again with
+--wg-peer <its public key>=10.99.0.N (N from 2), and use:
 
   [Interface]
   PrivateKey = <the device's private key>
