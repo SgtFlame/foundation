@@ -2218,3 +2218,7 @@ A managed Volume holds exactly what its last deploy sent (`POST /kb/volumes/depl
 ### forge 170j-2: lessons channels (2026-12-19)
 
 The Nexus app's `lessons` channel style: sections (`nexusLessonSection`) of ordered lessons, each a post (`nexusMessage` with `lessonSection`, `lessonRank`, `lessonKind`, `lessonMinutes`, `lessonSpace`, `draft`, `doneCount`), drafts read only by their author and the space's moderators, the reader's own done marks (`nexusLessonDone`) counted by the app, and the live `nexus.lessons` query ([Nexus.md](Nexus.md) › *Changed in forge 170j-2*). The app's version event passed 1 MiB, so NATS servers take 8 MiB messages (`natsd.MaxPayload`, [Live.md](Live.md) › *Changed in forge 170j-2*). Later parts: draw lessons from `nexus.lessons` (170j-3) and add a lesson kind by extending `lessonKind` (170k-7 uses `guided`); any NATS server a script or the control plane writes needs `max_payload: 8MB`.
+
+### Forge 23e-3b: adopting a host made by hand (2026-12-19)
+
+`cli infra adopt` (`infracli.Adopt`, forge's `infra-adopt`) makes the root tenant's records of a host and the instances on it that were made without an apply, under the ids an apply would use, and prints the targets to enroll their daemons as ([Infrastructure.md](../Infrastructure.md) › *Built in forge 23e-3b*). Later parts: a configuration describing such instances names them by placement and profile equal to the instance's name.
