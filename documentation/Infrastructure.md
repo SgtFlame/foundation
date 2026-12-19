@@ -116,6 +116,10 @@ Built 2026-12-04, tested against fakes and the test provider but not yet run on 
 
 Not built yet: NATS credentials (it is reached only on the bridge), TLS on Vault's listener, `axiomd` on the host (23d-6, which also closes port 22) and backups (23d-7).
 
+## Built in forge 23e-3b: adopting a host made by hand
+
+`infracli.Adopt` (`cli infra adopt`, forge's `infra-adopt`) makes the root tenant's `infraHost` record of a pool's host and an `infraInstance` record on it for each instance already running there, under the ids an apply would use (`host:<site>/<pool>/<n>`; for an instance, a placement and a profile both named after it, `instance:<site>/<name>/<name>/1`), changing only fields that differ, so a second run sends nothing. It signs in like `infra deploy` (the password on stdin's first line), switches to the root tenant and prints the daemons' targets as JSON (`{"host": "host.<id>", "instances": {"<name>": "inst.<id>"}}`). The operator then marks each LXD instance with its record (`user.axiom.id`), so the host daemon adopts it instead of refusing a name it did not make, and enrolls each daemon. A later configuration that describes these instances must use the same placement and profile names to name the same records.
+
 ## Not built yet
 
 Parts 22g to 22q (the HTTP request node and LXD, cluster formation, service units and credentials, stacks, tenant overrides, the Azure, DigitalOcean and Fly types, the seed, the topology view, the chat), the drift job on a schedule, *Run script*, *Mint join token* and *Ensure NATS account*, the Infrastructure app's pages for configurations, plans and applies, the test server's page and `forge infratest`, and comparing an instance's profile with what is applied (an existing instance is taken as matching). See the part plans in Forge.
