@@ -45,6 +45,14 @@ func (d *Deployment) AddTenant(tenant uint64, limits Limits) (*Account, error) {
 // in keys, so an account added by `cli nats tenant add` while serve runs
 // is found. The returned function has natsd.Creds's signature.
 func Minter(d *Deployment, keys Keys, name string) func(ctx context.Context, tenant uint64) ([]byte, error) {
+	return MinterCreating(d, keys, name, nil)
+}
+
+// MinterCreating is Minter that makes a missing tenant's account with
+// create (forge 23e-3a: serve with the operator's signing key makes a new
+// tenant's account on its first use, so a tenant made in the app needs no
+// `cli nats tenant add`).
+func MinterCreating(d *Deployment, keys Keys, name string, create func(tenant uint64) error) func(ctx context.Context, tenant uint64) ([]byte, error) {
 	var mu sync.Mutex
 	return func(_ context.Context, tenant uint64) ([]byte, error) {
 		mu.Lock()
@@ -55,6 +63,17 @@ func Minter(d *Deployment, keys Keys, name string) func(ctx context.Context, ten
 				d = again
 				a = d.Account(TenantAccount(tenant))
 			}
+		}
+		if a == nil && create != nil && keys != nil {
+			if err := create(tenant); err != nil {
+				return nil, err
+			}
+			again, err := Load(keys)
+			if err != nil {
+				return nil, err
+			}
+			d = again
+			a = d.Account(TenantAccount(tenant))
 		}
 		if a == nil {
 			return nil, log.Code("no_tenant_account").Errorf("tenant %d has no NATS account", tenant)
@@ -92,7 +111,21 @@ func TenantAccounts(o natsd.Options, keysDir string) (*natsd.PerTenant, error) {
 	if err != nil {
 		return nil, err
 	}
-	return natsd.NewPerTenant(o, Minter(d, keys, "serve")), nil
+	var create func(uint64) error
+	if d.Operator.Key != nil || d.Operator.Signing != nil {
+		// Made by this process alone for now: two processes making the
+		// same new tenant's account at once would race (cleanup, 23e-3a).
+		create = func(tenant uint64) error {
+			sys, err := SysConn(o, keysDir, "serve-accounts")
+			if err != nil {
+				return err
+			}
+			defer sys.Close()
+			_, err = ApplyTenant(keys, sys, tenant, Limits{})
+			return err
+		}
+	}
+	return natsd.NewPerTenant(o, MinterCreating(d, keys, "serve", create)), nil
 }
 
 // AccountConn connects to one of the deployment's accounts (the control
