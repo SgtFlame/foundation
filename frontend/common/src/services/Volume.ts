@@ -34,6 +34,30 @@ export interface SetClassRequest {
 export interface SetClassResponse extends ResponseStatus {
 }
 
+// A managed Volume's deploy (forge 170j-6): the Volume holds exactly these
+// files afterwards. Needs volume.deploy on app (a Super Administrator).
+export interface DeployFile {
+  path: string // a markdown file (.md) in folders without '.'
+  text: string
+}
+
+export interface DeployRequest {
+  name: string // the Volume's folder under managed/
+  title?: string
+  global?: boolean // the global tenant's, read by every member of every tenant
+  class?: DataClass
+  files: DeployFile[]
+  dryRun?: boolean
+}
+
+export interface DeployResponse extends ResponseStatus {
+  volumeId: string
+  version: string
+  written: string[]
+  removed: string[]
+  unchanged: string[]
+}
+
 export interface FileEntry {
   name: string // without the extension
   type: string // content type, one of fileTypes when created here
@@ -117,6 +141,11 @@ export const Volume = {
 
   async setClass(request: SetClassRequest): Promise<SetClassResponse> {
     const response = await http.post<SetClassResponse>('/kb/volumes/class', request)
+    return response.data
+  },
+
+  async deploy(request: DeployRequest): Promise<DeployResponse> {
+    const response = await http.post<DeployResponse>('/kb/volumes/deploy', request, { capture: false })
     return response.data
   },
 }

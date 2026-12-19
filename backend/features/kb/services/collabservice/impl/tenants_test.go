@@ -45,3 +45,30 @@ func TestRoomsStayInTheirTenant(t *testing.T) {
 		t.Fatalf("tenant 9 joined tenant 5's room: %+v", resp.Common)
 	}
 }
+
+// A member of any tenant opens a global managed Volume's file (forge
+// 170j-6) read only, in the one room every tenant shares; a guest does
+// not.
+func TestGlobalVolumeRooms(t *testing.T) {
+	base := t.TempDir()
+	if _, err := volumeservice.DeployManaged(kbservice.TenantRoot(base, features.GlobalTenantID), nil, volumeservice.Deploy{
+		Name: "axiom-docs", Global: true, Files: []volumeservice.ManagedFile{{Path: "Docs.md", Text: "# Docs"}}}); err != nil {
+		t.Fatal(err)
+	}
+	s := newService(WithRoot(base), WithGracePeriod(time.Hour), WithFileEvents(volumeservice.NewFileEvents()))
+	as := func(tenant uint64, guest bool) features.ServiceArgs {
+		return features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: 7, TenantID: tenant, Guest: guest}}
+	}
+	path := *kbservice.NewVolumePath().Folder("managed", "axiom-docs", "Docs")
+	five := s.OpenFile(collabservice.OpenFileArgs{ServiceArgs: as(5, false), Path: path, Type: "markdown"})
+	nine := s.OpenFile(collabservice.OpenFileArgs{ServiceArgs: as(9, false), Path: path, Type: "markdown"})
+	if five.Common.Code != 200 || !five.ReadOnly || nine.FileID != five.FileID {
+		t.Fatalf("members' rooms: %+v %+v", five, nine)
+	}
+	if resp := s.Collaborate(collabservice.CollaborateArgs{ServiceArgs: as(9, true), FileID: five.FileID, Conn: newFakeConn()}); resp.Common.Code != authz.Status {
+		t.Fatalf("a guest joined the vault's room: %+v", resp.Common)
+	}
+	if g := s.OpenFile(collabservice.OpenFileArgs{ServiceArgs: as(5, true), Path: path, Type: "markdown"}); g.Common.Code == 200 {
+		t.Fatal("a guest opened the vault outside a space")
+	}
+}

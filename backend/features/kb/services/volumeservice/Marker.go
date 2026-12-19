@@ -20,6 +20,9 @@ type Marker struct {
 	// Mirror makes the Volume a read-only copy of a git repository's
 	// folder (forge 24e): only the mirror's sync writes it, never a person.
 	Mirror *Mirror `json:"mirror,omitempty"`
+	// Managed makes the Volume a read-only one that only a deploy writes
+	// (forge 170j-6, Managed.go), such as the Axiom Documentation.
+	Managed *Managed `json:"managed,omitempty"`
 	// Class is how sensitive the Volume's files are (forge 64f-2), which
 	// the model policy reads: empty is dataclass.Default (internal).
 	Class dataclass.Class `json:"class,omitempty"`
@@ -30,6 +33,18 @@ type Mirror struct {
 	Connection string `json:"connection"`
 	Ref        string `json:"ref"`
 	Path       string `json:"path,omitempty"`
+}
+
+// Managed describes a managed Volume: what its last deploy made.
+type Managed struct {
+	Name  string `json:"name"`
+	Title string `json:"title,omitempty"`
+	// Global lets every member of every tenant read it (a managed Volume
+	// of the global tenant).
+	Global     bool      `json:"global,omitempty"`
+	Version    string    `json:"version"` // the hash of the deployed files
+	DeployedAt time.Time `json:"deployedAt"`
+	Files      int       `json:"files"`
 }
 
 // ReadMarker reads the marker of the volume at dir; the error wraps

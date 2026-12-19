@@ -25,7 +25,9 @@ func (s *service) OpenFile(args collabservice.OpenFileArgs) collabservice.OpenFi
 	}
 	path := args.Path
 	path.Type(args.Type)
-	file, failed := volumeservice.Resolve(sa, kbservice.RootFor(s.root, sa.Principal), path, true)
+	// A global managed Volume's file opens where the global tenant keeps it, read only (forge 170j-6)
+	locRel, _ := path.Build()
+	file, failed := volumeservice.Resolve(sa, volumeservice.Locate(s.root, sa.Principal, locRel), path, true)
 	if failed == nil {
 		failed = s.statFile(sa, file)
 	}
@@ -48,7 +50,7 @@ func (s *service) OpenFile(args collabservice.OpenFileArgs) collabservice.OpenFi
 		r = newRoom(s, features.NewTSID(), fileDoc{svc: s, file: file, typ: args.Type}, func(args features.ServiceArgs) (bool, *features.ServiceResponse) {
 			// A room's id reaches no one in another tenant: the file must
 			// lie in the joiner's own root (forge 68s-1)
-			if !kbservice.Within(kbservice.RootFor(s.root, args.Principal), file) {
+			if !kbservice.Within(kbservice.RootFor(s.root, args.Principal), file) && !volumeservice.GlobalFile(s.root, args.Principal, file) {
 				return false, args.Fail(authz.Status, log.Code("other_tenant").Errorf("this file belongs to another tenant"))
 			}
 			if f := volumeservice.Check(args, s.rootOf(dir), dir, "read"); f != nil {
@@ -64,7 +66,7 @@ func (s *service) OpenFile(args collabservice.OpenFileArgs) collabservice.OpenFi
 		dir := filepath.Dir(file)
 		r.fileAccess = true
 		r.allow(func(args features.ServiceArgs) (bool, *features.ServiceResponse) {
-			if !kbservice.Within(kbservice.RootFor(s.root, args.Principal), file) {
+			if !kbservice.Within(kbservice.RootFor(s.root, args.Principal), file) && !volumeservice.GlobalFile(s.root, args.Principal, file) {
 				return false, args.Fail(authz.Status, log.Code("other_tenant").Errorf("this file belongs to another tenant"))
 			}
 			if f := volumeservice.Check(args, s.rootOf(dir), dir, "read"); f != nil {

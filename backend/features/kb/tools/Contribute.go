@@ -89,11 +89,13 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 				return tools.Result{}, err
 			}
 			d := deps()
-			_, rel, file, err := resolve(kbservice.RootFor(d.Root, call.Principal), args.Path, "markdown", "document")
+			// A global managed Volume's file is read where the global tenant keeps it (forge 170j-6)
+			root := volumeservice.Locate(d.Root, call.Principal, args.Path)
+			_, rel, file, err := resolve(root, args.Path, "markdown", "document")
 			if err != nil {
 				return tools.Result{}, err
 			}
-			if !volumeservice.May(call.ServiceArgs, kbservice.RootFor(d.Root, call.Principal), filepath.Dir(file), "read") {
+			if !volumeservice.May(call.ServiceArgs, root, filepath.Dir(file), "read") {
 				return tools.Result{}, fmt.Errorf("you may not read %q", rel)
 			}
 			content, err := os.ReadFile(file)

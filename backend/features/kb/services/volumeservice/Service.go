@@ -16,6 +16,11 @@ type Service interface {
 	// SetClass sets a Volume's data class (forge 64f-2), which the model
 	// policy reads; it needs volume.classify.
 	SetClass(args SetClassArgs) SetClassResponse
+	// Deploy makes a managed Volume (forge 170j-6, Managed.go) hold
+	// exactly the given files: the global tenant's when Global, else the
+	// caller's tenant's. It needs volume.deploy on app (a Super
+	// Administrator).
+	Deploy(args DeployArgs) DeployResponse
 }
 
 // FileTypes are the content types CreateFile accepts: markdown (.md)
@@ -98,4 +103,23 @@ type SetClassArgs struct {
 
 type SetClassResponse struct {
 	Common features.ServiceResponse
+}
+
+type DeployArgs struct {
+	features.ServiceArgs
+	Name   string // the Volume's folder under managed/
+	Title  string
+	Global bool // the global tenant's, read by every member of every tenant
+	Class  dataclass.Class
+	Files  []ManagedFile
+	DryRun bool
+}
+
+type DeployResponse struct {
+	Common    features.ServiceResponse
+	VolumeID  uint64
+	Version   string
+	Written   []string
+	Removed   []string
+	Unchanged []string
 }
