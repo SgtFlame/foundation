@@ -367,3 +367,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **The guide player** (forge 170k-3, `documentation/Guides.md` › *Changed in forge 170k-3*): play a guide only through `playGuide`, `loadGuide` or a `workbench:guide/<id>` link; it advances only when `holds` says so, never on a timer; give a command that makes something a learner may want removed a remover with `registerRemover`.
+
+
+**Narration clips** (forge 170k-5, `documentation/Guides.md` › *Changed in forge 170k-5*): a guide's audio is made only by the keyed `guides-narrate` job (enqueued by the `guide.*` commands, keyed by `ClipKey`) or recorded through `guide.record`, and read only through `guide.clip`; a Go command that enqueues jobs calls `wiring.Env.Outbox` first.
