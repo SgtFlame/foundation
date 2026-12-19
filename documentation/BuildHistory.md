@@ -2230,3 +2230,9 @@ Narration markup and its SSML renderer (`features/text/ssml`: `Check`, `Render` 
 ### forge 170k-1: anchors (2026-12-19)
 
 Anchors for guided lessons (`frontend/common/src/guides/`: the grammar, `resolve`, `reveal`, `list`, `window.axiomGuides`; the workbench's layout registered as `main`; `data-guide` on the main menu's entries, sections and foot, and on the chat composer) and guide names on server-driven nodes (`ui.Node.Guide`, kept by the evaluator, set by `prefab.updateNode {guide}`, checked by `ui.CheckPrefab`, drawn as `data-guide="ui:<name>"`) ([Guides.md](Guides.md)). Later parts: 170k-2's `guide.check` takes its catalog from the same names, and 170k-3's player resolves every step's anchor with `guides.resolve`, never a selector of its own.
+
+### Forge 170k-2: guides as definitions
+
+Built `features/guides`: the `guide` family on the `def` stream (projector `guides.guide`), its thirteen commands with inverses (`guide.publish` irreversible), `guides.Check` and the Go anchor parser, the queries `guide.list`, `guide.describe` and `guide.check` (with `global: true` reading the global tenant), the `guide` resource type (`read`, `write`, `publish`) and `wiring/guides.go`, which checks an until's command against installed apps. In the browser, `src/guides/until.ts` (`holds`, `mark`) on `window.axiomGuides`.
+
+Later parts: the player (170k-3) watches `holds` for each step and plays `published.content`; narration clips (170k-5) hang off a step's narration segments; the Lesson editor (170k-6) sends only `guide.*` ops; a guide that names a new command or mark must still pass `guide.check`.
