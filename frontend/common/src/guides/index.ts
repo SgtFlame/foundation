@@ -13,6 +13,11 @@ export { endGuide, playGuide, useGuideRun, type PlayOptions, type RunResult } fr
 export { registerRemover, type Removal, type Remover } from './player/removers.ts'
 export { loadGuide, type GuideRef } from './player/load.ts'
 export { guideClips, recordClip, type StepClips } from './player/clips.ts'
+export * as narration from './narration.ts'
+export type { Narration, Segment as NarrationSegment, Span as NarrationSpan, Mark as NarrationMark } from './narration.ts'
+export { anchorAt, pickAnchor } from './pick.ts'
+export { startRecording, type Recording } from './recorder.ts'
+export { stepsFrom, type Observation, type RecordedStep } from './recording.ts'
 
 import { list, resolve, reveal } from './resolve.ts'
 import { holds, mark } from './until.ts'

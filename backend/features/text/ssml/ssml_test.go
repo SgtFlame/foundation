@@ -96,3 +96,30 @@ func TestSentencesAndHash(t *testing.T) {
 		t.Fatal("the voice changes the hash")
 	}
 }
+
+// TestCheckFixtures checks the narrations of testdata/checks.json, which
+// the browser's narration editor (frontend/common src/guides/narration.ts)
+// checks too, so both find the same problems.
+func TestCheckFixtures(t *testing.T) {
+	raw, err := os.ReadFile("testdata/checks.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name      string
+		Narration ssml.Narration
+		Problems  []string
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		got := []string{}
+		for _, p := range ssml.Check(c.Narration) {
+			got = append(got, p.Path)
+		}
+		if strings.Join(got, " ") != strings.Join(c.Problems, " ") {
+			t.Errorf("%s: problems at %v, want %v", c.Name, got, c.Problems)
+		}
+	}
+}

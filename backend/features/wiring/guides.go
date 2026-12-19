@@ -37,6 +37,9 @@ func init() {
 					Speak: func(args feat.ServiceArgs, a speech.SynthesizeArgs) (speech.Synthesized, *connectors.Error) {
 						return speech.Synthesize(args, speechDeps(env), "", a)
 					},
+					Voices: func(args feat.ServiceArgs, language string) (speech.Voices, *connectors.Error) {
+						return speech.ListVoices(args, speechDeps(env), "", language)
+					},
 					Send: func(args feat.ServiceArgs, command, target string, a any) error {
 						b := env.RecordDeps().Bus
 						if b == nil {

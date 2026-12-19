@@ -124,6 +124,14 @@ func TestNarrationClips(t *testing.T) {
 	if c, ok := guides.Current(g.Steps[0], "s2", g.Voice); !ok || c.File.ID != "rec1" {
 		t.Fatalf("the recording is not current: %+v", c)
 	}
+	if cs := guides.ClipStatus(g)["d"]; cs["s1"] != guides.ClipSpoken || cs["s2"] != guides.ClipRecorded {
+		t.Fatalf("clip status %+v", cs)
+	}
+	g.Voice = "other"
+	if cs := guides.ClipStatus(g)["d"]; cs["s1"] != guides.ClipStale || cs["s2"] != guides.ClipRecorded {
+		t.Fatalf("clip status in another voice %+v", cs)
+	}
+	g.Voice = "test-ada"
 	// A spoken clip for words the segment no longer says is dropped
 	res = st.ok("guide.setClip", id, m{"step": "d", "segment": "s1", "clip": m{"key": "stale", "file": m{"id": "x"}, "durationMs": 1}})
 	if g = st.guide(1, id, res.Seq); g.Steps[0].Clips["s1"].File.ID == "x" {

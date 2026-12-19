@@ -1,0 +1,16 @@
+[
+  {"name": "the golden narration", "narration": {"segments": [
+    {"id": "s1", "style": "cheerful", "spans": [{"text": "Welcome to "}, {"text": "Axiom", "emphasis": "strong"}, {"text": ". "}, {"breakMs": 500}, {"text": "Drag this tab to the "}, {"text": "right", "emphasis": "moderate", "rate": -20, "pitch": 10}, {"text": " half."}]},
+    {"id": "s2", "spans": [{"text": "Your code is "}, {"text": "4071", "sayAs": "digits"}, {"text": " and "}, {"text": "SQL", "alias": "sequel"}, {"text": " and "}, {"text": "Nexus", "phoneme": "ˈnɛksəs"}, {"text": "."}]}
+  ]}, "problems": []},
+  {"name": "every kind of problem", "narration": {"segments": [
+    {"id": "a", "spans": [{"text": "Hi", "emphasis": "loud"}]},
+    {"id": "a", "spans": [{"breakMs": 9000}]},
+    {"id": "b c", "spans": [{"text": "x", "rate": 400, "alias": "y", "phoneme": "z"}, {"breakMs": 200, "text": "no"}]}
+  ]}, "problems": ["segments.0.spans.0.emphasis", "segments.1.id", "segments.1.spans", "segments.1.spans.0.breakMs", "segments.2.id", "segments.2.spans.0.rate", "segments.2.spans.0", "segments.2.spans.1"]},
+  {"name": "styles, say-as with alias, empty", "narration": {"segments": [
+    {"id": "ok", "style": "Bad Style", "spans": [{"text": "12", "sayAs": "digits", "alias": "twelve"}]},
+    {"id": "e", "spans": [{"text": "   "}]},
+    {"id": "v", "spans": [{"text": "quiet", "volume": -60, "pitch": 101}]}
+  ]}, "problems": ["segments.0.style", "segments.0.spans.0", "segments.1.spans", "segments.2.spans.0.pitch", "segments.2.spans.0.volume"]}
+]

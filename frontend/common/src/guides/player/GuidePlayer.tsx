@@ -28,7 +28,7 @@ import { layoutModel } from '../layouts.ts'
 import { findTab, findTabset, resolve, reveal, type Rect } from '../resolve.ts'
 import { holds } from '../until.ts'
 import { guideClips, type StepClips } from './clips.ts'
-import { elapsed, narrationText, nudgeDue, showing, speeds, uiOnly, waitsOnNext, type GuideStep, type Showing } from './machine.ts'
+import { calloutText, elapsed, inlineMarks, narrationText, plainMarks, nudgeDue, showing, speeds, uiOnly, waitsOnNext, type GuideStep, type Showing } from './machine.ts'
 import { removalOf, removeMade } from './removers.ts'
 import { dispatch, endGuide, guideRun, madeByRun, noteAudio, useGuideRun, type Run } from './run.ts'
 
@@ -243,7 +243,7 @@ function Playing({ run }: { run: Run }) {
   const shows = state.phase === 'play' || state.phase === 'held' ? showing(step, ms, durations.current) : [{ show: 'callout' as const }]
   const has = (show: Showing['show']) => shows.some((s) => s.show === show)
   const rectFor = (s: Showing) => (s.anchor && s.anchor !== step.anchor ? placed.cues[s.anchor] : placed.anchor)
-  const text = narrationText(step) || step.title || ''
+  const text = plainMarks(narrationText(step)) || step.title || ''
   return (
     <>
       {has('spotlight') && placed.anchor && <Spotlight rect={placed.anchor} />}
@@ -395,7 +395,9 @@ function Callout({ run, step, rect, failed }: { run: Run; step: GuideStep; rect?
         </Typography>
       ) : (
         <Typography variant="body2" sx={{ mt: 0.5 }}>
-          {narrationText(step)}
+          {inlineMarks(calloutText(step)).map((r, i) =>
+            r.mark === 'strong' ? <strong key={i}>{r.text}</strong> : r.mark === 'em' ? <em key={i}>{r.text}</em> : r.mark === 'code' ? <code key={i}>{r.text}</code> : r.text,
+          )}
           {state.nudges > 0 && !held && ' (Take your time.)'}
         </Typography>
       )}

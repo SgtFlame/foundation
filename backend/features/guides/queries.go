@@ -132,7 +132,7 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "guide.describe", Source: source}, Title: "A guide",
-		Description: "One guide's draft (with published: true, its last published version's content with version), or null when there is none: " + guideFields,
+		Description: "One guide's draft (with published: true, its last published version's content with version), or null when there is none: " + guideFields + "; a draft also has clipStatus: {<step>: {<segment>: spoken|recorded|stale|none}}, each narrated segment's clip against what it now says",
 		Params: json.RawMessage(`{"type":"object","properties":{
   "id":{"type":"string","description":"The guide's id"},` + globalParam + `,
   "published":{"type":"boolean","description":"The last published version in place of the draft: {id, version, publishedAt, title, description, voice, steps}"}},"required":["id"]}`),
@@ -146,7 +146,7 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 					return nil
 				}
 				if !p.Published {
-					return g
+					return draftView{Guide: g, ClipStatus: ClipStatus(*g)}
 				}
 				if g.Published == nil {
 					return nil
@@ -187,4 +187,47 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 			})
 		},
 	})
+}
+
+// draftView is guide.describe's draft: the guide with each narrated
+// segment's clip status (forge 170k-6, the Lesson editor's timeline).
+type draftView struct {
+	*Guide
+	ClipStatus map[string]map[string]string `json:"clipStatus"`
+}
+
+// Clip statuses: what a segment's clip is against what it now says.
+const (
+	ClipSpoken   = "spoken"   // a current clip made by text to speech
+	ClipRecorded = "recorded" // the author's recording
+	ClipStale    = "stale"    // a clip of other words or another voice
+	ClipNone     = "none"     // no clip yet
+)
+
+// ClipStatus gives each step's narrated segments' clip status, by step id
+// then segment id.
+func ClipStatus(g Guide) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for _, s := range g.Steps {
+		if s.Narration == nil || len(s.Narration.Segments) == 0 {
+			continue
+		}
+		m := map[string]string{}
+		for _, seg := range s.Narration.Segments {
+			c, current := Current(s, seg.ID, g.Voice)
+			_, has := s.Clips[seg.ID]
+			switch {
+			case current && c.Recorded:
+				m[seg.ID] = ClipRecorded
+			case current:
+				m[seg.ID] = ClipSpoken
+			case has:
+				m[seg.ID] = ClipStale
+			default:
+				m[seg.ID] = ClipNone
+			}
+		}
+		out[s.ID] = m
+	}
+	return out
 }

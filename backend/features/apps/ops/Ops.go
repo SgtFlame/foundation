@@ -219,11 +219,42 @@ func run(f live.Feed) error {
 // when title is given.
 func group(entries []Entry, title Titles) Log {
 	slices.SortFunc(entries, func(a, b Entry) int { return cmp.Compare(a.Seq, b.Seq) })
-	l := Log{Requests: []Request{}}
+	// Built in one pass, as add would one entry at a time: add copies the
+	// list and encodes the request for each entry, quadratic over a log with
+	// a large request (a seeding of thousands of ops) (forge 170k-6).
+	byID := map[string]int{}
+	var reqs []Request
 	for _, e := range entries {
-		l, _ = add(l, e, title)
+		if title != nil {
+			e.Summary = describe(e, title)
+		}
+		i, ok := byID[e.Request]
+		if !ok {
+			i = len(reqs)
+			byID[e.Request] = i
+			reqs = append(reqs, Request{ID: e.Request, App: e.App, Principal: e.Principal, Actor: e.Actor})
+		}
+		r := &reqs[i]
+		if j := slices.IndexFunc(r.Ops, func(o Entry) bool { return o.Seq == e.Seq }); j >= 0 {
+			r.Ops[j] = e
+		} else {
+			r.Ops = append(r.Ops, e)
+		}
+		if e.Seq >= r.Seq {
+			r.Seq, r.Time = e.Seq, e.Time
+		}
 	}
-	return l
+	// newest first: the request whose last op is latest, as add leaves them
+	slices.SortStableFunc(reqs, func(a, b Request) int { return cmp.Compare(b.Seq, a.Seq) })
+	if title != nil {
+		for i := range reqs {
+			reqs[i].Summary = summarize(reqs[i], title)
+		}
+	}
+	if reqs == nil {
+		reqs = []Request{}
+	}
+	return Log{Requests: reqs}
 }
 
 // add puts an entry into its request, which becomes the newest, and gives
@@ -276,6 +307,8 @@ func readable(args features.ServiceArgs) func(Entry) bool {
 				action, resource = "prefabs.read", ui.PrefabResource(p, e.Target)
 			case "entity":
 				action, resource = "records.read", records.Resource(p, e.Target)
+			case "guide": // forge 170k-6
+				action, resource = "guide.read", authz.Tenant(p)
 			default:
 				resource = apps.Resource(p, "")
 			}
