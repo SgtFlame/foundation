@@ -370,3 +370,5 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **Narration clips** (forge 170k-5, `documentation/Guides.md` › *Changed in forge 170k-5*): a guide's audio is made only by the keyed `guides-narrate` job (enqueued by the `guide.*` commands, keyed by `ClipKey`) or recorded through `guide.record`, and read only through `guide.clip`; a Go command that enqueues jobs calls `wiring.Env.Outbox` first.
+
+**The Lesson editor's pieces** (forge 170k-6, `documentation/Guides.md` › *Changed in forge 170k-6*): edit narration in the browser only with `narration.*` (whose `check` and Go's `ssml.Check` share `ssml/testdata/checks.json`), list voices with `guide.voices`, and read a segment's clip state from `guide.describe`'s `clipStatus`; work a job does for a person but that is not their gesture (a spoken clip) is sent as the tenant's service principal, so it stays off their undo stack.
