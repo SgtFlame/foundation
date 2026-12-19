@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"os"
@@ -80,33 +81,10 @@ Take operator.nk offline afterwards: accounts then mint users without it.`,
 		if err != nil {
 			return err
 		}
-		if _, err := k.Get("operator.jwt"); err == nil {
-			return fmt.Errorf("%s already holds a deployment", natsKeysDir)
-		}
-		d, err := natsauth.Init("axiom")
-		if err != nil {
-			return err
-		}
-		if err := d.Save(k); err != nil {
-			return err
-		}
-		if err := k.Put("trust.conf", []byte(d.ServerConfig("/var/lib/nats/resolver"))); err != nil {
-			return err
-		}
-		for _, u := range []struct{ account, name string }{{natsauth.App, "serve"}, {natsauth.System, "sys"}} {
-			user, err := d.Account(u.account).NewUser(u.name, natsauth.Everything, 0)
-			if err != nil {
-				return err
+		if _, err := ctl.InitDeployment(k, "axiom", "/var/lib/nats/resolver"); err != nil {
+			if errors.Is(err, ctl.ErrDeploymentExists) {
+				return fmt.Errorf("%s already holds a deployment", natsKeysDir)
 			}
-			if err := k.Put(u.name+".creds", user.Creds); err != nil {
-				return err
-			}
-		}
-		enroll, err := d.Account(natsauth.Control).NewUser("enroll", ctl.EnrollPermissions, 0)
-		if err != nil {
-			return err
-		}
-		if err := k.Put("enroll.creds", enroll.Creds); err != nil {
 			return err
 		}
 		fmt.Fprintf(cmd.OutOrStdout(), "deployment written to %s\n", natsKeysDir)

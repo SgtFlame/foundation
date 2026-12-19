@@ -1,9 +1,12 @@
 package ctl
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/SgtFlame/foundation/backend/features/controlplane/natsauth"
 )
 
 type dirStore string
@@ -34,5 +37,27 @@ func TestSigningKeyInStore(t *testing.T) {
 	k3, err := LoadOrMakeSigningKeyIn(dirStore(dir), "script-signing.key")
 	if err != nil || !k3.Equal(k1) {
 		t.Fatalf("a second load made a new key (%v)", err)
+	}
+}
+
+// TestInitDeployment: a new deployment's keys, trust lines and creds are
+// written once; a second run is refused and changes nothing.
+func TestInitDeployment(t *testing.T) {
+	k := natsauth.DirKeys(t.TempDir())
+	d, err := InitDeployment(k, "axiom", "/var/lib/nats/resolver")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"operator.nk", "trust.conf", "serve.creds", "sys.creds", "enroll.creds", "accounts.json"} {
+		if _, err := k.Get(name); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+	if _, err := InitDeployment(k, "axiom", "/x"); !errors.Is(err, ErrDeploymentExists) {
+		t.Fatalf("a second init: %v", err)
+	}
+	again, err := natsauth.Load(k)
+	if err != nil || again.Operator.JWT != d.Operator.JWT {
+		t.Fatalf("the deployment changed (%v)", err)
 	}
 }
