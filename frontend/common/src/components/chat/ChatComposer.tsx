@@ -64,6 +64,7 @@ function ChatComposer({
       )}
       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-end' }}>
         <TextField
+          data-guide="composer"
           fullWidth
           multiline
           maxRows={8}
@@ -89,7 +90,7 @@ function ChatComposer({
         ) : (
           <Tooltip title="Send (Enter)">
             <span>
-              <IconButton onClick={submit} color="primary" disabled={!text.trim()} aria-label="Send">
+              <IconButton data-guide="composer-send" onClick={submit} color="primary" disabled={!text.trim()} aria-label="Send">
                 <SendIcon />
               </IconButton>
             </span>

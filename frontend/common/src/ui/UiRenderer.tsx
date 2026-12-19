@@ -68,10 +68,16 @@ const NodeView = memo(function NodeView({ node, path, session, byType, design }:
   const childPath = (key: string) => [...path, key]
   const render = (child: UiNode) => <NodeView key={child.key} node={child} path={childPath(child.key)} session={session} byType={byType} design={design} />
   const view = contribution ? rendered(contribution) : <ErrorBox messages={[`there is no renderer for ${node.type}`]} />
-  if (!design || !node.src) return view
+  // a node with a guide name is an anchor, ui:<name> (forge 170k-1)
+  const guided = node.guide ? (
+    <div data-guide={`ui:${node.guide}`} style={{ display: 'contents' }}>
+      {view}
+    </div>
+  ) : view
+  if (!design || !node.src) return guided
   return (
     <div data-src={node.src} style={{ display: 'contents' }}>
-      {view}
+      {guided}
     </div>
   )
 

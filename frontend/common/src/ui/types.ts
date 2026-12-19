@@ -23,6 +23,8 @@ export interface UiNode {
   // In a design session, the key path of the template node it was drawn
   // from (the Prefab Editor's Canvas selects by it)
   src?: string
+  // guide is the node's anchor name: it is drawn marked data-guide="ui:<guide>" (forge 170k-1)
+  guide?: string
 }
 
 export interface UiPatch {

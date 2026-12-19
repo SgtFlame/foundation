@@ -227,6 +227,13 @@ func (c *decision) updateInverse(u Update) map[string]any {
 			inv["variant"] = n.Variant
 		}
 	}
+	if u.Guide != nil {
+		if n.Guide == "" {
+			inv["guide"] = nil
+		} else {
+			inv["guide"] = n.Guide
+		}
+	}
 	return inv
 }
 

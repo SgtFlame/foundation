@@ -102,7 +102,7 @@ function WorkspaceMenu({ collapsed }: { collapsed?: boolean }) {
   const title = current ? `Workspace: ${current.name}${unsaved ? ' (not saved in this window)' : ''}` : 'Workspaces'
   return (
     <>
-      <MenuButton name={title} label={current?.name ?? 'Workspaces'} tooltip={title} popup="menu" collapsed={collapsed} onClick={(e) => setAnchor(e.currentTarget)}>
+      <MenuButton guide="workspace-menu" name={title} label={current?.name ?? 'Workspaces'} tooltip={title} popup="menu" collapsed={collapsed} onClick={(e) => setAnchor(e.currentTarget)}>
         <Box
           sx={{
             width: 26, height: 26, borderRadius: 1, border: 1, borderColor: 'primary.main', color: 'primary.main',

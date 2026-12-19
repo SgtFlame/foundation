@@ -26,6 +26,7 @@ import { EditorRegistry } from './EditorRegistry.ts'
 import MainMenu from './MainMenu.tsx'
 import PhoneShell from './PhoneShell.tsx'
 import { useFormFactor } from '../../ui/formFactor.ts'
+import { registerLayout } from '../../guides/index.ts'
 
 const wbLog = log.In('workbench').Tags('layout')
 
@@ -92,6 +93,7 @@ function getWorkbench() {
     const registry = new EditorRegistry(model)
     workbench = { model, registry, factory: createFactory(registry) }
     setCurrentRegistry(registry)
+    registerLayout('main', () => workbench?.model) // anchors read it (forge 170k-1)
   }
   return workbench
 }

@@ -35,6 +35,16 @@ type Node struct {
 	// Src is the key path of the template node it was drawn from, in a
 	// design session (forge 04c): the Prefab Editor's Canvas selects by it.
 	Src string `json:"src,omitempty"`
+	// Guide names the node as an anchor guides point at, ui:<guide> (forge
+	// 170k-1): kept by the evaluator on what the node draws, and drawn by
+	// the browser marked data-guide.
+	Guide string `json:"guide,omitempty"`
+}
+
+// G names the node for guides (Node.Guide).
+func (n *Node) G(name string) *Node {
+	n.Guide = name
+	return n
 }
 
 // On maps a component event to a handler. Payload values that are strings

@@ -53,7 +53,7 @@ function AccountMenu({ registry, collapsed }: { registry: EditorRegistry; collap
 
   return (
     <>
-      <MenuButton name={`Account: ${title}`} label={account?.user.displayName ?? 'Single-user mode'} tooltip={title} popup="menu" collapsed={collapsed} onClick={(e) => setAnchor(e.currentTarget)}>
+      <MenuButton guide="account-menu" name={`Account: ${title}`} label={account?.user.displayName ?? 'Single-user mode'} tooltip={title} popup="menu" collapsed={collapsed} onClick={(e) => setAnchor(e.currentTarget)}>
         {account ? (
           <WithStatus state={mine?.state} label={mine?.label}>
             <Avatar src={picture} sx={{ width: 26, height: 26, fontSize: 12 }}>{initials(account.user.displayName)}</Avatar>

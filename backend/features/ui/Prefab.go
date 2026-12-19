@@ -86,6 +86,9 @@ type QueryDecl struct {
 	Members bool `json:"members,omitempty"`
 }
 
+// GuideName is what a node's guide name may be (forge 170k-1).
+var GuideName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._-]{0,63}$`)
+
 // VariantDecl is a named preset of a prefab's props.
 type VariantDecl struct {
 	Description string         `json:"description,omitempty"`
@@ -479,6 +482,9 @@ func (c *prefabCheck) node(n *Node, parent []string) {
 		if len(n.Children) > 0 && ok && !children {
 			c.add(path+".children", fmt.Sprintf("%s takes no children", n.Type), "insert them into a container such as mui.stack")
 		}
+	}
+	if n.Guide != "" && !GuideName.MatchString(n.Guide) {
+		c.add(path+".guide", fmt.Sprintf("guide %q is not a guide name", n.Guide), "use letters, digits, '.', '-' and '_', starting with a letter, at most 64, such as lessons.new")
 	}
 	if n.Variant != "" && !strings.HasPrefix(n.Type, PrefabPrefix) {
 		c.add(path+".variant", fmt.Sprintf("%s has no variants", n.Type), "only a prefab instance (prefab.<id>) picks a variant; clear it with prefab.updateNode {variant: null}")
