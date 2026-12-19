@@ -323,6 +323,7 @@ func RenderNats(unit string, n NatsNode) string {
 	fmt.Fprintf(&b, "server_name: %s\n", q(n.ServerName))
 	fmt.Fprintf(&b, "listen: \"0.0.0.0:%d\"\n", port("client", 4222))
 	fmt.Fprintf(&b, "http: \"127.0.0.1:%d\"\n", port("monitor", 8222))
+	b.WriteString("max_payload: 8MB\n") // natsd.MaxPayload: an app version carries its graphs (forge 170j-2)
 	fmt.Fprintf(&b, "jetstream {\n  store_dir: %s\n", q(store+"/js"))
 	if n.Domain != "" {
 		fmt.Fprintf(&b, "  domain: %s\n", q(n.Domain))

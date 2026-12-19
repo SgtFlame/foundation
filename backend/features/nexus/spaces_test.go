@@ -17,7 +17,7 @@ func TestChannelStyles(t *testing.T) {
 		rows, _ := s.query(ana, "channels", map[string]any{})["channels"].([]any)
 		return len(rows) == 1 && rows[0].(map[string]any)["style"] == "chat"
 	})
-	s.refused(ana, "channel.create", "c2", map[string]any{"name": "x", "style": "wiki"}, "chat, posts or forum")
+	s.refused(ana, "channel.create", "c2", map[string]any{"name": "x", "style": "wiki"}, "chat, posts, forum or lessons")
 	s.ok(ana, "channel.create", "f1", map[string]any{"name": "help", "style": "forum"})
 	if r := s.get(ana, nexus.EntityChannel, "f1"); str(r, "style") != "forum" {
 		t.Fatalf("f1: %s", r)

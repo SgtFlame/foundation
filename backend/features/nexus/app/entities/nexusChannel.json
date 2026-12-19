@@ -122,10 +122,14 @@
         {
           "id": "forum",
           "name": "Forum"
+        },
+        {
+          "id": "lessons",
+          "name": "Lessons"
         }
       ],
       "default": "chat",
-      "description": "How the channel is read (forge 26k-1): chat, a stream of messages with reply threads; posts, titled articles each with its discussion; forum, boards of topics. Chosen when it is made; only chat may become posts later (channel.setStyle). A direct conversation is always chat"
+      "description": "How the channel is read (forge 26k-1): chat, a stream of messages with reply threads; posts, titled articles each with its discussion; forum, boards of topics; lessons (forge 170j-2), sections of ordered lessons, each a post with its thread. Chosen when it is made; only chat may become posts later (channel.setStyle). A direct conversation is always chat"
     },
     {
       "id": "space",

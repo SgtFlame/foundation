@@ -50,6 +50,7 @@ func newTestCluster(t testing.TB, name string, n int, configure func(i int, o *s
 			Host:       "127.0.0.1",
 			Port:       clientPorts[i],
 			JetStream:  true,
+			MaxPayload: MaxPayload,
 			StoreDir:   filepath.Join(dir, fmt.Sprintf("n%d", i)),
 			// explicit limits: the defaults, a share of the machine's,
 			// refuse a test's many replicated streams as too big

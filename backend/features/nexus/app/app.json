@@ -34,7 +34,9 @@
     "nexusBadgeHolder",
     "nexusUserBlock",
     "nexusDmAsk",
-    "nexusChange"
+    "nexusChange",
+    "nexusLessonSection",
+    "nexusLessonDone"
   ],
   "commands": [
     {
@@ -512,6 +514,76 @@
       "action": "entity:nexusMessage.read",
       "title": "Publish a changelog draft",
       "description": "Publishes (args.publish true, the default) or discards (false) the target changelog draft (forge 68p-1), once. Only the channel's owner, its space's moderators or a tenant administrator decide; the app then posts it, or deletes it."
+    },
+    {
+      "type": "lessonSection.add",
+      "graph": "cmd-nexus-lessonSection-add",
+      "action": "entity:nexusLessonSection.create",
+      "title": "Add a lesson section",
+      "description": "Adds a section at the end of a lessons channel (forge 170j-2), its target the id the browser made: args.channel and args.title (at most 200 characters). Only the channel's owner, its space's moderators or a tenant administrator add one."
+    },
+    {
+      "type": "lessonSection.update",
+      "graph": "cmd-nexus-lessonSection-update",
+      "action": "entity:nexusLessonSection.update",
+      "title": "Rename a lesson section",
+      "description": "Renames the target lesson section (forge 170j-2): args.title. Only the channel's owner, its space's moderators or a tenant administrator."
+    },
+    {
+      "type": "lessonSection.move",
+      "graph": "cmd-nexus-lessonSection-move",
+      "action": "entity:nexusLessonSection.update",
+      "title": "Move a lesson section",
+      "description": "Moves the target lesson section after or before another section of its channel (forge 170j-2). Only the channel's owner, its space's moderators or a tenant administrator."
+    },
+    {
+      "type": "lessonSection.remove",
+      "graph": "cmd-nexus-lessonSection-remove",
+      "action": "entity:nexusLessonSection.delete",
+      "title": "Remove a lesson section",
+      "description": "Removes the target lesson section (forge 170j-2), once it holds no lessons. Only the channel's owner, its space's moderators or a tenant administrator."
+    },
+    {
+      "type": "lesson.add",
+      "graph": "cmd-nexus-lesson-add",
+      "action": "entity:nexusMessage.create",
+      "title": "Add a lesson",
+      "description": "Adds a lesson to a lessons channel as a draft (forge 170j-2), its target the id the browser made: a post in args.channel at the end of args.section, its subject args.title, its article args.body (a rich-text document; args.text its Markdown or plain text), args.kind text (the default) or guided, args.minutes. Only the channel's owner, its space's moderators or a tenant administrator add lessons; readers see it once published (nexus.lesson.publish)."
+    },
+    {
+      "type": "lesson.update",
+      "graph": "cmd-nexus-lesson-update",
+      "action": "entity:nexusMessage.update",
+      "title": "Change a lesson",
+      "description": "Changes the target lesson (forge 170j-2): args.title, args.body, args.text, args.kind, args.minutes; a changed title or article keeps the lesson as it was as a nexusPostVersion (<id>-v<n>). Its author, the channel's owner, its space's moderators or a tenant administrator."
+    },
+    {
+      "type": "lesson.move",
+      "graph": "cmd-nexus-lesson-move",
+      "action": "entity:nexusMessage.update",
+      "title": "Move a lesson",
+      "description": "Moves the target lesson (forge 170j-2) after or before another lesson of args.section (its own section when left out), or to the end of args.section. Only the channel's owner, its space's moderators or a tenant administrator."
+    },
+    {
+      "type": "lesson.publish",
+      "graph": "cmd-nexus-lesson-publish",
+      "action": "entity:nexusMessage.update",
+      "title": "Publish a lesson",
+      "description": "Publishes the target lesson (args.publish true, the default), so everyone who reads the channel reads it, or takes it back to a draft (false) (forge 170j-2). Only the channel's owner, its space's moderators or a tenant administrator."
+    },
+    {
+      "type": "lesson.done",
+      "graph": "cmd-nexus-lesson-done",
+      "action": "entity:nexusMessage.read",
+      "title": "Mark a lesson done",
+      "description": "Marks the target lesson done for the caller (args.done true, the default) or not done (false) (forge 170j-2): the caller's own nexusLessonDone record, which nobody else sees; guests too. Readers of a published lesson only."
+    },
+    {
+      "type": "lesson.remove",
+      "graph": "cmd-nexus-lesson-remove",
+      "action": "entity:nexusMessage.update",
+      "title": "Remove a lesson",
+      "description": "Removes the target lesson (forge 170j-2): it leaves the lessons list, its thread kept. Only the channel's owner, its space's moderators or a tenant administrator."
     }
   ],
   "queries": [
@@ -550,6 +622,13 @@
       "name": "card",
       "graph": "qry-nexus-card",
       "description": "A message's record card (forge 66g-2), params {message}: {found, shared, entity, id, view, title, record} as the reader may read the card's record; shared false (Not shared with you) when they may not. The view names the query that draws the rest, such as approvals.card.",
+      "guests": true
+    },
+    {
+      "name": "lessons",
+      "graph": "qry-nexus-lessons",
+      "title": "A lessons channel",
+      "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, minutes, draft, done, replies, author, doneCount (leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
       "guests": true
     }
   ],
@@ -601,7 +680,9 @@
         "entity:nexusBadgeHolder.*",
         "entity:nexusUserBlock.*",
         "entity:nexusDmAsk.*",
-        "entity:nexusChange.*"
+        "entity:nexusChange.*",
+        "entity:nexusLessonSection.*",
+        "entity:nexusLessonDone.*"
       ]
     },
     {
@@ -689,12 +770,19 @@
         "entity:nexusUserBlock.create",
         "entity:nexusUserBlock.delete",
         "entity:nexusDmAsk.read",
-        "entity:nexusDmAsk.create"
+        "entity:nexusDmAsk.create",
+        "entity:nexusLessonSection.read",
+        "entity:nexusLessonSection.create",
+        "entity:nexusLessonSection.update",
+        "entity:nexusLessonSection.delete",
+        "entity:nexusLessonDone.read",
+        "entity:nexusLessonDone.create",
+        "entity:nexusLessonDone.delete"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
         "nexusMember": "!(record.private ?? false) || principal.hasRole('member', record.channel) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
-        "nexusMessage": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusMessage": "(!(record.private ?? false) || principal.hasRole('member', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.hasRole('spaceModerator', record.lessonSpace ?? '')))",
         "nexusReaction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusVote": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusApproval": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
@@ -714,7 +802,9 @@
         "nexusInvite": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)",
         "nexusBlock": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)",
         "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
-        "nexusDmAsk": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user"
+        "nexusDmAsk": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
+        "nexusLessonSection": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
+        "nexusLessonDone": "string(record.user ?? '') == principal.user"
       }
     },
     {
@@ -736,12 +826,13 @@
         "entity:nexusModAction.read",
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
-        "entity:nexusDocSeen.update"
+        "entity:nexusDocSeen.update",
+        "entity:nexusLessonSection.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
         "nexusMember": "principal.hasRole('member', record.channel)",
-        "nexusMessage": "principal.hasRole('member', record.channel)",
+        "nexusMessage": "(principal.hasRole('member', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.hasRole('spaceModerator', record.lessonSpace ?? '')))",
         "nexusReaction": "principal.hasRole('member', record.channel)",
         "nexusVote": "principal.hasRole('member', record.channel)",
         "nexusApproval": "principal.hasRole('member', record.channel)",
@@ -750,7 +841,8 @@
         "nexusBoard": "principal.hasRole('member', record.channel)",
         "nexusTopicMark": "principal.hasRole('member', record.channel)",
         "nexusModAction": "principal.hasRole('member', record.channel)",
-        "nexusDocSeen": "string(record.user) == principal.user"
+        "nexusDocSeen": "string(record.user) == principal.user",
+        "nexusLessonSection": "principal.hasRole('member', record.channel)"
       },
       "guests": true
     },
@@ -772,18 +864,20 @@
         "entity:nexusBoard.read",
         "entity:nexusPin.read",
         "entity:nexusPin.create",
-        "entity:nexusUserBlock.read"
+        "entity:nexusUserBlock.read",
+        "entity:nexusLessonSection.read"
       ],
       "rowRules": {
         "nexusSpace": "false",
         "nexusSpaceMember": "false",
         "nexusChannel": "principal.hasRole('channelAgent', record._id)",
         "nexusMember": "principal.hasRole('channelAgent', record.channel)",
-        "nexusMessage": "principal.hasRole('channelAgent', record.channel)",
+        "nexusMessage": "(principal.hasRole('channelAgent', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.hasRole('spaceModerator', record.lessonSpace ?? '')))",
         "nexusVote": "principal.hasRole('channelAgent', record.channel)",
         "nexusBoard": "principal.hasRole('channelAgent', record.channel)",
         "nexusPin": "principal.hasRole('channelAgent', record.channel)",
-        "nexusUserBlock": "false"
+        "nexusUserBlock": "false",
+        "nexusLessonSection": "principal.hasRole('channelAgent', record.channel)"
       }
     },
     {
@@ -879,12 +973,19 @@
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
         "entity:nexusDocSeen.update",
-        "entity:nexusUserBlock.read"
+        "entity:nexusUserBlock.read",
+        "entity:nexusLessonSection.read",
+        "entity:nexusLessonSection.create",
+        "entity:nexusLessonSection.update",
+        "entity:nexusLessonSection.delete",
+        "entity:nexusLessonDone.read",
+        "entity:nexusLessonDone.create",
+        "entity:nexusLessonDone.delete"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('channelGuest', record._id)",
         "nexusMember": "principal.hasRole('channelGuest', record.channel)",
-        "nexusMessage": "principal.hasRole('channelGuest', record.channel)",
+        "nexusMessage": "(principal.hasRole('channelGuest', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.hasRole('spaceModerator', record.lessonSpace ?? '')))",
         "nexusReaction": "principal.hasRole('channelGuest', record.channel)",
         "nexusVote": "principal.hasRole('channelGuest', record.channel)",
         "nexusPin": "principal.hasRole('channelGuest', record.channel)",
@@ -896,7 +997,9 @@
         "nexusWatch": "string(record.user) == principal.user",
         "nexusReport": "string(record.by ?? '') == principal.user",
         "nexusDocSeen": "string(record.user) == principal.user",
-        "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user"
+        "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
+        "nexusLessonSection": "principal.hasRole('channelGuest', record.channel)",
+        "nexusLessonDone": "string(record.user ?? '') == principal.user"
       },
       "guests": true
     }
@@ -1117,6 +1220,12 @@
       "title": "A pull request merged in a changelog's repository",
       "description": "Forge 68p-1: each pull request merged in a repository a changelog channel follows enqueues nexus-changelogMerged once per connection and number, as the app, which keeps it for the next tag's draft or drafts its own post.",
       "graph": "nexus-onChangelogMerged"
+    },
+    {
+      "id": "onLessonDone",
+      "title": "Count a lesson's readers who finished it",
+      "description": "Keeps a lesson's doneCount when a reader marks it done or not done (forge 170j-2), as the app.",
+      "graph": "nexus-onLessonDone"
     }
   ],
   "tools": [

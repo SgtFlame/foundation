@@ -287,3 +287,7 @@ A guest (68b's guest session, which has no tenant) holds **one live connection a
 ## Changed in forge 88f: a subscription follows its reader's access
 
 `subscribe.Open` runs a query again, with a fresh snapshot, when what its reader may do changes, and ends it with the refusal when they no longer hold its action (`RBAC.md` › *Built in forge 88f*). A query's `Run` must therefore end soon after its feed's context does: the next run waits for it. A one-time read (`Once`) follows nothing.
+
+## Changed in forge 170j-2: 8 MiB messages
+
+An app version's event carries copies of all its graphs, and the Nexus app's passed NATS's default 1 MiB limit. Every NATS server Foundation runs or configures now takes messages of up to `natsd.MaxPayload` (8 MiB): the embedded server and test clusters set it, the control plane's `nats-server.conf` (`agent.RenderNats`) and the secure test server write `max_payload: 8MB`, and so do forge's deploy scripts. Connecting to an external server that takes less logs a warning at start; give such a server `max_payload: 8MB`.

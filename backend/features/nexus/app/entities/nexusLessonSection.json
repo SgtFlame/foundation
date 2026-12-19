@@ -1,0 +1,56 @@
+{
+  "name": "Lesson section",
+  "description": "A section of a lessons channel (forge 170j-2): its lessons are the channel's top-level messages naming it in lessonSection. Changed only by nexus.lessonSection.*, by the channel's owner, its space's moderators or a tenant administrator; read by everyone who reads the channel.",
+  "owner": "app:nexus",
+  "titleField": "title",
+  "fields": [
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "required": true,
+      "description": "The lessons channel"
+    },
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The channel's space, whose moderators change it"
+    },
+    {
+      "id": "private",
+      "name": "Private",
+      "type": "bool",
+      "default": false,
+      "description": "The channel's private, copied so readers are those of the channel"
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "rank",
+      "name": "Position",
+      "type": "rank",
+      "scope": "channel",
+      "description": "Its place in the channel, set only by nexus.lessonSection.add and nexus.lessonSection.move"
+    },
+    {
+      "id": "createdAt",
+      "name": "Made",
+      "type": "createdAt"
+    },
+    {
+      "id": "createdBy",
+      "name": "Made by",
+      "type": "createdBy"
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || principal.hasRole('admin', 'tenant')))",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || principal.hasRole('admin', 'tenant')))",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || principal.hasRole('admin', 'tenant')))"
+  }
+}
