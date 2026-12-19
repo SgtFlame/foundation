@@ -1,0 +1,1 @@
+**Guides** (forge 170k-2, `documentation/Guides.md` › *Changed in forge 170k-2*): a guide is a `def` definition changed only by `guide.*` ops and read by `guide.list|describe|check`; a step's `until` is checked against the commands that exist (`guides.Check`) and, in the browser, only by `guides.holds`; Axiom's own guides live in the global tenant (read with `global: true`).

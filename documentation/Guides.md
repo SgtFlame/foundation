@@ -44,4 +44,42 @@ Every other anchor is an element marked `data-guide="<anchor>"`:
 
 `window.axiomGuides` gives walks and Forge's tools the same three functions. A node's path names its content (`…/t<n>`) and its button is `…/tb<n>`. Paths repeat in nested layouts, so an element is taken only from its own layout's root.
 
-Not built yet: anchors inside an editor's nested layout (each editor registers its own), app-node key paths (91a), and `guide.check`'s catalog (170k-2).
+Not built yet: anchors inside an editor's nested layout (each editor registers its own) and app-node key paths (91a).
+
+## Changed in forge 170k-2: guides as definitions
+
+A **guide** is a definition on the `def` stream (`features/guides`, target type `guide`, projector `guides.guide`, keyed `guide.<id>`), so the Lesson editor (170k-6) gets undo by request, Activity and presence like every Forge editor. Its content is `{title, description, voice, steps}`; the projection adds `rev` (raised by every change but publishing), `published` (`{version, rev, content, publishedAt}`, the last published version), `deleted` and the times.
+
+**A step** is `{id, title, do, anchor, to, text, until, say, narration, cues}`:
+
+- `do` is `open`, `click`, `drag`, `connect`, `dock`, `maximize`, `type`, `choose`, `wait` or `read`.
+- `anchor` says where, `to` is a drag's or dock's target or a connect's second pin, and `text` is what a `type` step types or a `choose` step picks.
+- `say` is the callout's text (short Markdown), and `narration` the narrator's (`ssml.Narration`, forge 170k-4; never SSML).
+- `cues` are the step's timeline, kept sorted by id: `{id, at: {ms} | {segment}, show, anchor?, until?}`, where `show` is `callout`, `pointer`, `spotlight`, `arrow`, `highlight` or `caption`.
+- `until` is what must hold for the step to end:
+
+| `kind` | Holds when |
+|---|---|
+| `next` | the learner presses *Next* (a `read` step needs none) |
+| `tabOpen {tab}` | a tab of that kind is open |
+| `tabDocked {tab, tabset, side?}` | the tab sits in the tabset, or beside it on `side` |
+| `maximized {tabset}` | the tabset is maximized |
+| `command {command, args?}` | a command of that type was sent since the step began, its args holding `args`: by the browser, or by a server-driven page's handler, which the session tells the browser in a `ui.sent` frame (`ui.SentFrame`: command, target, args when under 2 KB) |
+| `field {anchor, value?}` | the field at the anchor holds `value`, or anything |
+| `shown {anchor}` | the anchor is on the page and visible (a dialog opened) |
+
+**Commands**, each an op with its inverse (`apps/ops`' `TestEveryOpUndoes`), action `guide.write` on the tenant:
+
+- `guide.create {title, description?}` (the id is made from the title, `create-a-lesson`, `-2` when taken) and `guide.import {content}` (a whole draft, or a new guide: how a guide kept as a file is loaded; steps without ids get `s<n>`).
+- `guide.setInfo {title?, description?, voice?}`.
+- `guide.addStep {step, after?}` (`after: ""` first, left out last), `guide.updateStep {id, …}` (a merge of `title`, `do`, `anchor`, `to`, `text`, `until`, `say`; `null` clears), `guide.moveStep {id, after}`, `guide.removeStep {id}` (undone back into its place).
+- `guide.setCue {step, cue}` (by the cue's id), `guide.removeCue {step, id}`.
+- `guide.setNarration {step, narration | text}` (`text` makes a segment per sentence; `null` removes it).
+- `guide.delete`, `guide.restore`.
+- `guide.publish {rev}` (action `guide.publish`, irreversible) refuses a draft that moved since `rev` (`stale_rev`) and every problem `guides.Check` finds (`guide_problems`).
+
+A command refuses a **malformed** step at once (an unknown `do`, an anchor that does not parse, a mark no page draws, a bad narration or cue). A draft may hold **unfinished** steps, which only `guides.Check` reports, by path (`steps.3.until`): no `say`; an action without an anchor; a drag, dock or connect without `to` (a dock moves a `tab:` onto a `dock:` zone, a connect joins two pins); a type or choose without `text`; a step other than `read` without `until`; an `until` missing what it names, or naming a command that is neither registered nor an installed app's (`<appId>.<name>`, read from the install by `wiring/guides.go`); a cue at a segment the narration lacks. `guides.ParseAnchor` is the Go twin of `anchors.ts`, and `guides.KnownMark` names the marks pages draw.
+
+**Queries** (`guide.read`): `guide.list {global?, deleted?}` (summaries by key: id, title, steps counted, rev, version), `guide.describe {id, global?, published?}` (the draft, or with `published` the last version's content) and `guide.check {id, global?}` (`{rev, problems}`, kept current). **Axiom's own guides** live in the global tenant (2): `global: true` reads them there for a member of any tenant, and they are written by commands sent in that tenant.
+
+**In the browser**, `src/guides/until.ts` checks an until on what the page already shows: `mark()` notes the live connection's last frame when a step begins, and `holds(until, since)` reads the layout model (tabs, tabsets by their rectangles, the maximized tabset), the command frames sent since, and fields and anchors by `resolve`. `window.axiomGuides` gives walks `holds` and `mark` too.

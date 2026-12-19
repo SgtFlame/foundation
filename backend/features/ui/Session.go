@@ -54,6 +54,21 @@ type ErrorFrame struct {
 	ErrorCode string `json:"errorCode,omitempty"`
 }
 
+// SentFrame tells the browser that a handler of its session sent a command
+// that was accepted (forge 170k-2): a guide waiting for that command sees
+// it here, since the page's handlers, not the browser, send it. Args are
+// left out when they are long.
+type SentFrame struct {
+	Type    string          `json:"type"` // ui.sent
+	Session string          `json:"session"`
+	Command string          `json:"command"`
+	Target  string          `json:"target,omitempty"`
+	Args    json.RawMessage `json:"args,omitempty"`
+}
+
+// maxSentArgs is the most args a ui.sent frame carries.
+const maxSentArgs = 2048
+
 // Record is what a session keeps across restarts and instances: everything
 // but the tree, which rendering rebuilds.
 type Record struct {

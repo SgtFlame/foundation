@@ -29,6 +29,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/game"
+	"github.com/SgtFlame/foundation/backend/features/guides"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
@@ -83,8 +84,9 @@ func setup(t *testing.T) *fixture {
 	var branchDeps branches.Deps
 	branches.Contribute(reg, func() branches.Deps { return branchDeps }) // app.branch.*, app.commit (forge 19a)
 	ui.ContributeOverlays(reg)
-	made.Contribute(reg, func() made.Deps { return madeDeps })    // chat.mode.* (forge 15h)
-	game.Contribute(reg, func() game.Deps { return game.Deps{} }) // game.* worlds (forge 360 V1)
+	made.Contribute(reg, func() made.Deps { return madeDeps })          // chat.mode.* (forge 15h)
+	game.Contribute(reg, func() game.Deps { return game.Deps{} })       // game.* worlds (forge 360 V1)
+	guides.Contribute(reg, func() guides.Deps { return guides.Deps{} }) // guide.* (forge 170k-2)
 	ui.Pages.Register(reg, ui.Page{Descriptor: extensions.Descriptor{ID: "demo/main", Source: "test"}, App: "demo", Title: "Demo"})
 	ops.Contribute(reg)
 	var undoDeps ops.Deps
@@ -204,6 +206,8 @@ func (f *fixture) state(command, target string, seq uint64) string {
 		projector, key = "ui.overlay", ui.OverlayType+"."+target
 	case "chat":
 		projector, key = made.Projector, made.TargetType+"."+target
+	case "guide":
+		projector, key = guides.Projector, guides.TargetType+"."+target
 	case "game":
 		projector, key = game.WorldsProjector, game.WorldType+"."+target
 		if strings.Contains(command, "Area") || strings.Contains(command, "Piece") || strings.Contains(command, "Npc") || strings.Contains(command, "Door") {
@@ -258,6 +262,13 @@ func (f *fixture) state(command, target string, seq uint64) string {
 			return "null"
 		}
 		out = []any{d.Manifest, d.Seed, d.Published}
+	case guides.Projector:
+		var g guides.Guide
+		_ = json.Unmarshal(v.Value, &g)
+		if g.Deleted {
+			return "null"
+		}
+		out = []any{g.ContentOf(), g.Published}
 	case game.WorldsProjector:
 		var w game.World
 		_ = json.Unmarshal(v.Value, &w)
@@ -313,6 +324,8 @@ func (f *fixture) rev(command, target string, seq uint64) int {
 		projector, key = prefabs.DraftProjector, prefabs.TargetType+"."+target
 	case "entity":
 		projector, key = entities.DraftProjector, entities.TargetType+"."+target
+	case "guide":
+		projector, key = guides.Projector, guides.TargetType+"."+target
 	default:
 		projector, key = manifests.DraftProjector, manifests.TargetType+"."+target
 	}
@@ -487,6 +500,25 @@ func steps() []step {
 		s("game.removePiece", "farm1", m{"id": "house"}),
 		s("game.deleteArea", "farm1", m{}),
 		s("game.restoreArea", "farm1", m{}),
+		// Guides (forge 170k-2)
+		s("guide.create", "lesson", m{"title": "Create a lesson"}),
+		s("guide.setInfo", "lesson", m{"title": "Make a lesson", "description": "In a Lessons channel"}),
+		s("guide.addStep", "lesson", m{"step": m{"id": "a", "do": "click", "anchor": "ui:lessons.addLesson", "say": "Press **New lesson**"}}),
+		s("guide.addStep", "lesson", m{"step": m{"id": "b", "do": "read", "say": "Done"}}),
+		s("guide.addStep", "lesson", m{"step": m{"id": "c", "do": "type", "anchor": "ui:lessons.lesson.title", "text": "Hello"}, "after": "a"}),
+		s("guide.updateStep", "lesson", m{"id": "c", "say": "Type a title", "until": m{"kind": "field", "anchor": "ui:lessons.lesson.title"}}),
+		s("guide.updateStep", "lesson", m{"id": "c", "text": nil}),
+		s("guide.moveStep", "lesson", m{"id": "b", "after": ""}),
+		s("guide.setNarration", "lesson", m{"step": "a", "text": "Press New lesson. It opens a form."}),
+		s("guide.setCue", "lesson", m{"step": "a", "cue": m{"id": "c1", "at": m{"segment": "s2"}, "show": "pointer"}}),
+		s("guide.setCue", "lesson", m{"step": "a", "cue": m{"id": "c1", "at": m{"ms": 400}, "show": "spotlight"}}),
+		s("guide.removeCue", "lesson", m{"step": "a", "id": "c1"}),
+		s("guide.setNarration", "lesson", m{"step": "a", "narration": nil}),
+		s("guide.removeStep", "lesson", m{"id": "c"}),
+		s("guide.import", "lesson", m{"content": m{"title": "Imported", "steps": []m{{"id": "x", "do": "read", "say": "Hi"}}}}),
+		s("guide.import", "lesson2", m{"content": m{"title": "Second", "steps": []m{}}}),
+		s("guide.delete", "lesson", m{}),
+		s("guide.restore", "lesson", m{}),
 	}
 }
 
@@ -570,7 +602,7 @@ func TestEveryOpUndoes(t *testing.T) {
 // 06b).
 func irreversible(command string) bool {
 	return slices.Contains([]string{"bp.publish", "prefab.publish", "entity.publish", "app.publish",
-		"app.install", "app.upgrade", "app.uninstall", "app.branch.create", "app.branch.abandon", "app.commit", "app.discard", "app.approve", "app.explain", "app.merge.request", "app.merge.resolve", "app.merge.approve", "app.merge.complete"}, command)
+		"guide.publish", "app.install", "app.upgrade", "app.uninstall", "app.branch.create", "app.branch.abandon", "app.commit", "app.discard", "app.approve", "app.explain", "app.merge.request", "app.merge.resolve", "app.merge.approve", "app.merge.complete"}, command)
 }
 
 func mustJSON(v any) string {
