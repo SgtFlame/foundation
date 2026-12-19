@@ -179,12 +179,19 @@ record is saved).`,
 			}
 			dir = filepath.Join(home, ".foundation")
 		}
-		path := controlplane.ScriptKeyPath(natsauth.KeysDir(cpKeys), dir)
-		load := ctl.LoadOrMakeSigningKey
-		if cpRotate {
-			load = ctl.MakeSigningKey
+		keys, err := natsauth.OpenKeys(natsauth.KeysDir(cpKeys))
+		if err != nil {
+			return err
 		}
-		k, err := load(path)
+		var store ctl.KeyStore = natsauth.DirKeys(dir)
+		if keys != nil {
+			store = keys // a directory or Vault (forge 23e-3a)
+		}
+		load := ctl.LoadOrMakeSigningKeyIn
+		if cpRotate {
+			load = ctl.MakeSigningKeyIn
+		}
+		k, err := load(store, "script-signing.key")
 		if err != nil {
 			return err
 		}

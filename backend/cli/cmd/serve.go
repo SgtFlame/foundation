@@ -495,6 +495,22 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			natsd.SetTenantPlacements(func(t uint64) (natsd.Placement, bool) { p, ok := places[t]; return p, ok })
 		}
 		natsOptions := natsd.Options{Dir: filepath.Join(dataDir, "nats"), URL: serveNatsURL, Creds: serveNatsCreds, CA: serveNatsCA, Listen: serveNatsListen}.WithEnv()
+		// forge 23e-3a: the deployment's NATS keys may be in Vault
+		// (--nats-keys vault:<path>), read with the server's own token, so
+		// no seed is on a disk; serve then connects as the serve.creds kept
+		// there unless --nats-creds names a file
+		if boot.Vault() {
+			natsauth.UseVault(boot.KV())
+		}
+		natsKeys, err := natsauth.OpenKeys(natsauth.KeysDir(serveNatsKeys))
+		if err != nil {
+			return err
+		}
+		if natsauth.InVault(natsauth.KeysDir(serveNatsKeys)) && natsOptions.Creds == "" && len(natsOptions.CredsData) == 0 {
+			if natsOptions.CredsData, err = natsKeys.Get("serve.creds"); err != nil {
+				return log.Wrapf(err, "read serve's NATS creds from Vault")
+			}
+		}
 		nats, err := natsd.Start(ctx, natsOptions)
 		if err != nil {
 			return err
@@ -1322,7 +1338,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				control = &ctl.Control{NC: ctlConn.Conn(), JS: ctlConn.JS()}
 				// forge 20c-1: daemons enroll here, their users signed
 				// by the control account's key
-				keys, err := natsauth.Load(natsauth.DirKeys(natsauth.KeysDir(serveNatsKeys)))
+				keys, err := natsauth.Load(natsKeys)
 				if err != nil {
 					return err
 				}
@@ -1339,7 +1355,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 					return err
 				}
 				defer sys.Close()
-				natsDesired = controlplane.Deps{NatsKeys: natsauth.DirKeys(natsauth.KeysDir(serveNatsKeys)), NatsSys: sys, NatsTrust: keys.Trust}
+				natsDesired = controlplane.Deps{NatsKeys: natsKeys, NatsSys: sys, NatsTrust: keys.Trust}
 				// forge 20h: the credential issuer, with Vault for the
 				// units' SecretIDs
 				if boot.Vault() {
@@ -1354,13 +1370,17 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			}
 			// forge 20c-3: the root tenant's script signing key, kept with
 			// the deployment's keys (else in the data directory)
-			scriptKey, err := ctl.LoadOrMakeSigningKey(controlplane.ScriptKeyPath(natsauth.KeysDir(serveNatsKeys), dataDir))
+			var scriptStore ctl.KeyStore = natsauth.DirKeys(dataDir)
+			if natsKeys != nil {
+				scriptStore = natsKeys
+			}
+			scriptKey, err := ctl.LoadOrMakeSigningKeyIn(scriptStore, "script-signing.key")
 			if err != nil {
 				return err
 			}
 			controlDeps := controlplane.Deps{Projections: projections, Data: recordDeps, Bus: liveBus, Control: control, ScriptKey: scriptKey,
 				NatsKeys: natsDesired.NatsKeys, NatsSys: natsDesired.NatsSys, NatsTrust: natsDesired.NatsTrust,
-				RepoKey: controlplane.RepoKeyFile(natsauth.KeysDir(serveNatsKeys))}
+				RepoKey: controlplane.RepoKey(natsKeys)}
 			if err := controlplane.Start(ctx, func() controlplane.Deps { return controlDeps }); err != nil {
 				return err
 			}

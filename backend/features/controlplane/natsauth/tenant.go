@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,7 +71,7 @@ func Minter(d *Deployment, keys Keys, name string) func(ctx context.Context, ten
 const EnvKeys = "FOUNDATION_NATS_KEYS"
 
 // TenantAccounts is how serve reaches each tenant's account: with a
-// deployment's keys directory (`cli nats init`; keysDir, else
+// deployment's keys (a directory, or `vault:<path>`, forge 23e-3a) (`cli nats init`; keysDir, else
 // $FOUNDATION_NATS_KEYS) every tenant's streams and buckets live in its
 // own account T<id>, reached at o's URL and CA by a user minted from the
 // keys; without one it is nil and every tenant shares the account serve
@@ -85,7 +84,10 @@ func TenantAccounts(o natsd.Options, keysDir string) (*natsd.PerTenant, error) {
 	if keysDir == "" {
 		return nil, nil
 	}
-	keys := DirKeys(keysDir)
+	keys, err := OpenKeys(keysDir)
+	if err != nil {
+		return nil, err
+	}
 	d, err := Load(keys)
 	if err != nil {
 		return nil, err
@@ -102,7 +104,11 @@ func AccountConn(o natsd.Options, keysDir, account, name string) (*natsd.Server,
 	if keysDir == "" || o.URL == "" {
 		return nil, nil
 	}
-	d, err := Load(DirKeys(keysDir))
+	keys, err := OpenKeys(keysDir)
+	if err != nil {
+		return nil, err
+	}
+	d, err := Load(keys)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +135,18 @@ func KeysDir(dir string) string {
 // SysConn connects as the deployment's system user (<keys>/sys.creds),
 // which pushes accounts.
 func SysConn(o natsd.Options, keysDir, name string) (*nats.Conn, error) {
-	o.Creds, o.CredsData = filepath.Join(KeysDir(keysDir), "sys.creds"), nil
+	keys, err := OpenKeys(KeysDir(keysDir))
+	if err != nil {
+		return nil, err
+	}
+	if keys == nil {
+		return nil, log.Code("no_keys").Errorf("no NATS keys: give --nats-keys")
+	}
+	creds, err := keys.Get("sys.creds")
+	if err != nil {
+		return nil, log.Wrapf(err, "read the system user's creds")
+	}
+	o.Creds, o.CredsData = "", creds
 	nc, err := nats.Connect(o.URL, natsd.ConnectOptions(o, name)...)
 	return nc, log.Wrapf(err, "connect as the system user")
 }

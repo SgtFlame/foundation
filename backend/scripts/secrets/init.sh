@@ -3,7 +3,8 @@
 #   - the KV v2 mount (FOUNDATION_VAULT_MOUNT, default foundation);
 #   - the foundation-server policy: read the bootstrap bundle (server/*),
 #     and read and write secret settings (config/*) and the other server
-#     secrets, which the Secrets editor maintains;
+#     secrets, which the Secrets editor maintains, and the deployment's
+#     NATS keys (nats/*, serve --nats-keys vault:nats; forge 23e-3a);
 #   - the AppRole (FOUNDATION_VAULT_ROLE, default foundation): single-use
 #     SecretIDs that live 10 minutes, and a periodic token renewed hourly;
 #   - server/db-key, a new random database key, unless there is one.
@@ -27,6 +28,8 @@ path "$mount/metadata/server"   { capabilities = ["list"] }
 path "$mount/metadata/server/*" { capabilities = ["read", "list", "update"] }
 path "$mount/data/config/*"     { capabilities = ["create", "read", "update", "delete"] }
 path "$mount/metadata/config/*" { capabilities = ["read", "list", "update"] }
+path "$mount/data/nats/*"       { capabilities = ["create", "read", "update"] }
+path "$mount/metadata/nats/*"   { capabilities = ["read", "list"] }
 HCL
 )
 vault_api PUT sys/policies/acl/foundation-server "$(jq -n --arg p "$policy" '{policy: $p}')" >/dev/null

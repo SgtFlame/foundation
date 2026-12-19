@@ -76,7 +76,10 @@ enroll.creds (the CTL user every axiomd enrolls with, which may only ask to
 enroll; forge 20c-1).
 Take operator.nk offline afterwards: accounts then mint users without it.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		k := natsauth.DirKeys(natsKeysDir)
+		k, err := natsKeysOf(natsKeysDir)
+		if err != nil {
+			return err
+		}
 		if _, err := k.Get("operator.jwt"); err == nil {
 			return fmt.Errorf("%s already holds a deployment", natsKeysDir)
 		}
@@ -115,7 +118,11 @@ var natsUserCmd = &cobra.Command{
 	Use:   "user",
 	Short: "Mint a user of an account and print its creds file",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		d, err := natsauth.Load(natsauth.DirKeys(natsKeysDir))
+		k, err := natsKeysOf(natsKeysDir)
+		if err != nil {
+			return err
+		}
+		d, err := natsauth.Load(k)
 		if err != nil {
 			return err
 		}
@@ -161,7 +168,10 @@ seed (operator.nk) in --keys. With --nats-url it pushes the account to the
 running cluster as a SYS user (<keys>/sys.creds unless --nats-creds), so it
 takes effect without a restart; otherwise add it to trust.conf's preload.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		k := natsauth.DirKeys(natsKeysDir)
+		k, err := natsKeysOf(natsKeysDir)
+		if err != nil {
+			return err
+		}
 		d, err := natsauth.Load(k)
 		if err != nil {
 			return err
@@ -182,7 +192,10 @@ takes effect without a restart; otherwise add it to trust.conf's preload.`,
 			return nil
 		}
 		if natsCreds == "" {
-			o.Creds = filepath.Join(natsKeysDir, "sys.creds")
+			if o.CredsData, err = k.Get("sys.creds"); err != nil {
+				return err
+			}
+			o.Creds = ""
 		}
 		nc, err := nats.Connect(o.URL, natsd.ConnectOptions(o, "cli nats tenant add")...)
 		if err != nil {
@@ -195,6 +208,19 @@ takes effect without a restart; otherwise add it to trust.conf's preload.`,
 		fmt.Fprintf(cmd.OutOrStdout(), "account %s pushed\n", a.Name)
 		return nil
 	},
+}
+
+// natsKeysOf opens --keys: a directory, or vault:<path> (forge 23e-3a)
+// with VAULT_ADDR and VAULT_TOKEN from the environment.
+func natsKeysOf(spec string) (natsauth.Keys, error) {
+	k, err := natsauth.OpenKeys(spec)
+	if err != nil {
+		return nil, err
+	}
+	if k == nil {
+		return nil, fmt.Errorf("--keys is needed: a directory, or vault:<path>")
+	}
+	return k, nil
 }
 
 var natsCluster, natsPlaceKeys string
