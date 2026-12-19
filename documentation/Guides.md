@@ -64,7 +64,7 @@ A **guide** is a definition on the `def` stream (`features/guides`, target type 
 | `tabOpen {tab}` | a tab of that kind is open |
 | `tabDocked {tab, tabset, side?}` | the tab sits in the tabset, or beside it on `side` |
 | `maximized {tabset}` | the tabset is maximized |
-| `command {command, args?}` | a command of that type was sent since the step began, its args holding `args` |
+| `command {command, args?}` | a command of that type was sent since the step began, its args holding `args`: by the browser, or by a server-driven page's handler, which the session tells the browser in a `ui.sent` frame (`ui.SentFrame`: command, target, args when under 2 KB) |
 | `field {anchor, value?}` | the field at the anchor holds `value`, or anything |
 | `shown {anchor}` | the anchor is on the page and visible (a dialog opened) |
 

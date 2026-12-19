@@ -487,6 +487,30 @@ func TestARaisedEventRunsItsParentsHandler(t *testing.T) {
 	ss.patches(`"checked":true`, `"label":"done"`)
 }
 
+func TestAHandlersCommandIsToldToTheBrowser(t *testing.T) {
+	// forge 170k-2: a guide waiting for a command a page's handler sends
+	// sees it as a ui.sent frame
+	st := newRender(t)
+	ids := st.build()
+	ss := st.open(page())
+	ss.tree()
+	ss.s.Event(user(), ui.InstanceHandler("root/rows_"+ids[0], "onToggle"), []string{"rows_" + ids[0], "check"}, map[string]any{"value": true})
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case f := <-ss.frames:
+			if sent, ok := f.(ui.SentFrame); ok {
+				if sent.Type != "ui.sent" || sent.Command != "record.update" || sent.Target != ids[0] || !strings.Contains(string(sent.Args), `"done":true`) {
+					t.Fatalf("sent %+v", sent)
+				}
+				return
+			}
+		case <-timeout:
+			t.Fatal("no ui.sent frame")
+		}
+	}
+}
+
 func TestRepublishingANestedPrefabRendersItsInstances(t *testing.T) {
 	st := newRender(t)
 	ids := st.build()

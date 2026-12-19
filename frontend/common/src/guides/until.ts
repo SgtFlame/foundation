@@ -35,9 +35,21 @@ function subset(want: unknown, got: unknown): boolean {
   return JSON.stringify(want) === JSON.stringify(got)
 }
 
+// sent tells whether the command went out since: sent by this browser, or
+// by a server-driven page's handler for it (a ui.sent frame, whose args are
+// left out when long, so only the command is matched then).
 function sent(command: string, args: Record<string, unknown> | undefined, since: number): boolean {
   return liveFrames.snapshot().some((f) => {
-    if (f.seq <= since || f.direction !== 'out' || f.type !== 'command' || !f.text) return false
+    if (f.seq <= since || !f.text) return false
+    if (f.direction === 'in' && f.type === 'ui.sent') {
+      try {
+        const frame = JSON.parse(f.text) as { command?: string; args?: unknown }
+        return frame.command === command && (!args || frame.args === undefined || subset(args, frame.args))
+      } catch {
+        return false
+      }
+    }
+    if (f.direction !== 'out' || f.type !== 'command') return false
     try {
       const frame = JSON.parse(f.text) as { command?: string; args?: unknown }
       return frame.command === command && (!args || subset(args, frame.args))

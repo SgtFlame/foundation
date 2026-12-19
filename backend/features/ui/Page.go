@@ -447,6 +447,13 @@ func (h *Handle) Command(typ, target string, args any) ([]live.Problem, *feature
 		return nil, nil
 	}
 	problems, fail := h.s.o.Commander.Execute(h.ServiceArgs, CommandRequest{ID: "ui-" + newID(), Type: typ, Target: target, Request: h.request, App: h.s.page.appID(), Args: raw})
+	if len(problems) == 0 && fail == nil && h.s.o.Send != nil {
+		sent := SentFrame{Type: "ui.sent", Session: h.s.id, Command: typ, Target: target}
+		if len(raw) <= maxSentArgs {
+			sent.Args = raw
+		}
+		h.s.o.Send(sent)
+	}
 	return problems, fail
 }
 
