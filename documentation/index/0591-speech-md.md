@@ -1,0 +1,1 @@
+| [Speech.md](Speech.md) | Text to speech (forge 170k-4): narration markup and its SSML renderer (`features/text/ssml`), `speech.synthesize@1` (keyed clips in the file store, voices), Azure AI Speech, the Speech test server, the contract suite and the *Synthesize speech* node |

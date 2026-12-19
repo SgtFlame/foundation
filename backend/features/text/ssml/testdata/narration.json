@@ -1,0 +1,11 @@
+{"segments": [
+  {"id": "s1", "style": "cheerful", "spans": [
+    {"text": "Welcome to "}, {"text": "Axiom", "emphasis": "strong"}, {"text": ". "},
+    {"breakMs": 500},
+    {"text": "Drag this tab to the "}, {"text": "right", "emphasis": "moderate", "rate": -20, "pitch": 10},
+    {"text": " half."}]},
+  {"id": "s2", "spans": [
+    {"text": "Your code is "}, {"text": "4071", "sayAs": "digits"}, {"text": ", and its "},
+    {"text": "TSID", "volume": 20}, {"text": " is written by the "}, {"text": "SQL", "alias": "sequel"},
+    {"text": " store, not by "}, {"text": "Nexus", "phoneme": "ˈnɛksəs"}, {"text": "."}]}
+]}
