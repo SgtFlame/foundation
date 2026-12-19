@@ -940,10 +940,11 @@
       "id": "channelGuest",
       "title": "Channel guest",
       "byApp": true,
-      "description": "Granted on one channel by the app to each guest who is a member of it (forge 68d-1): reads the channel, its members, messages, reactions and votes, and sends what their space role allows (posting, replying, reacting, voting, reporting, reading marks and watches); members of the tenant need none",
+      "description": "Granted on one channel by the app to each guest who is a member of it (forge 68d-1): reads the channel, its members, messages, reactions and votes, and sends what their space role allows (posting, replying, reacting, voting, reporting, reading marks and watches, and marking a channel read, forge 170j-3); members of the tenant need none",
       "actions": [
         "entity:nexusChannel.read",
         "entity:nexusMember.read",
+        "entity:nexusMember.update",
         "entity:nexusMessage.read",
         "entity:nexusMessage.create",
         "entity:nexusMessage.update",
