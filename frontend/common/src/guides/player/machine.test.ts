@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { elapsed, initial, narrationMs, nudgeDue, reduce, segmentStarts, showing, uiOnly, type GuideStep, type PlayerEvent } from './machine.ts'
+import { calloutText, elapsed, inlineMarks, narrationText, plainMarks, initial, narrationMs, nudgeDue, reduce, segmentStarts, showing, uiOnly, type GuideStep, type PlayerEvent } from './machine.ts'
 
 const steps: GuideStep[] = [
   { id: 's1', do: 'click', anchor: 'editors:open-chat', until: { kind: 'tabOpen', tab: 'chat' }, say: 'Open the chat.' },
@@ -94,4 +94,21 @@ test('cues at a segment start when its clip says it does', () => {
   assert.equal(st.clockAt, 5000)
   assert.equal(has(800), false)
   assert.equal(has(950), true)
+})
+
+test('a callout says its own short Markdown, a caption reads it plain', () => {
+  const step = { do: 'click', anchor: 'a', say: 'Click **Chat** in the *menu*, then `Enter`' } as GuideStep
+  assert.equal(calloutText(step), 'Click **Chat** in the *menu*, then `Enter`')
+  assert.deepEqual(inlineMarks(calloutText(step)), [
+    { text: 'Click ' },
+    { text: 'Chat', mark: 'strong' },
+    { text: ' in the ' },
+    { text: 'menu', mark: 'em' },
+    { text: ', then ' },
+    { text: 'Enter', mark: 'code' },
+  ])
+  assert.equal(plainMarks(narrationText(step)), 'Click Chat in the menu, then Enter')
+  const narrated = { ...step, narration: { segments: [{ id: 's1', spans: [{ text: 'Open the chat.' }] }] } } as GuideStep
+  assert.equal(calloutText(narrated), 'Click **Chat** in the *menu*, then `Enter`')
+  assert.equal(narrationText(narrated), 'Open the chat.')
 })

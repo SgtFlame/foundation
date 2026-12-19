@@ -177,6 +177,10 @@ type Deps struct {
 	// Send sends a command as args' principal (guide.setClip from the
 	// narrate job and guide.record).
 	Send func(args features.ServiceArgs, command, target string, a any) error
+	// Voices lists the voices of the tenant's text to speech connection
+	// (forge 170k-6, the Lesson editor's voice picker); nil when there is
+	// none.
+	Voices func(args features.ServiceArgs, language string) (speech.Voices, *connectors.Error)
 	// Outbox makes sure the def area's outbox is followed before a command
 	// enqueues narration jobs (jobs.Runner.Outbox); nil in tests.
 	Outbox func(args features.ServiceArgs, area live.Area) error

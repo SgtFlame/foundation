@@ -115,3 +115,16 @@ Each narrated segment of a step gets a **clip**: an audio file in the tenant's f
 - A Go command that enqueues jobs calls `wiring.Env.Outbox` (the job runner's `Outbox`) first, so its area's outbox is followed.
 
 Not built yet: the tenant-wide pronunciation lexicon as a setting (change the lexicon, then *Regenerate*), and the model policy's data-class check on narration.
+
+## Changed in forge 170k-6: what the Lesson editor needs
+
+Forge's Lesson editor (`forge/documentation/LessonEditor.md`) is built on these:
+
+- **`guide.voices`** (a live call, `guide.write`): the voices the caller's text to speech connection offers, `{voices, provider}` (`speech.ListVoices` through `Deps.Voices`), or `{voices: [], off: true, message}` when there is no connection or the model policy refuses; any other failure is 502 `voices_failed`. The browser cannot call connectors, so this is how the voice picker lists voices.
+- **`clipStatus`** on `guide.describe`'s draft: `{<step>: {<segment>: spoken|recorded|stale|none}}`, each narrated segment's clip against what it now says (`guides.ClipStatus`); the browser cannot compute a `ClipKey`, so the timeline reads this.
+- **Undo for guides**: `guide:<id>` is an undo scope (`ops.ParseScope`), guide ops have items (`ops.Items`: the info by field, the rest by step), and `ops.list` reads a guide's ops with `guide.read`. Spoken clips are kept by the job as the tenant's service principal, not as the author it speaks for, so they never sit on the author's undo stack; a clip the author records (`guide.record`) stays theirs and undoes.
+- **Narration in the browser** (`src/guides/narration.ts`, pure, `narration.*`): `check` (the same rules as `ssml.Check`, both tested by `features/text/ssml/testdata/checks.json`), `plainText`, `fromText` (a sentence per segment), `setText` (keeps marks over the unchanged start and end), `applyMark`, `clearMarks`, `insertPause`, `removeSpan`, `estimateMs`.
+- **Recording steps** (`src/guides/recording.ts`, pure; `recorder.ts`): `startRecording(onChange)` watches clicks and typing on anchored elements, accepted commands (`madeSince`) and the layout (tabs opened, docked, maximized; `dockOf`) and `stepsFrom` turns them into steps, each with its anchor, its `until` (what the click caused within 3 s, a field's value, a command) and a first callout from the element's label (`Click **Chat**`). Elements under `[data-guide-recorder="ignore"]` are not recorded.
+- **Picking an anchor** (`src/guides/pick.ts`): `pickAnchor()` outlines the anchor under the pointer and resolves with the one clicked (`anchorAt(el)`: `data-guide`, or `tab:<kind>` for a main-layout tab button), Escape cancels.
+- **Callouts read short Markdown**: the player's callout shows the step's `say` (strong, emphasis and code, `inlineMarks`) and falls back to its narration; captions show the narration with the marks dropped (`plainMarks`).
+- `ops.list` and `ops.stack` group a log in one pass (`ops.group`): adding entries one at a time re-encoded every request for each op, which took minutes in a tenant whose seeding made one request of thousands of ops.

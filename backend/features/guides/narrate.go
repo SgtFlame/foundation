@@ -467,6 +467,36 @@ func contributeNarration(reg *extensions.Registry, deps func() Deps, register fu
 	})
 
 	live.Calls.Register(reg, live.Call{
+		Descriptor: extensions.Descriptor{ID: VoicesCall, Source: source}, Title: "Narration voices",
+		Description: "The voices a guide may be narrated in, from the tenant's text to speech connection (forge 170k-6): {language?} ends with one result event {voices: [{id, name, language, gender, styles}], provider}, or {voices: [], off: true, message} when text to speech is off.",
+		Run: func(c live.CallRun) *features.ServiceResponse {
+			var a struct{ Language string }
+			_ = json.Unmarshal(c.Args, &a)
+			if err := authz.Check(c.Context(), c.Principal, "guide.write", Resource(c.Principal)).Err("guide.write", Resource(c.Principal)); err != nil {
+				return c.Fail(authz.Status, err)
+			}
+			d := deps()
+			if d.Voices == nil {
+				c.Emit("result", map[string]any{"voices": []speech.Voice{}, "off": true, "message": "text to speech is not set up here"})
+				return nil
+			}
+			v, e := d.Voices(c.ServiceArgs, a.Language)
+			if e != nil {
+				if e.Code == connectors.CodeRefused {
+					c.Emit("result", map[string]any{"voices": []speech.Voice{}, "off": true, "message": e.Message})
+					return nil
+				}
+				return c.Fail(http.StatusBadGateway, log.Code("voices_failed").Errorf("%s", e.Message))
+			}
+			if v.Voices == nil {
+				v.Voices = []speech.Voice{}
+			}
+			c.Emit("result", v)
+			return nil
+		},
+	})
+
+	live.Calls.Register(reg, live.Call{
 		Descriptor: extensions.Descriptor{ID: RecordCall, Source: source}, Title: "Record a narration clip",
 		Description: "Keeps the author's own recording of a segment (the browser's microphone): {id, step, segment, contentType, durationMs, data (base64, at most 10 MB)}; it is stored in the file store and set with guide.setClip as recorded, so the guides-narrate job never replaces it. Ends with one result event {file}.",
 		Run: func(c live.CallRun) *features.ServiceResponse {
@@ -516,6 +546,7 @@ func contributeNarration(reg *extensions.Registry, deps func() Deps, register fu
 const (
 	ClipCall    = "guide.clip"
 	RecordCall  = "guide.record"
+	VoicesCall  = "guide.voices"
 	NarrateNode = "guides.narrate"
 )
 
@@ -581,7 +612,12 @@ func RunNarrate(args features.ServiceArgs, d Deps, n Narrate) (string, int, erro
 		return "", 0, e
 	}
 	clip := Clip{Key: key, File: r.File, DurationMs: r.DurationMs, Voice: r.Voice, Provider: r.Provider}
-	if err := d.Send(args, "guide.setClip", g.ID, map[string]any{"step": s.ID, "segment": seg.ID, "clip": clip}); err != nil {
+	// kept as the tenant's service, not the author the job speaks for: a
+	// spoken clip is no gesture of theirs, so it stays off their undo stack
+	// (forge 170k-6, the Lesson editor)
+	keep := args
+	keep.Principal = features.ServicePrincipal(args.Principal.TenantID)
+	if err := d.Send(keep, "guide.setClip", g.ID, map[string]any{"step": s.ID, "segment": seg.ID, "clip": clip}); err != nil {
 		return "", 0, err
 	}
 	return "spoken", r.DurationMs, nil

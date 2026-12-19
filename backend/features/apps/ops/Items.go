@@ -224,6 +224,20 @@ func itemsOf(command string, raw json.RawMessage, add func(kind, key string)) {
 				add(item, str("rename"))
 			}
 		}
+	case "guide": // guides (forge 170k-6): the info by field, everything else by step
+		switch name {
+		case "setInfo":
+			fields("field")
+		case "addStep":
+			if st, ok := a["step"].(map[string]any); ok {
+				id, _ := st["id"].(string)
+				add("step", id)
+			}
+		case "updateStep", "moveStep", "removeStep":
+			add("step", str("id"))
+		default:
+			add("step", str("step"))
+		}
 	case "ui":
 		if n, ok := a["node"].(map[string]any); ok {
 			key, _ := n["key"].(string)

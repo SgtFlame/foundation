@@ -155,6 +155,35 @@ export function narrationText(step: GuideStep): string {
   return (step.say ?? '').trim()
 }
 
+// calloutText is what a step's callout says: its own short Markdown, else
+// its narration (forge 170k-6)
+export function calloutText(step: GuideStep): string {
+  return (step.say ?? '').trim() || narrationText(step)
+}
+
+// plainMarks is short Markdown as it reads: strong, emphasis and code marks
+// dropped (a caption)
+export function plainMarks(text: string): string {
+  return text.replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/(\*|_)(.+?)\1/g, '$2').replace(/`([^`]+)`/g, '$1')
+}
+
+// inlineMarks splits short Markdown into runs: plain, strong, emphasis or
+// code, for a callout to draw without a Markdown renderer
+export function inlineMarks(text: string): { text: string; mark?: 'strong' | 'em' | 'code' }[] {
+  const out: { text: string; mark?: 'strong' | 'em' | 'code' }[] = []
+  const re = /(\*\*|__)(.+?)\1|`([^`]+)`|(\*|_)(.+?)\4/g
+  let last = 0
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) out.push({ text: text.slice(last, m.index) })
+    if (m[2] !== undefined) out.push({ text: m[2], mark: 'strong' })
+    else if (m[3] !== undefined) out.push({ text: m[3], mark: 'code' })
+    else out.push({ text: m[5], mark: 'em' })
+    last = m.index + m[0].length
+  }
+  if (last < text.length) out.push({ text: text.slice(last) })
+  return out
+}
+
 // Durations are a step's clips' lengths by segment id, in ms at 1×
 // (forge 170k-5); a segment without a clip is estimated.
 export type Durations = Record<string, number>
