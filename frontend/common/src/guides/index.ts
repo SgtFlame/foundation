@@ -12,17 +12,19 @@ export type { GuideContent, GuideStep, GuideCue, PlayerState } from './player/ma
 export { endGuide, playGuide, useGuideRun, type PlayOptions, type RunResult } from './player/run.ts'
 export { registerRemover, type Removal, type Remover } from './player/removers.ts'
 export { loadGuide, type GuideRef } from './player/load.ts'
+export { guideClips, recordClip, type StepClips } from './player/clips.ts'
 
 import { list, resolve, reveal } from './resolve.ts'
 import { holds, mark } from './until.ts'
-import { dispatch, endGuide, guideRun, playGuide } from './player/run.ts'
+import { loadGuide } from './player/load.ts'
+import { audioNow, dispatch, endGuide, guideRun, playGuide } from './player/run.ts'
 import type { PlayerEvent } from './player/machine.ts'
 
 // player is where the playing guide is, for walks: its step, phase and why
 // it stopped
 function player() {
   const r = guideRun.get()
-  return r ? { title: r.guide.title, index: r.state.index, steps: r.guide.steps.length, phase: r.state.phase, reason: r.state.reason, workspace: r.workspace } : undefined
+  return r ? { title: r.guide.title, index: r.state.index, steps: r.guide.steps.length, phase: r.state.phase, reason: r.state.reason, workspace: r.workspace, audio: audioNow() } : undefined
 }
 
 export const guides = {
@@ -32,6 +34,7 @@ export const guides = {
   holds,
   mark,
   play: playGuide,
+  load: loadGuide,
   player,
   control: (e: PlayerEvent) => dispatch(e),
   end: endGuide,

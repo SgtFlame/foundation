@@ -1,17 +1,25 @@
 package wiring
 
 import (
+	"encoding/json"
+	"fmt"
+	"strconv"
 	"strings"
 
 	feat "github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
+	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/guides"
+	"github.com/SgtFlame/foundation/backend/features/live/bus"
+	"github.com/SgtFlame/foundation/backend/features/speech"
 )
 
 // Guides (forge 170k-2): guides as definitions on the def stream, their
 // ops, guide.list, guide.describe and guide.check; an until may name an
-// installed app's command (<appId>.<name>).
+// installed app's command (<appId>.<name>). Narration (forge 170k-5):
+// clips spoken on the tenant's text to speech connection by the
+// guides-narrate job, kept in the record files store.
 func init() {
 	Register(Feature{
 		Name: "guides",
@@ -23,7 +31,28 @@ func init() {
 				}
 				store := env.RecordDeps().Projections
 				return guides.Deps{
-					Store: store,
+					Store:  store,
+					Files:  clipFiles(env),
+					Outbox: env.Outbox,
+					Speak: func(args feat.ServiceArgs, a speech.SynthesizeArgs) (speech.Synthesized, *connectors.Error) {
+						return speech.Synthesize(args, speechDeps(env), "", a)
+					},
+					Send: func(args feat.ServiceArgs, command, target string, a any) error {
+						b := env.RecordDeps().Bus
+						if b == nil {
+							return fmt.Errorf("there is no command bus here")
+						}
+						raw, _ := json.Marshal(a)
+						res := b.Execute(bus.Request{ServiceArgs: args, ID: command + "-" + strconv.FormatUint(feat.NewTSID(), 36), Type: command, Target: target, Args: raw})
+						if res.Common.Code >= 300 {
+							msg := res.Common.Message
+							if len(res.Problems) > 0 {
+								msg += ": " + res.Problems[0].Message
+							}
+							return fmt.Errorf("%s: %s", command, msg)
+						}
+						return nil
+					},
 					Command: func(args feat.ServiceArgs, name string) bool {
 						app, cmd, ok := strings.Cut(name, ".")
 						if !ok {
@@ -45,4 +74,13 @@ func init() {
 			return nil
 		},
 	})
+}
+
+// clipFiles is the record files store as guides keep clips in it, nil
+// before it is made.
+func clipFiles(env *Env) guides.ClipFiles {
+	if f := env.RecordFiles(); f != nil {
+		return f
+	}
+	return nil
 }

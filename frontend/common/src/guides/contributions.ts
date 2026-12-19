@@ -11,7 +11,8 @@ extensions.contribute(subjectOpeners, {
   id: 'guide',
   source: 'guides',
   open: async (_registry, id, at) => {
-    const guide = await loadGuide({ id, global: at.global === '1', draft: at.draft === '1' })
-    await playGuide(guide, { id, workspace: at.workspace === '1' })
+    const ref = { id, global: at.global === '1', draft: at.draft === '1' }
+    const guide = await loadGuide(ref)
+    await playGuide(guide, { id, source: ref, workspace: at.workspace === '1' })
   },
 })

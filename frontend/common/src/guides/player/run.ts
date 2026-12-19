@@ -11,6 +11,8 @@ import { madeSince, type Made } from '../frames.ts'
 import { mark } from '../until.ts'
 import { initial, reduce, type GuideContent, type GuideStep, type PlayerEvent, type PlayerState } from './machine.ts'
 import { shown } from './removers.ts'
+import type { StepClips } from './clips.ts'
+import type { GuideRef } from './load.ts'
 
 export interface PlayOptions {
   // the guide's id, for the end's result
@@ -18,8 +20,10 @@ export interface PlayOptions {
   // play in a workspace of its own (Lesson: <title>), copied from the
   // learner's, so its layout steps never disturb their own
   workspace?: boolean
-  // a step's narration clip (170k-5), else captions only
-  clip?: (step: GuideStep, index: number) => string | undefined
+  // where the guide was read from: its clips are then played (170k-5)
+  source?: GuideRef
+  // a step's narration clips, in place of source's; else captions only
+  clips?: (step: GuideStep) => Promise<StepClips>
   onEnd?: (result: RunResult) => void
 }
 
@@ -102,6 +106,21 @@ export function endGuide(keep = true) {
   }
   r.options.onEnd?.({ id: r.options.id, completed: r.state.phase === 'done', made })
 }
+
+// AudioNote is what the player's narration does now, for walks: how many
+// clips the step has and which plays (1-based; 0 none)
+export interface AudioNote {
+  clips: number
+  playing?: number
+}
+
+let audio: AudioNote = { clips: 0 }
+
+export function noteAudio(n: AudioNote) {
+  audio = n
+}
+
+export const audioNow = () => audio
 
 export const guideRun = {
   get: () => run,

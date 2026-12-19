@@ -18,10 +18,11 @@ import (
 )
 
 type stack struct {
-	t   *testing.T
-	bus *bus.Bus
-	p   *project.Projections
-	n   int
+	deps *guides.Deps
+	t    *testing.T
+	bus  *bus.Bus
+	p    *project.Projections
+	n    int
 }
 
 func newStack(t *testing.T) *stack {
@@ -33,7 +34,7 @@ func newStack(t *testing.T) *stack {
 	p := project.New(srv.JS(), reg)
 	t.Cleanup(p.Close)
 	deps = guides.Deps{Store: p}
-	return &stack{t: t, bus: bus.New(p), p: p}
+	return &stack{deps: &deps, t: t, bus: bus.New(p), p: p}
 }
 
 func (st *stack) send(tenant uint64, typ, target string, args any) bus.Result {

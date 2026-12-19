@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { elapsed, initial, nudgeDue, reduce, showing, uiOnly, type GuideStep, type PlayerEvent } from './machine.ts'
+import { elapsed, initial, narrationMs, nudgeDue, reduce, segmentStarts, showing, uiOnly, type GuideStep, type PlayerEvent } from './machine.ts'
 
 const steps: GuideStep[] = [
   { id: 's1', do: 'click', anchor: 'editors:open-chat', until: { kind: 'tabOpen', tab: 'chat' }, say: 'Open the chat.' },
@@ -72,4 +72,26 @@ test('cues show in their windows, beside the callout', () => {
   assert.equal(at(1600), 'arrow,callout,caption,spotlight')
   assert.equal(at(2500), 'arrow,callout,caption')
   assert.deepEqual(showing({ id: 'x', do: 'type', anchor: 'ui:t' }, 0).map((x) => x.show), ['callout', 'highlight', 'caption'])
+})
+
+test('cues at a segment start when its clip says it does', () => {
+  const step: GuideStep = {
+    id: 's', do: 'dock', anchor: 'tab:chat', to: 'dock:main:right',
+    narration: { segments: [{ id: 's1', spans: [{ text: 'Drag this tab to the right half.' }] }, { id: 's2', spans: [{ text: 'Then let go.' }] }] },
+    cues: [{ id: 'c1', at: { segment: 's2' }, show: 'arrow' }],
+  }
+  // estimated: 32 characters at fifteen a second
+  assert.deepEqual(segmentStarts(step), { s1: 0, s2: 2133 })
+  assert.equal(narrationMs(step), 2133 + 1500)
+  const durations = { s1: 900, s2: 700 }
+  assert.deepEqual(segmentStarts(step, durations), { s1: 0, s2: 900 })
+  assert.equal(narrationMs(step, durations), 1600)
+  const has = (ms: number) => showing(step, ms, durations).some((x) => x.show === 'arrow')
+  // the clock starts again when the clips are ready
+  let st = reduce(initial(0), { type: 'narrate', at: 5000 }, [step])
+  assert.equal(elapsed(st, 5800), 800)
+  st = reduce({ ...st, phase: 'held' }, { type: 'narrate', at: 9000 }, [step])
+  assert.equal(st.clockAt, 5000)
+  assert.equal(has(800), false)
+  assert.equal(has(950), true)
 })
