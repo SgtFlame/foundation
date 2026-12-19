@@ -83,3 +83,21 @@ A command refuses a **malformed** step at once (an unknown `do`, an anchor that 
 **Queries** (`guide.read`): `guide.list {global?, deleted?}` (summaries by key: id, title, steps counted, rev, version), `guide.describe {id, global?, published?}` (the draft, or with `published` the last version's content) and `guide.check {id, global?}` (`{rev, problems}`, kept current). **Axiom's own guides** live in the global tenant (2): `global: true` reads them there for a member of any tenant, and they are written by commands sent in that tenant.
 
 **In the browser**, `src/guides/until.ts` checks an until on what the page already shows: `mark()` notes the live connection's last frame when a step begins, and `holds(until, since)` reads the layout model (tabs, tabsets by their rectangles, the maximized tabset), the command frames sent since, and fields and anchors by `resolve`. `window.axiomGuides` gives walks `holds` and `mark` too.
+
+## Changed in forge 170k-3: the player
+
+The **guide player** (`src/guides/player/`) plays a guide over the real workbench, and the learner must do each step. `<GuidePlayer />` is mounted once by the workbench and draws, in a portal above everything:
+
+- a **spotlight** (a dimmed page with a hole around the step's anchor, an SVG path so it paints in every theme), a **highlight** ring, a pulsing **pointer**, an **arrow** to a drag's or dock's target (the dock zone outlined, a connect's dotted);
+- the **callout** (`role=status`, `aria-live=polite`): *Step n of N*, the step's title and `say`, why the anchor is missing when it is, and *Next* on steps that wait on it. It sits beside the anchor (right, left, below, above), never over it;
+- a **caption** of the narration's text, and the **bar**: Back, Play/Pause, Replay step, Skip, speed (0.75, 1, 1.25), Mute, captions, *Do this for me* (only for steps that change the layout alone: open, dock, maximize; never a step that makes data), Exit.
+
+The player **watches**: every 200 ms it resolves the anchor (revealing it once), and when `holds(until, stepSince)` is true the step is *held*, shown for a moment, then the next one begins; a wrong click does nothing. An anchor missing for 3 s pauses the step with the reason, and finding it again resumes. A learner idle past twice the narration (at least 10 s) is nudged: the narration plays again. Esc exits. Its rules are a pure reducer (`player/machine.ts`: `reduce`, `showing` for the cues in a step's time window, `nudgeDue`), tested by `machine.test.ts`.
+
+**Starting one**: `playGuide(content, {id, workspace?, clip?, onEnd?})`, `loadGuide({id, global?, draft?})` (the published content by default), or a `workbench:guide/<id>?global=1&draft=1&workspace=1` link (the `guide` subject opener). With `workspace`, the lesson runs in a new workspace *Lesson: <title>* and the learner's own is reopened at the end. `window.axiomGuides` adds `play`, `player()` (title, step, phase, reason, workspace), `control(event)` and `end(keep)` for walks.
+
+**Clean-up**: what a run made is read from the live connection's frames (`frames.ts`: `madeSince`, a command with its ack's target, or a page handler's `ui.sent`; `sentIn` is what `holds` reads). The ending dialog lists it and *Remove what this lesson made* removes it newest first by each command's **remover** (`registerRemover(command, made => ({command, args}))`; built in: `record.create`, `nexus.lessonSection.add`, `nexus.lesson.add`); what has no remover is kept and says so. *Keep the workspace* or *Close the workspace* ends the lesson workspace.
+
+**Narration**: until clips exist (170k-5) a step's time runs at 15 characters a second of its narration; `options.clip(step, index)` gives a clip's URL, played at the speed, muted, paused and replayed with the step.
+
+Not built yet: cues timed by narration segment (they need clip timings, 170k-5), `until` kinds on queries and routes, and anchors in editors' nested layouts.

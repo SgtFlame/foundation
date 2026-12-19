@@ -5,6 +5,7 @@
 
 import { TabSetNode, type Node } from 'flexlayout-react'
 import { liveFrames } from '../live/frames.ts'
+import { sentIn } from './frames.ts'
 import { layoutModel } from './layouts.ts'
 import { findTab, findTabset, resolve } from './resolve.ts'
 
@@ -26,37 +27,8 @@ export function mark(): number {
   return all.length ? all[all.length - 1].seq : 0
 }
 
-// subset tells whether every value of want is in got (objects compared by key)
-function subset(want: unknown, got: unknown): boolean {
-  if (want && typeof want === 'object' && !Array.isArray(want)) {
-    if (!got || typeof got !== 'object') return false
-    return Object.entries(want).every(([k, v]) => subset(v, (got as Record<string, unknown>)[k]))
-  }
-  return JSON.stringify(want) === JSON.stringify(got)
-}
-
-// sent tells whether the command went out since: sent by this browser, or
-// by a server-driven page's handler for it (a ui.sent frame, whose args are
-// left out when long, so only the command is matched then).
 function sent(command: string, args: Record<string, unknown> | undefined, since: number): boolean {
-  return liveFrames.snapshot().some((f) => {
-    if (f.seq <= since || !f.text) return false
-    if (f.direction === 'in' && f.type === 'ui.sent') {
-      try {
-        const frame = JSON.parse(f.text) as { command?: string; args?: unknown }
-        return frame.command === command && (!args || frame.args === undefined || subset(args, frame.args))
-      } catch {
-        return false
-      }
-    }
-    if (f.direction !== 'out' || f.type !== 'command') return false
-    try {
-      const frame = JSON.parse(f.text) as { command?: string; args?: unknown }
-      return frame.command === command && (!args || subset(args, frame.args))
-    } catch {
-      return false
-    }
-  })
+  return sentIn(liveFrames.snapshot(), command, args, since)
 }
 
 function tabsetOf(n: Node | undefined): TabSetNode | undefined {
