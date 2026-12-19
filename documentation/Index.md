@@ -140,3 +140,4 @@ What is built. Each document describes a feature as it works now, with what was 
 | [Nexus.md](Nexus.md) › *Changed in forge 66g-2* | Record cards: a person may post `{entity, id, view}`, read through `nexus.card` as each reader may read the record |
 | [Approvals.md](Approvals.md) › *Changed in forge 66g-3* | Report and connect cards in the client's space, the guest routes that download a report and connect an account from them, `approvals.overview`, *Join your space* / *Open your space* on the review page |
 | [MultiTenant.md](MultiTenant.md) › *Changed in forge 170j-6* | Managed Volumes only a deploy writes; global ones (the Axiom Documentation) read by every member of every tenant |
+| [Nexus.md](Nexus.md) › *Changed in forge 170j-2* | Lessons channels: sections, lessons as posts, drafts, done marks, `nexus.lessons`; 8 MiB NATS messages ([Live.md](Live.md)) |
