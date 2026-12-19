@@ -198,7 +198,7 @@ result=$({ printf '%s\n' "$recovery"; printf '%s' "$password" | jq -Rs .; } |
   vm_run sudo /var/lib/axiom-seed/host.sh setup "${common[@]}" --principal-id "$principal_id" \
     --domain "$domain" --acme-email "$acme_email" "${peers[@]}")
 unset recovery password
-for k in "${!peer_of[@]}"; do echo "${peer_of[$k]}"; done | sort -t= -k2 >"$state/wg-peers"
+for k in "${!peer_of[@]}"; do echo "${peer_of[$k]}"; done | sort >"$state/wg-peers"
 wg_key=$(jq -r '.wireguardPublicKey // empty' <<<"$result")
 
 cat >&2 <<DONE
