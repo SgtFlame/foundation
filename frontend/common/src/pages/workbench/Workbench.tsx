@@ -27,6 +27,7 @@ import MainMenu from './MainMenu.tsx'
 import PhoneShell from './PhoneShell.tsx'
 import { useFormFactor } from '../../ui/formFactor.ts'
 import { registerLayout } from '../../guides/index.ts'
+import GuidePlayer from '../../guides/player/GuidePlayer.tsx'
 
 const wbLog = log.In('workbench').Tags('layout')
 
@@ -310,6 +311,7 @@ function Workbench() {
         )}
       </main>
       <WorkspaceWindowsDialog />
+      <GuidePlayer />
       {asking && (
         <Dialog open onClose={() => setAsking(undefined)} maxWidth="xs">
           <DialogTitle>Switch to {target?.name ?? 'the other workspace'}?</DialogTitle>

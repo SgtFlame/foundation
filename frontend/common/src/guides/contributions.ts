@@ -1,0 +1,17 @@
+// Guides in the workbench (forge 170k-3): a workbench:guide/<id> link plays
+// a guide (?global=1 for Axiom's own, ?draft=1 for its draft, ?workspace=1
+// in a lesson workspace of its own).
+
+import { extensions } from '../workbench/extensions/index.ts'
+import { subjectOpeners } from '../workbench/points.ts'
+import { loadGuide } from './player/load.ts'
+import { playGuide } from './player/run.ts'
+
+extensions.contribute(subjectOpeners, {
+  id: 'guide',
+  source: 'guides',
+  open: async (_registry, id, at) => {
+    const guide = await loadGuide({ id, global: at.global === '1', draft: at.draft === '1' })
+    await playGuide(guide, { id, workspace: at.workspace === '1' })
+  },
+})
