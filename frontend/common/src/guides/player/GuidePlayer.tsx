@@ -30,7 +30,7 @@ import { holds } from '../until.ts'
 import { guideClips, type StepClips } from './clips.ts'
 import { calloutText, elapsed, inlineMarks, narrationText, plainMarks, nudgeDue, showing, speeds, uiOnly, waitsOnNext, type GuideStep, type Showing } from './machine.ts'
 import { removalOf, removeMade } from './removers.ts'
-import { dispatch, endGuide, guideRun, madeByRun, noteAudio, useGuideRun, type Run } from './run.ts'
+import { dispatch, endGuide, guideRun, madeByRun, noteAudio, playerHost, useGuideRun, type Run } from './run.ts'
 
 const TICK = 200
 const HELD_MS = 900
@@ -104,6 +104,7 @@ function doForLearner(step: GuideStep): string | undefined {
 
 export default function GuidePlayer() {
   const run = useGuideRun()
+  useEffect(() => playerHost.hold(), [])
   if (!run) return null
   return createPortal(<Playing key={run.key} run={run} />, document.body)
 }

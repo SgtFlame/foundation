@@ -25,6 +25,7 @@
     {"id": "lessonSection", "name": "Lesson section", "type": "text", "description": "Forge 170j-2: in a lessons channel, the nexusLessonSection a lesson is in; empty for any other message"},
     {"id": "lessonRank", "name": "Lesson position", "type": "rank", "scope": "lessonSection", "description": "Forge 170j-2: a lesson's place in its section, set only by nexus.lesson.add and nexus.lesson.move"},
     {"id": "lessonKind", "name": "Lesson kind", "type": "enum", "options": [{"id": "text", "name": "Text"}, {"id": "guided", "name": "Guided"}], "description": "Forge 170j-2: what the lesson is: text, read in its post; guided (170k), done in the learner's own Axiom. Set on every lesson, empty on other messages"},
+    {"id": "lessonGuide", "name": "Lesson guide", "type": "text", "description": "Forge 170k-7: the guide a guided lesson plays (its id in the lesson's tenant), published; empty on other lessons and messages"},
     {"id": "lessonMinutes", "name": "Minutes", "type": "number", "description": "Forge 170j-2: about how long the lesson takes"},
     {"id": "lessonSpace", "name": "Lesson space", "type": "text", "description": "Forge 170j-2: the space of a lesson's channel, kept by nexus.lesson.add: that space's moderators edit the lesson and read it while it is a draft"},
     {"id": "draft", "name": "Draft", "type": "bool", "default": false, "description": "Forge 170j-2: a lesson not published yet (nexus.lesson.publish), read only by its author and its space's moderators"},

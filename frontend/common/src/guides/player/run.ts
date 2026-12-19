@@ -130,6 +130,32 @@ export const guideRun = {
   },
 }
 
+// playerHost tells whether a GuidePlayer is mounted in this tab (the
+// workbench, not the guest client): a guided lesson offers Start in Axiom
+// only there (forge 170k-7)
+let hosts = 0
+const hostListeners = new Set<() => void>()
+export const playerHost = {
+  get: () => hosts > 0,
+  subscribe(l: () => void) {
+    hostListeners.add(l)
+    return () => hostListeners.delete(l)
+  },
+  // hold marks a player mounted until the returned function runs
+  hold(): () => void {
+    hosts++
+    for (const l of hostListeners) l()
+    return () => {
+      hosts--
+      for (const l of hostListeners) l()
+    }
+  },
+}
+
+export function usePlayerHost(): boolean {
+  return useSyncExternalStore(playerHost.subscribe, playerHost.get)
+}
+
 export function useGuideRun(): Run | undefined {
   return useSyncExternalStore(guideRun.subscribe, guideRun.get)
 }

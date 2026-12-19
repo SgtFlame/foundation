@@ -73,7 +73,9 @@ func TestLessons(t *testing.T) {
 	s.refused(bo, "lesson.add", "l1", map[string]any{"channel": "les", "section": "s1", "title": "Mine"}, "only the channel's owner")
 	s.refused(ana, "lesson.add", "l1", map[string]any{"channel": "les", "section": "s1", "title": "x", "kind": "video"}, "text or guided")
 	s.ok(ana, "lesson.add", "l1", map[string]any{"channel": "les", "section": "s1", "title": "Create a lesson", "body": doc("Press New lesson."), "minutes": 5})
-	s.ok(ana, "lesson.add", "l2", map[string]any{"channel": "les", "section": "s1", "title": "Publish a lesson", "kind": "guided"})
+	s.refused(ana, "lesson.add", "l2", map[string]any{"channel": "les", "section": "s1", "title": "Publish a lesson", "kind": "guided"}, "names its guide")
+	s.refused(ana, "lesson.add", "l2", map[string]any{"channel": "les", "section": "s1", "title": "Publish a lesson", "kind": "guided", "guide": "a b"}, "letters, digits")
+	s.ok(ana, "lesson.add", "l2", map[string]any{"channel": "les", "section": "s1", "title": "Publish a lesson", "kind": "guided", "guide": "publish-a-lesson"})
 	s.ok(ana, "lesson.add", "l3", map[string]any{"channel": "les", "section": "s2", "title": "Make a space"})
 	if v := s.query(ana, "lessons", map[string]any{"channel": "les"}); v["lead"] != true || lessonOrder(v) != "s1:l1 s1:l2 s2:l3" || v["total"] != float64(0) {
 		t.Fatalf("ana's lessons: %v", v)
@@ -92,7 +94,7 @@ func TestLessons(t *testing.T) {
 	s.ok(ana, "lesson.publish", "l1", nil)
 	s.ok(ana, "lesson.publish", "l2", nil)
 	v := s.query(bo, "lessons", map[string]any{"channel": "les"})
-	if lessonOrder(v) != "s1:l1 s1:l2" || v["total"] != float64(2) || v["next"] != "l1" || lessonIn(v, "l1")["doneCount"] != nil {
+	if lessonOrder(v) != "s1:l1 s1:l2" || v["total"] != float64(2) || v["next"] != "l1" || lessonIn(v, "l1")["doneCount"] != nil || lessonIn(v, "l2")["guide"] != "publish-a-lesson" {
 		t.Fatalf("Bo's lessons: %v", v)
 	}
 

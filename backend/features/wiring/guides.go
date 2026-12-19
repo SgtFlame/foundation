@@ -8,12 +8,42 @@ import (
 
 	feat "github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
+	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/guides"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
+	"github.com/SgtFlame/foundation/backend/features/records"
+	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/speech"
 )
+
+// lessonGuide is the guide a published guided lesson names (a post of a
+// lessons channel, forge 170k-7), when the principal may read it: the
+// record's own access and read rule decide, as records.get does.
+func lessonGuide(args feat.ServiceArgs, env *Env, lesson string) (string, bool) {
+	const entity = "nexusMessage"
+	res := records.Resource(args.Principal, entity)
+	if authz.Check(args.Context(), args.Principal, "record.read", res).Err("record.read", res) != nil {
+		return "", false
+	}
+	r, _, err := recordsdata.Get(args, env.RecordDeps(), entity, lesson)
+	if err != nil || r == nil {
+		return "", false
+	}
+	str := func(f string) string {
+		var v string
+		_ = json.Unmarshal(r[f], &v)
+		return v
+	}
+	var draft, deleted bool
+	_ = json.Unmarshal(r["draft"], &draft)
+	_ = json.Unmarshal(r["deleted"], &deleted)
+	if str("lessonKind") != "guided" || draft || deleted {
+		return "", false
+	}
+	return str("lessonGuide"), str("lessonGuide") != ""
+}
 
 // Guides (forge 170k-2): guides as definitions on the def stream, their
 // ops, guide.list, guide.describe and guide.check; an until may name an
@@ -39,6 +69,9 @@ func init() {
 					},
 					Voices: func(args feat.ServiceArgs, language string) (speech.Voices, *connectors.Error) {
 						return speech.ListVoices(args, speechDeps(env), "", language)
+					},
+					LessonGuide: func(args feat.ServiceArgs, lesson string) (string, bool) {
+						return lessonGuide(args, env, lesson)
 					},
 					Send: func(args feat.ServiceArgs, command, target string, a any) error {
 						b := env.RecordDeps().Bus

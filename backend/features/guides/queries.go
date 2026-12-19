@@ -151,13 +151,56 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 				if g.Published == nil {
 					return nil
 				}
-				return struct {
-					ID          string `json:"id"`
-					Version     int    `json:"version"`
-					PublishedAt string `json:"publishedAt"`
-					Content
-				}{g.ID, g.Published.Version, g.Published.PublishedAt.UTC().Format("2006-01-02T15:04:05Z"), g.Published.Content}
+				return publishedView(*g)
 			})
+		},
+	})
+
+	live.Queries.Register(reg, live.Query{
+		Descriptor: extensions.Descriptor{ID: "guide.lesson", Source: source}, Title: "A guided lesson's guide",
+		Description: "The published version of the guide a guided lesson names (forge 170k-7), for whoever may read the lesson, guests too: {id, version, publishedAt, title, description, voice, steps}, kept current as it is published again; null while it is not published. Its clips play through guide.clip with the lesson.",
+		Params:      json.RawMessage(`{"type":"object","properties":{"lesson":{"type":"string","description":"The guided lesson's id (a post of a lessons channel)"}},"required":["lesson"]}`),
+		Examples:    []json.RawMessage{json.RawMessage(`{"lesson":"127884010707431428"}`)},
+		Guests:      true,
+		Run: func(f live.Feed) error {
+			var p struct{ Lesson string }
+			_ = json.Unmarshal(f.Params(), &p)
+			id, ok := lessonGuide(f.Args(), deps(), p.Lesson)
+			if !ok {
+				return log.Code("lesson_not_found").Errorf("there is no guided lesson %q you may read", p.Lesson)
+			}
+			entries, err := f.Store().Watch(f.Context(), f.Args().Principal.TenantID, Projector, TargetType+"."+id)
+			if err != nil {
+				return err
+			}
+			pos := live.Position{}
+			started := false
+			var cur any
+			send := func() {
+				if !started {
+					started = true
+					f.Snapshot(cur, pos)
+					return
+				}
+				raw, _ := json.Marshal(cur)
+				f.Change(live.Delta{Op: "replace", Value: raw}, pos)
+			}
+			for e := range entries {
+				if e == nil {
+					send()
+					continue
+				}
+				pos = pos.Merge(e.Value.Position())
+				var g Guide
+				cur = nil
+				if !e.Deleted && json.Unmarshal(e.Value.Value, &g) == nil && !g.Deleted && g.Published != nil {
+					cur = publishedView(g)
+				}
+				if started {
+					send()
+				}
+			}
+			return nil
 		},
 	})
 
@@ -187,6 +230,17 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 			})
 		},
 	})
+}
+
+// publishedView is a guide's last published version as guide.describe
+// and guide.lesson give it.
+func publishedView(g Guide) any {
+	return struct {
+		ID          string `json:"id"`
+		Version     int    `json:"version"`
+		PublishedAt string `json:"publishedAt"`
+		Content
+	}{g.ID, g.Published.Version, g.Published.PublishedAt.UTC().Format("2006-01-02T15:04:05Z"), g.Published.Content}
 }
 
 // draftView is guide.describe's draft: the guide with each narrated

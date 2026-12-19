@@ -412,20 +412,29 @@ func contributeNarration(reg *extensions.Registry, deps func() Deps, register fu
 
 	live.Calls.Register(reg, live.Call{
 		Descriptor: extensions.Descriptor{ID: ClipCall, Source: source}, Title: "A narration clip",
-		Description: "Gives a guide step's narration clip for one segment: {id, global?, published?, step, segment} ends with one result event {found, contentType, durationMs, recorded, data (base64)}; found is false when the segment has no current clip (the player then shows captions alone).",
+		Description: "Gives a guide step's narration clip for one segment: {id, global?, published?, step, segment} ends with one result event {found, contentType, durationMs, recorded, data (base64)}; found is false when the segment has no current clip (the player then shows captions alone). With lesson (a guided lesson's id) in place of id, the published version of the guide that lesson names, for whoever may read the lesson, guests too (forge 170k-7).",
+		Guests: true,
 		Run: func(c live.CallRun) *features.ServiceResponse {
 			var a struct {
-				ID, Step, Segment string
+				ID, Step, Segment, Lesson string
 				Global, Published bool
 			}
-			if err := json.Unmarshal(c.Args, &a); err != nil || a.ID == "" || a.Step == "" || a.Segment == "" {
-				return c.Fail(http.StatusBadRequest, log.Code("invalid_args").Errorf("guide.clip needs a guide id, a step and a segment"))
-			}
-			if err := authz.Check(c.Context(), c.Principal, "guide.read", Resource(c.Principal)).Err("guide.read", Resource(c.Principal)); err != nil {
-				return c.Fail(authz.Status, err)
+			if err := json.Unmarshal(c.Args, &a); err != nil || (a.ID == "" && a.Lesson == "") || a.Step == "" || a.Segment == "" {
+				return c.Fail(http.StatusBadRequest, log.Code("invalid_args").Errorf("guide.clip needs a guide id (or a lesson), a step and a segment"))
 			}
 			d := deps()
 			tenant := tenantOf(c.Principal, a.Global)
+			if a.Lesson != "" {
+				id, ok := lessonGuide(c.ServiceArgs, d, a.Lesson)
+				if !ok {
+					return c.Fail(http.StatusNotFound, log.Code("lesson_not_found").Errorf("there is no guided lesson %q you may read", a.Lesson))
+				}
+				a.ID, a.Published, tenant = id, true, c.Principal.TenantID
+			} else if c.Principal.Guest {
+				return live.NotForGuests(c.ServiceArgs, "a guide's clip outside a lesson")
+			} else if err := authz.Check(c.Context(), c.Principal, "guide.read", Resource(c.Principal)).Err("guide.read", Resource(c.Principal)); err != nil {
+				return c.Fail(authz.Status, err)
+			}
 			g, ok := readGuide(c.ServiceArgs, d, tenant, a.ID)
 			if !ok {
 				return c.Fail(http.StatusNotFound, log.Code("guide_not_found").Errorf("there is no guide %q", a.ID))
@@ -556,6 +565,16 @@ func cloneClips(m map[string]Clip) map[string]Clip {
 		out[k] = v
 	}
 	return out
+}
+
+// lessonGuide is the guide a guided lesson names, when the principal may
+// read the lesson.
+func lessonGuide(args features.ServiceArgs, d Deps, lesson string) (string, bool) {
+	if d.LessonGuide == nil || !live.ValidToken(lesson) {
+		return "", false
+	}
+	id, ok := d.LessonGuide(args, lesson)
+	return id, ok && live.ValidToken(id)
 }
 
 func readGuide(args features.ServiceArgs, d Deps, tenant uint64, id string) (Guide, bool) {

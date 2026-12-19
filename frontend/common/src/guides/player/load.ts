@@ -8,6 +8,11 @@ export interface GuideRef {
   id: string
   global?: boolean
   draft?: boolean
+  // lesson: a guided lesson naming the guide (forge 170k-7); its readers,
+  // guests too, read the published guide through it, in tenant (the
+  // lesson's, a guest's frames name it)
+  lesson?: string
+  tenant?: string
 }
 
 export function loadGuide(ref: GuideRef): Promise<GuideContent> {
@@ -20,9 +25,11 @@ export function loadGuide(ref: GuideRef): Promise<GuideContent> {
       fn()
       queueMicrotask(() => stop?.())
     }
+    const query = ref.lesson ? 'guide.lesson' : 'guide.describe'
+    const params = ref.lesson ? { lesson: ref.lesson } : { id: ref.id, global: !!ref.global, published: !ref.draft }
     stop = live.subscribe(
-      'guide.describe',
-      { id: ref.id, global: !!ref.global, published: !ref.draft },
+      query,
+      params,
       {
         onSnapshot: (data) =>
           finish(() => {
@@ -33,6 +40,7 @@ export function loadGuide(ref: GuideRef): Promise<GuideContent> {
         onChange: () => undefined,
         onError: (err) => finish(() => reject(err)),
       },
+      ref.lesson ? ref.tenant : undefined,
     )
     if (done) stop()
   })

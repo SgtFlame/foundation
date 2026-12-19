@@ -1,0 +1,1 @@
+**Guided lessons** (forge 170k-7, `documentation/Guides.md` › *Changed in forge 170k-7*): a lesson's readers, guests too, reach its guide only through the lesson (`guide.lesson {lesson}`, `guide.clip {lesson, …}`), never by `guide.read`; draw it with the `guide.lesson` primitive, which offers *Start in Axiom* only where a guide player is mounted (`usePlayerHost`).
