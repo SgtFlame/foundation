@@ -2286,3 +2286,7 @@ An `infraRun` record runs a signed script on hosts and instances: `controlplane.
 ### Forge 23e-5b: bus diagram and collapse (2026-12-20)
 
 Two primitives for forge's run view: `mui.busDiagram` (a machine with its containers on a bridge, each box tinted by tone, with progress and a pulse while active) and `mui.collapse` (children and preformatted text folded behind a summary) ([ServerUI.md](../ServerUI.md) › *Changed in forge 23e-5b*). Later parts: draw machines and their state with `mui.busDiagram` bound to records, never a picture; fold long output with `mui.collapse`'s `text`.
+
+### Forge 23e-4b: code editor and shellcheck (2026-12-20)
+
+`doc.code`, a record's `text` field as code in Monaco edited together through its record room (which now opens `text` fields), with markers, a read-only diff and `replace` ([ServerUI.md](../ServerUI.md) › *Changed in forge 23e-4b*), and the `infra.shellcheck` live query, an `infraScript` record's shellcheck findings from a child process ([ControlPlane.md](../ControlPlane.md) › *Changed in forge 23e-4b*). Later parts: edit code or scripts with `doc.code`, never a plain text field; give it findings as `markers` bound to a query; run a linter only as a bounded child process with the text on stdin. Signing reports a script's hash again when it returns to an earlier text.
