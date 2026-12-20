@@ -1,0 +1,94 @@
+{
+  "name": "infra_compute_host_setPorts",
+  "title": "Set a host's inbound ports",
+  "description": "Lets exactly these ports in from anywhere to a host that exists (its security group's rules), such as dropping 22/tcp once SSH goes over a VPN. notSupported from providers that keep no ports per host.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "The host's resource id"
+      },
+      "inboundPorts": {
+        "type": "string",
+        "description": "The ports, port/protocol separated by commas, such as 80/tcp,443/tcp,51820/udp"
+      }
+    },
+    "required": [
+      "id",
+      "inboundPorts"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "description": "A host as the provider reports it",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "The host's resource id, as given to host.create"
+      },
+      "providerId": {
+        "type": "string",
+        "description": "The provider's own id for it"
+      },
+      "name": {
+        "type": "string",
+        "description": "Its name at the provider"
+      },
+      "size": {
+        "type": "string",
+        "description": "Its size id (size.list)"
+      },
+      "region": {
+        "type": "string",
+        "description": "Its region id (region.list)"
+      },
+      "image": {
+        "type": "string",
+        "description": "The image it was made from"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "creating",
+          "running",
+          "stopped",
+          "deleting",
+          "gone"
+        ],
+        "description": "Its state"
+      },
+      "nested": {
+        "type": "boolean",
+        "description": "Whether it can run virtual machines"
+      },
+      "addresses": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Its IP addresses, public first"
+      },
+      "inboundPorts": {
+        "type": "string",
+        "description": "The ports its security group lets in from anywhere (22/tcp,443/tcp), from providers that keep them per host; left out when the provider does not say"
+      },
+      "facts": {
+        "type": "object",
+        "description": "What else the provider knows, such as its zone"
+      }
+    },
+    "required": [
+      "id",
+      "providerId",
+      "state"
+    ]
+  },
+  "annotations": {
+    "title": "Set a host's inbound ports",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

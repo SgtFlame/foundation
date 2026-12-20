@@ -132,11 +132,17 @@ func ReadActual(args features.ServiceArgs, deps Deps, config string, docs ...Doc
 				if h.Image != "" {
 					r.Props["image"] = h.Image
 				}
+				if h.InboundPorts != "" {
+					r.Props["inboundPorts"] = h.InboundPorts
+				}
 				if d, ok := byName[a.ID+"/"+h.ID]; ok {
 					r.ID, r.Site = d.ID, d.Site
 					r.Props["pool"] = d.Props["pool"]
 					if _, ok := d.Props["image"]; !ok {
 						delete(r.Props, "image") // the provider's default
+					}
+					if _, ok := d.Props["inboundPorts"]; !ok {
+						delete(r.Props, "inboundPorts") // the account's setting
 					}
 				}
 				act.Resources = append(act.Resources, r)

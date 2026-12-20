@@ -16,6 +16,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -48,6 +49,11 @@ const (
 // HostTag is the tag holding our resource id.
 const HostTag = "axiom-host"
 
+// PortsTag is the VM's tag holding the ports its security group lets in
+// (infra.NormalizePorts' form), so host.get can report them (forge
+// 23e-3d). A VM made before it has none: its ports are unknown.
+const PortsTag = "axiom-ports"
+
 // SettingsSchema is infra.azure's settings.
 const SettingsSchema = `{"type":"object","properties":{
   "tenantId":{"type":"string","title":"Directory (tenant) id","description":"The Microsoft Entra tenant the service principal is in"},
@@ -59,7 +65,7 @@ const SettingsSchema = `{"type":"object","properties":{
   "adminUsername":{"type":"string","title":"Admin user","description":"The VM's admin user; axiom when empty"},
   "sshPublicKey":{"type":"string","title":"SSH public key","description":"The admin user's SSH public key (password sign-in is off)"},
   "waitSeconds":{"type":"integer","title":"Wait","description":"How long host.create waits for Azure's operations before answering creating; 120 seconds when empty","unit":"s","min":1,"max":1800},
-  "inboundPorts":{"type":"string","title":"Inbound ports","description":"Ports the hosts' network security group lets in from anywhere, as port/protocol separated by commas (22/tcp,80/tcp,443/tcp,51820/udp); a Standard public address lets nothing in without one. Empty: no security group. Creating a host again applies a change"},
+  "inboundPorts":{"type":"string","title":"Inbound ports","description":"Ports the hosts' network security group lets in from anywhere, as port/protocol separated by commas (22/tcp,80/tcp,443/tcp,51820/udp); a Standard public address lets nothing in without one. Empty: no security group. Used when a host is made; a host pool's own inboundPorts replace it and change existing hosts (host.setPorts)"},
   "osDiskType":{"type":"string","title":"OS disk type","description":"The OS disk's storage, Premium_LRS when empty","enum":["Premium_LRS","StandardSSD_LRS","Standard_LRS","PremiumV2_LRS"]},
   "osDiskSizeGB":{"type":"integer","title":"OS disk size","description":"The OS disk's size; the image's when empty","unit":"GB","min":30,"max":4095},
   "identityId":{"type":"string","title":"User-assigned identity","description":"The resource id of a user-assigned managed identity the VMs run as (e.g. one allowed to unwrap Vault's auto-unseal key in Key Vault)"}},
@@ -555,8 +561,20 @@ func (b *Backend) Create(ctx context.Context, in providers.CreateArgs) (infra.Pr
 		"ipConfigurations": []any{map[string]any{"name": "ipconfig1", "properties": map[string]any{
 			"subnet":          map[string]any{"id": b.netPath(in.ID, "virtualNetworks", "-vnet") + "/subnets/default"},
 			"publicIPAddress": map[string]any{"id": b.netPath(in.ID, "publicIPAddresses", "-ip")}}}}}
-	ports, _ := ParsePorts(b.st.InboundPorts)
+	portText := b.st.InboundPorts
+	if in.InboundPorts != "" {
+		portText = in.InboundPorts
+	}
+	ports, err := ParsePorts(portText)
+	if err != nil {
+		return infra.ProviderHost{}, err
+	}
+	vmTags := tags
 	if len(ports) > 0 {
+		vmTags = map[string]string{PortsTag: portsText(ports)}
+		for k, v := range tags {
+			vmTags[k] = v
+		}
 		steps = append(steps, struct {
 			path, version string
 			body          any
@@ -586,7 +604,7 @@ func (b *Backend) Create(ctx context.Context, in providers.CreateArgs) (infra.Pr
 	if b.st.OSDiskSizeGB > 0 {
 		disk["diskSizeGB"] = b.st.OSDiskSizeGB
 	}
-	vm := map[string]any{"location": loc, "tags": tags, "properties": map[string]any{
+	vm := map[string]any{"location": loc, "tags": vmTags, "properties": map[string]any{
 		"hardwareProfile": map[string]any{"vmSize": in.Size},
 		"storageProfile": map[string]any{"imageReference": ImageReference(in.Image),
 			"osDisk": disk},
@@ -603,6 +621,78 @@ func (b *Backend) Create(ctx context.Context, in providers.CreateArgs) (infra.Pr
 		return infra.ProviderHost{ID: in.ID, ProviderID: name, Name: name, Size: in.Size, Region: loc, Image: in.Image, State: infra.HostCreating, Nested: in.Nested, Addresses: []string{}}, nil
 	}
 	return b.Get(ctx, in.ID)
+}
+
+// portsText is ports in infra.NormalizePorts' form.
+func portsText(ports []Port) string {
+	out := make([]string, len(ports))
+	for i, p := range ports {
+		out[i] = strconv.Itoa(p.Number) + "/" + strings.ToLower(p.Protocol)
+	}
+	return strings.Join(out, ",")
+}
+
+// SetPorts changes an existing host's inbound ports (host.setPorts, forge
+// 23e-3d): it PUTs the host's security group with exactly these rules
+// (making it when the host had none), links it to the host's interface as
+// read back from Azure, and tags the VM with them. Each step is
+// idempotent, so a retry after a failure finishes the change.
+func (b *Backend) SetPorts(ctx context.Context, id, text string) (infra.ProviderHost, error) {
+	ports, err := ParsePorts(text)
+	if err != nil {
+		return infra.ProviderHost{}, err
+	}
+	if len(ports) == 0 {
+		return infra.ProviderHost{}, connectors.Errorf(connectors.CodeInvalid, "a host keeps at least one inbound port")
+	}
+	var v struct {
+		Location string            `json:"location"`
+		Tags     map[string]string `json:"tags"`
+	}
+	if _, err := b.do(ctx, http.MethodGet, b.vmPath(id), computeVersion, nil, nil, &v); err != nil {
+		return infra.ProviderHost{}, err
+	}
+	if v.Tags[HostTag] != id {
+		return infra.ProviderHost{}, connectors.Errorf(connectors.CodeConflict, "the VM in %s is not this connection's host %s", b.Group(id), id)
+	}
+	nsg := b.netPath(id, "networkSecurityGroups", "-nsg")
+	done, err := b.put(ctx, nsg, networkVersion, map[string]any{"location": v.Location, "tags": b.tags(id), "properties": map[string]any{"securityRules": SecurityRules(ports)}}, b.st.WaitSeconds)
+	if err != nil {
+		return infra.ProviderHost{}, err
+	}
+	if !done {
+		return infra.ProviderHost{}, connectors.Errorf(connectors.CodeUnavailable, "Azure is still changing %s's security group; set its ports again", id)
+	}
+	var nic map[string]any
+	nicPath := b.netPath(id, "networkInterfaces", "-nic")
+	if _, err := b.do(ctx, http.MethodGet, nicPath, networkVersion, nil, nil, &nic); err != nil {
+		return infra.ProviderHost{}, err
+	}
+	props, _ := nic["properties"].(map[string]any)
+	if props == nil {
+		return infra.ProviderHost{}, connectors.Errorf(connectors.CodeUnavailable, "Azure gave %s's interface without its properties", id)
+	}
+	if linked, _ := props["networkSecurityGroup"].(map[string]any); linked == nil || !strings.EqualFold(fmt.Sprint(linked["id"]), nsg) {
+		props["networkSecurityGroup"] = map[string]any{"id": nsg}
+		if done, err := b.put(ctx, nicPath, networkVersion, nic, b.st.WaitSeconds); err != nil {
+			return infra.ProviderHost{}, err
+		} else if !done {
+			return infra.ProviderHost{}, connectors.Errorf(connectors.CodeUnavailable, "Azure is still changing %s's interface; set its ports again", id)
+		}
+	}
+	tags := map[string]string{}
+	for k, val := range v.Tags {
+		tags[k] = val
+	}
+	tags[PortsTag] = portsText(ports)
+	h, err := b.do(ctx, http.MethodPatch, b.vmPath(id), computeVersion, nil, map[string]any{"tags": tags}, nil)
+	if err != nil {
+		return infra.ProviderHost{}, err
+	}
+	if _, err := b.wait(ctx, h, b.st.WaitSeconds); err != nil {
+		return infra.ProviderHost{}, err
+	}
+	return b.Get(ctx, id)
 }
 
 // SecurityRules are a security group's rules letting ports in from
@@ -643,7 +733,7 @@ type vm struct {
 }
 
 func host(v vm) infra.ProviderHost {
-	h := infra.ProviderHost{ID: v.Tags[HostTag], ProviderID: v.ID, Name: v.Name, Size: v.Properties.HardwareProfile.VMSize, Region: v.Location, Addresses: []string{}, Nested: NestedCapable(v.Properties.HardwareProfile.VMSize)}
+	h := infra.ProviderHost{ID: v.Tags[HostTag], ProviderID: v.ID, Name: v.Name, Size: v.Properties.HardwareProfile.VMSize, Region: v.Location, Addresses: []string{}, Nested: NestedCapable(v.Properties.HardwareProfile.VMSize), InboundPorts: v.Tags[PortsTag]}
 	switch {
 	case strings.Contains(v.Properties.StorageProfile.ImageReference.Offer, "24_04"):
 		h.Image = "ubuntu-24.04"

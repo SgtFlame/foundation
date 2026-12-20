@@ -281,8 +281,8 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 	a = x.s.account(x.tenant, x.conn)
 	x.s.tick(a)
 	var in struct {
-		ID, Name, Size, Image, Region, UserData string
-		Nested                                  bool
+		ID, Name, Size, Image, Region, UserData, InboundPorts string
+		Nested                                                bool
 	}
 	_ = json.Unmarshal(args, &in)
 	now := x.s.now()
@@ -315,10 +315,14 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		if in.Name == "" {
 			in.Name = in.ID
 		}
+		ports, err := infra.NormalizePorts(in.InboundPorts)
+		if err != nil {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "inboundPorts: %v", err)
+		}
 		a.next++
 		h := &host{created: now, ProviderHost: infra.ProviderHost{
 			ID: in.ID, ProviderID: fmt.Sprintf("vm-%04d", a.next), Name: in.Name, Size: in.Size, Region: in.Region, Image: in.Image,
-			State: infra.HostCreating, Nested: in.Nested, Addresses: []string{fmt.Sprintf("10.0.%d.%d", a.next/250, a.next%250+4)},
+			State: infra.HostCreating, Nested: in.Nested, InboundPorts: ports, Addresses: []string{fmt.Sprintf("10.0.%d.%d", a.next/250, a.next%250+4)},
 			Facts: map[string]any{"zone": in.Region + "-a", "userData": in.UserData != ""},
 		}}
 		a.hosts[in.ID] = h
@@ -340,6 +344,17 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		case op != "host.get" && h.State == infra.HostCreating:
 			return nil, connectors.Errorf(connectors.CodeConflict, "host %q is still creating", in.ID)
 		}
+		return json.Marshal(h.ProviderHost)
+	case "host.setPorts":
+		h := a.hosts[in.ID]
+		if h == nil || h.State == infra.HostGone {
+			return nil, connectors.Errorf(connectors.CodeNotFound, "there is no host %q", in.ID)
+		}
+		ports, err := infra.NormalizePorts(in.InboundPorts)
+		if err != nil || ports == "" {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "inboundPorts: give at least one port/protocol")
+		}
+		h.InboundPorts = ports
 		return json.Marshal(h.ProviderHost)
 	case "host.list":
 		var region struct{ Region string }

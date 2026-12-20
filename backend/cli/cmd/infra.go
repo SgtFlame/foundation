@@ -18,5 +18,6 @@ func init() {
 	infraCmd.AddCommand(infracli.DeployCommand("deploy"))
 	infraCmd.AddCommand(infracli.AdoptCommand("adopt"))
 	infraCmd.AddCommand(infracli.ExportCommand("export <dir>"))
+	infraCmd.AddCommand(infracli.PutCommand("put"))
 	rootCmd.AddCommand(infraCmd)
 }

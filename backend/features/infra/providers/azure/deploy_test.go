@@ -3,6 +3,7 @@ package azure_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -39,6 +40,15 @@ func (f *fakeARM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.puts[kind] = body
 		f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(body)
+	case r.Method == http.MethodPatch:
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		f.mu.Lock()
+		f.puts["patch"] = body
+		f.mu.Unlock()
+		_ = json.NewEncoder(w).Encode(body)
+	case strings.Contains(r.URL.Path, "/networkInterfaces/"):
+		_, _ = io.WriteString(w, `{"name":"web-1-nic","location":"westus2","properties":{"ipConfigurations":[{"name":"ipconfig1","properties":{"privateIPAddress":"10.0.0.4"}}]}}`)
 	case strings.Contains(r.URL.Path, "/virtualMachines/"):
 		_, _ = io.WriteString(w, `{"name":"web-1","location":"westus2","tags":{"axiom-host":"web-1"},"properties":{"provisioningState":"Succeeded","hardwareProfile":{"vmSize":"Standard_B2as_v2"}}}`)
 	case strings.Contains(r.URL.Path, "/publicIPAddresses/"):
@@ -130,5 +140,46 @@ func TestBadDeploymentSettings(t *testing.T) {
 		if _, err := azure.New(st, azure.Options{}); connectors.AsError(err).Code != connectors.CodeInvalid {
 			t.Errorf("%+v = %v, want invalid", st, err)
 		}
+	}
+}
+
+// TestHostPorts (forge 23e-3d): a host's own ports replace the setting
+// and are tagged on its VM; SetPorts puts the security group with exactly
+// the new rules, links it to the interface as Azure gave it, and tags the
+// VM, keeping its other tags.
+func TestHostPorts(t *testing.T) {
+	b, f := deployBackend(t, azure.Settings{InboundPorts: "22/tcp"})
+	if _, err := b.Create(context.Background(), providers.CreateArgs{ID: "web-1", Size: "Standard_B2as_v2", Region: "westus2", InboundPorts: "443/tcp,51820/udp"}); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(dig(f.puts["networkSecurityGroups"], "properties", "securityRules").([]any)); n != 2 {
+		t.Errorf("rules = %d", n)
+	}
+	if tag := dig(f.puts["virtualMachines"], "tags", azure.PortsTag); tag != "443/tcp,51820/udp" {
+		t.Errorf("vm ports tag = %v", tag)
+	}
+	f.puts = map[string]map[string]any{}
+	if _, err := b.SetPorts(context.Background(), "web-1", "51820/udp, 443/tcp"); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range dig(f.puts["networkSecurityGroups"], "properties", "securityRules").([]any) {
+		got = append(got, dig(r, "properties", "destinationPortRange").(string))
+	}
+	if strings.Join(got, ",") != "51820,443" {
+		t.Errorf("rules = %v", got)
+	}
+	nic := f.puts["networkInterfaces"]
+	if nsg, _ := dig(nic, "properties", "networkSecurityGroup", "id").(string); !strings.HasSuffix(nsg, "/networkSecurityGroups/web-1-nsg") {
+		t.Errorf("the interface's security group = %q", nsg)
+	}
+	if ip := dig(nic, "properties", "ipConfigurations"); ip == nil || !strings.Contains(fmt.Sprint(ip), "10.0.0.4") {
+		t.Errorf("the interface lost its address: %v", nic)
+	}
+	if tags := dig(f.puts["patch"], "tags"); dig(tags, azure.PortsTag) != "51820/udp,443/tcp" || dig(tags, azure.HostTag) != "web-1" {
+		t.Errorf("vm tags = %v", tags)
+	}
+	if _, err := b.SetPorts(context.Background(), "web-1", ""); connectors.AsError(err).Code != connectors.CodeInvalid {
+		t.Errorf("no ports = %v", err)
 	}
 }

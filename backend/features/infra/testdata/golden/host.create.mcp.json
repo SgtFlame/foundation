@@ -32,6 +32,10 @@
       "nested": {
         "type": "boolean",
         "description": "Whether it must run virtual machines: only sizes with vms are accepted"
+      },
+      "inboundPorts": {
+        "type": "string",
+        "description": "The ports to let in from anywhere, port/protocol separated by commas (22/tcp,443/tcp); the connection's when left out"
       }
     },
     "required": [
@@ -89,6 +93,10 @@
           "type": "string"
         },
         "description": "Its IP addresses, public first"
+      },
+      "inboundPorts": {
+        "type": "string",
+        "description": "The ports its security group lets in from anywhere (22/tcp,443/tcp), from providers that keep them per host; left out when the provider does not say"
       },
       "facts": {
         "type": "object",

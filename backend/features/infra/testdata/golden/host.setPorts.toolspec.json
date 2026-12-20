@@ -1,0 +1,24 @@
+{
+  "name": "infra.compute.host.setPorts",
+  "title": "Set a host's inbound ports",
+  "description": "Lets exactly these ports in from anywhere to a host that exists (its security group's rules), such as dropping 22/tcp once SSH goes over a VPN. notSupported from providers that keep no ports per host.",
+  "input": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "The host's resource id"
+      },
+      "inboundPorts": {
+        "type": "string",
+        "description": "The ports, port/protocol separated by commas, such as 80/tcp,443/tcp,51820/udp"
+      }
+    },
+    "required": [
+      "id",
+      "inboundPorts"
+    ]
+  },
+  "effect": "write",
+  "source": "connector"
+}

@@ -66,6 +66,10 @@
               },
               "description": "Its IP addresses, public first"
             },
+            "inboundPorts": {
+              "type": "string",
+              "description": "The ports its security group lets in from anywhere (22/tcp,443/tcp), from providers that keep them per host; left out when the provider does not say"
+            },
             "facts": {
               "type": "object",
               "description": "What else the provider knows, such as its zone"

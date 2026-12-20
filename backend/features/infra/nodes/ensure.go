@@ -40,12 +40,24 @@ func EnsureHost(args features.ServiceArgs, d Deps, s infra.Step, account infra.A
 	if s.Desired["requiresVms"] == true {
 		in["nested"] = true
 	}
+	ports := str(s.Desired, "inboundPorts")
+	if ports != "" {
+		in["inboundPorts"] = ports
+	}
 	raw, err := d.Compute.Call(args, account, "host.create", in)
 	if err != nil {
 		return Host{}, err
 	}
 	var h infra.ProviderHost
 	_ = json.Unmarshal(raw, &h)
+	// host.create leaves a host that exists as it is: a pool's changed
+	// ports reach it through host.setPorts (forge 23e-3d).
+	if ports != "" && h.InboundPorts != ports {
+		if raw, err = d.Compute.Call(args, account, "host.setPorts", map[string]any{"id": name, "inboundPorts": ports}); err != nil {
+			return Host{}, err
+		}
+		_ = json.Unmarshal(raw, &h)
+	}
 	out := Host{Record: RecordID(s.ID), State: h.State}
 	if len(h.Addresses) > 0 {
 		out.Address = h.Addresses[0]

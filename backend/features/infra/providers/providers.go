@@ -27,6 +27,16 @@ type CreateArgs struct {
 	Region   string `json:"region"`
 	UserData string `json:"userData,omitempty"`
 	Nested   bool   `json:"nested,omitempty"`
+	// InboundPorts, when set, replace the account's inboundPorts setting
+	// for this host (forge 23e-3d), in NormalizePorts' form.
+	InboundPorts string `json:"inboundPorts,omitempty"`
+}
+
+// PortsSetter is a Backend that changes an existing host's inbound ports
+// (host.setPorts, forge 23e-3d); a backend without it answers
+// notSupported.
+type PortsSetter interface {
+	SetPorts(ctx context.Context, id, ports string) (infra.ProviderHost, error)
 }
 
 // Named is an id and a name (an image or a region).
@@ -136,6 +146,11 @@ func (s Session) Call(ctx adapter.Context, op string, args json.RawMessage) (jso
 		if in.Name == "" {
 			in.Name = in.ID
 		}
+		ports, err := infra.NormalizePorts(in.InboundPorts)
+		if err != nil {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "inboundPorts: %v", err)
+		}
+		in.InboundPorts = ports
 		h, err := s.B.Create(ctx, in.CreateArgs)
 		if err != nil {
 			return nil, err
@@ -155,6 +170,26 @@ func (s Session) Call(ctx adapter.Context, op string, args json.RawMessage) (jso
 		default:
 			h, err = s.B.Stop(ctx, in.ID)
 		}
+		if err != nil {
+			return nil, err
+		}
+		return host(h)
+	case "host.setPorts":
+		if err := needID(); err != nil {
+			return nil, err
+		}
+		ps, ok := s.B.(PortsSetter)
+		if !ok {
+			return nil, connectors.Errorf(connectors.CodeNotSupported, "this provider cannot change a host's ports")
+		}
+		ports, err := infra.NormalizePorts(in.InboundPorts)
+		if err != nil {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "inboundPorts: %v", err)
+		}
+		if ports == "" {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "inboundPorts is required")
+		}
+		h, err := ps.SetPorts(ctx, in.ID, ports)
 		if err != nil {
 			return nil, err
 		}

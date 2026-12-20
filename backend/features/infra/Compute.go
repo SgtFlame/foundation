@@ -2,6 +2,9 @@ package infra
 
 import (
 	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
@@ -28,16 +31,45 @@ const (
 
 // ProviderHost is a host as a provider reports it.
 type ProviderHost struct {
-	ID         string         `json:"id"`         // ours: the resource id the host was created with
-	ProviderID string         `json:"providerId"` // the provider's own
-	Name       string         `json:"name,omitempty"`
-	Size       string         `json:"size"`
-	Region     string         `json:"region"`
-	Image      string         `json:"image,omitempty"`
-	State      string         `json:"state"`
-	Nested     bool           `json:"nested,omitempty"`
-	Addresses  []string       `json:"addresses"`
-	Facts      map[string]any `json:"facts,omitempty"`
+	ID         string   `json:"id"`         // ours: the resource id the host was created with
+	ProviderID string   `json:"providerId"` // the provider's own
+	Name       string   `json:"name,omitempty"`
+	Size       string   `json:"size"`
+	Region     string   `json:"region"`
+	Image      string   `json:"image,omitempty"`
+	State      string   `json:"state"`
+	Nested     bool     `json:"nested,omitempty"`
+	Addresses  []string `json:"addresses"`
+	// InboundPorts are the ports the host lets in (NormalizePorts' form),
+	// from providers that keep them per host (forge 23e-3d).
+	InboundPorts string         `json:"inboundPorts,omitempty"`
+	Facts        map[string]any `json:"facts,omitempty"`
+}
+
+// NormalizePorts reads ports as port/protocol separated by commas (22/tcp,
+// 51820/udp) and gives them in one form: lower case, in the order given,
+// each once. An empty text is no ports.
+func NormalizePorts(s string) (string, error) {
+	var out []string
+	seen := map[string]bool{}
+	for _, f := range strings.Split(s, ",") {
+		f = strings.TrimSpace(f)
+		if f == "" {
+			continue
+		}
+		num, proto, ok := strings.Cut(f, "/")
+		n, err := strconv.Atoi(num)
+		proto = strings.ToLower(proto)
+		if !ok || err != nil || n < 1 || n > 65535 || (proto != "tcp" && proto != "udp") {
+			return "", fmt.Errorf("%q is not port/protocol, such as 443/tcp or 51820/udp", f)
+		}
+		p := strconv.Itoa(n) + "/" + proto
+		if !seen[p] {
+			seen[p] = true
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, ","), nil
 }
 
 // ProviderSize is a size a provider offers.
@@ -60,6 +92,7 @@ const hostSchema = `{"type":"object","description":"A host as the provider repor
   "state":{"type":"string","enum":["creating","running","stopped","deleting","gone"],"description":"Its state"},
   "nested":{"type":"boolean","description":"Whether it can run virtual machines"},
   "addresses":{"type":"array","items":{"type":"string"},"description":"Its IP addresses, public first"},
+  "inboundPorts":{"type":"string","description":"The ports its security group lets in from anywhere (22/tcp,443/tcp), from providers that keep them per host; left out when the provider does not say"},
   "facts":{"type":"object","description":"What else the provider knows, such as its zone"}},"required":["id","providerId","state"]}`
 
 const hostExample = `{"id":"west-general-1","providerId":"vm-0001","name":"west-general-1","size":"m","region":"r1","image":"ubuntu-24.04","state":"creating","addresses":["10.0.0.4"]}`
@@ -87,7 +120,8 @@ func ComputeContract() connectors.Contract {
   "image":{"type":"string","description":"An image id from image.list; the provider's default Ubuntu when left out"},
   "region":{"type":"string","description":"A region id from region.list"},
   "userData":{"type":"string","description":"Cloud-init user data run at first boot"},
-  "nested":{"type":"boolean","description":"Whether it must run virtual machines: only sizes with vms are accepted"}},"required":["id","size","region"]}`),
+  "nested":{"type":"boolean","description":"Whether it must run virtual machines: only sizes with vms are accepted"},
+  "inboundPorts":{"type":"string","description":"The ports to let in from anywhere, port/protocol separated by commas (22/tcp,443/tcp); the connection's when left out"}},"required":["id","size","region"]}`),
 				Result:   hostResult(),
 				Examples: []connectors.Example{{Title: "A medium host", Args: json.RawMessage(`{"id":"west-general-1","size":"m","region":"r1","image":"ubuntu-24.04"}`), Result: json.RawMessage(hostExample)}},
 				Errors:   append([]string{connectors.CodeInvalid, connectors.CodeAuth}, retryable...),
@@ -117,6 +151,16 @@ func ComputeContract() connectors.Contract {
 				Effect: connectors.EffectWrite, Args: idArgs(""), Result: hostResult(),
 				Examples: []connectors.Example{{Args: json.RawMessage(`{"id":"west-general-1"}`), Result: json.RawMessage(`{"id":"west-general-1","providerId":"vm-0001","size":"m","region":"r1","state":"stopped","addresses":[]}`)}},
 				Errors:   append([]string{connectors.CodeNotFound}, retryable...),
+			},
+			{
+				ID: "host.setPorts", Title: "Set a host's inbound ports", Description: "Lets exactly these ports in from anywhere to a host that exists (its security group's rules), such as dropping 22/tcp once SSH goes over a VPN. notSupported from providers that keep no ports per host.",
+				Effect: connectors.EffectWrite,
+				Args: json.RawMessage(`{"type":"object","properties":{
+  "id":{"type":"string","description":"The host's resource id"},
+  "inboundPorts":{"type":"string","description":"The ports, port/protocol separated by commas, such as 80/tcp,443/tcp,51820/udp"}},"required":["id","inboundPorts"]}`),
+				Result:   hostResult(),
+				Examples: []connectors.Example{{Args: json.RawMessage(`{"id":"west-general-1","inboundPorts":"80/tcp,443/tcp"}`), Result: json.RawMessage(`{"id":"west-general-1","providerId":"vm-0001","size":"m","region":"r1","state":"running","addresses":["10.0.0.4"],"inboundPorts":"80/tcp,443/tcp"}`)}},
+				Errors:   append([]string{connectors.CodeInvalid, connectors.CodeNotFound, connectors.CodeNotSupported}, retryable...),
 			},
 			{
 				ID: "host.delete", Title: "Delete a host", Description: "Deletes a host and what was made for it, with its disk. Deleting a host that is gone succeeds, with deleted false.",

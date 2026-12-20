@@ -283,6 +283,9 @@ func expandHosts(doc Document) []Resource {
 			if p.Image != "" {
 				props["image"] = p.Image
 			}
+			if ports, err := NormalizePorts(p.InboundPorts); err == nil && ports != "" {
+				props["inboundPorts"] = ports
+			}
 			if s.OnPremise {
 				props["onPremise"] = true
 			}
@@ -429,7 +432,7 @@ func expandStreams(doc Document) []Resource {
 
 func contributeResources(reg *extensions.Registry) {
 	ResourceKinds.Register(reg, ResourceKind{Descriptor: extensions.Descriptor{ID: KindHost, Source: source}, Kind: KindHost, Title: "Host", Order: 10,
-		Compared: []string{"size", "region", "image"}, Expand: expandHosts})
+		Compared: []string{"size", "region", "image", "inboundPorts"}, Expand: expandHosts})
 	ResourceKinds.Register(reg, ResourceKind{Descriptor: extensions.Descriptor{ID: KindCluster, Source: source}, Kind: KindCluster, Title: "Cluster", Order: 20, HoldsData: true, Expand: expandClusters})
 	ResourceKinds.Register(reg, ResourceKind{Descriptor: extensions.Descriptor{ID: KindNatsNode, Source: source}, Kind: KindNatsNode, Title: "NATS node", Order: 22, HoldsData: true,
 		Compared: []string{"host", "peers", "gateways", "leafRemotes"}, Expand: expandNatsNodes})

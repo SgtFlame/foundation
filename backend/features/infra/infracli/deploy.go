@@ -68,18 +68,42 @@ type DeployResult struct {
 	Apply     *infraapply.Apply `json:"apply,omitempty"`
 }
 
-// Deploy puts spec's items into the configuration's draft (only those
-// that differ, so a second run changes nothing), commits the draft when it
-// changed, plans the head version and, with apply, applies the plan and
-// waits up to wait for the apply to end. A plan with refusals is never
-// applied. The client must be signed in to the root tenant.
+// Item is one configuration item a change puts: the fields given are laid
+// over the draft's item of that kind and id (made when missing), so fields
+// not given are kept.
+type Item struct {
+	Kind string
+	Item map[string]any
+}
+
+// Deploy puts spec's items into the configuration's draft and plans, and
+// with apply applies, the result: Change with spec's items.
 func Deploy(ctx context.Context, c Live, spec HostSpec, apply bool, wait time.Duration, progress io.Writer) (DeployResult, error) {
-	if spec.Config == "" {
-		spec.Config = infra.DefaultConfig
+	msg := spec.Message
+	if msg == "" {
+		msg = "Deploy " + spec.Pool + " at " + spec.Site
+	}
+	var items []Item
+	for _, it := range spec.Items() {
+		items = append(items, Item(it))
+	}
+	return Change(ctx, c, spec.Config, items, msg, apply, wait, progress)
+}
+
+// Change lays items over the configuration's draft (putting only those
+// that differ, so a second run changes nothing; fields an item leaves out
+// keep the draft's values), commits the draft when it changed, plans the
+// head version and, with apply, applies the plan and waits up to wait for
+// the apply to end (forge 23e-3d, from 23d-3's Deploy). A plan with
+// refusals is never applied. The client must be signed in to the root
+// tenant.
+func Change(ctx context.Context, c Live, config string, items []Item, message string, apply bool, wait time.Duration, progress io.Writer) (DeployResult, error) {
+	if config == "" {
+		config = infra.DefaultConfig
 	}
 	var res DeployResult
 	read := func() (infra.Config, error) {
-		raw, err := c.Snapshot(ctx, "infra.config", json.RawMessage(`{"config":`+strconv.Quote(spec.Config)+`}`))
+		raw, err := c.Snapshot(ctx, "infra.config", json.RawMessage(`{"config":`+strconv.Quote(config)+`}`))
 		var cfg infra.Config
 		if err == nil {
 			_ = json.Unmarshal(raw, &cfg)
@@ -108,15 +132,31 @@ func Deploy(ctx context.Context, c Live, spec HostSpec, apply bool, wait time.Du
 			have[kind+"/"+id] = it
 		}
 	}
-	for _, it := range spec.Items() {
+	for _, it := range items {
 		want, _ := json.Marshal(it.Item)
 		var norm map[string]any
 		_ = json.Unmarshal(want, &norm)
-		if cur, ok := have[it.Kind+"/"+norm["id"].(string)]; ok && subset(norm, cur) {
+		id, _ := norm["id"].(string)
+		if id == "" {
+			return res, fmt.Errorf("a %s item needs an id", it.Kind)
+		}
+		cur, ok := have[it.Kind+"/"+id]
+		if ok && subset(norm, cur) {
 			continue
 		}
-		fmt.Fprintf(progress, "deploy: putting %s %s\n", it.Kind, norm["id"])
-		if err := send("infra.config.put", spec.Config, map[string]any{"kind": it.Kind, "item": it.Item}); err != nil {
+		merged := map[string]any{}
+		for k, v := range cur {
+			merged[k] = v
+		}
+		for k, v := range norm {
+			if v == nil {
+				delete(merged, k)
+			} else {
+				merged[k] = v
+			}
+		}
+		fmt.Fprintf(progress, "deploy: putting %s %s\n", it.Kind, id)
+		if err := send("infra.config.put", config, map[string]any{"kind": it.Kind, "item": merged}); err != nil {
 			return res, err
 		}
 	}
@@ -125,17 +165,16 @@ func Deploy(ctx context.Context, c Live, spec HostSpec, apply bool, wait time.Du
 	}
 	res.Version = cfg.Head
 	if cfg.Head == 0 || cfg.Dirty() {
-		msg := spec.Message
-		if msg == "" {
-			msg = "Deploy " + spec.Pool + " at " + spec.Site
+		if message == "" {
+			message = "Change the configuration"
 		}
-		if err := send("infra.config.commit", spec.Config, map[string]any{"message": msg, "expect": cfg.Rev}); err != nil {
+		if err := send("infra.config.commit", config, map[string]any{"message": message, "expect": cfg.Rev}); err != nil {
 			return res, err
 		}
 		res.Version, res.Committed = cfg.Head+1, true
 		fmt.Fprintf(progress, "deploy: committed version %d\n", res.Version)
 	}
-	args, _ := json.Marshal(map[string]any{"config": spec.Config, "version": res.Version})
+	args, _ := json.Marshal(map[string]any{"config": config, "version": res.Version})
 	evs, err := c.Call(ctx, "infra.plan", args)
 	if err != nil {
 		return res, err
