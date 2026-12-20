@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"sort"
 	"time"
@@ -30,8 +31,9 @@ type ScriptArgs struct {
 // counted.
 const MaxScriptOutput = 64 << 10
 
-// ScriptPath is PATH in a script's environment.
-var ScriptPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+// ScriptPath is PATH in a script's environment; /snap/bin since forge
+// 23e-5a, where Ubuntu's LXD client is.
+var ScriptPath = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/snap/bin"
 
 // scriptKeys are the trusted signing keys: desired state's scriptKeys,
 // else the config's.
@@ -85,6 +87,13 @@ func (d *Daemon) script(ctx context.Context, r ctl.Request, progress func(msg st
 	cmd := exec.CommandContext(rctx, "bash", script, argsFile)
 	cmd.Dir = dir
 	cmd.Env = []string{"PATH=" + ScriptPath}
+	// The daemon's user's home (forge 23e-5a: a snap's command, such as
+	// lxc, needs one), unless the request gives its own
+	if _, given := a.Env["HOME"]; !given {
+		if u, err := user.Current(); err == nil && u.HomeDir != "" {
+			cmd.Env = append(cmd.Env, "HOME="+u.HomeDir)
+		}
+	}
 	keys := make([]string, 0, len(a.Env))
 	for k := range a.Env {
 		keys = append(keys, k)

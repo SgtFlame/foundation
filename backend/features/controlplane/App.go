@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -129,8 +130,8 @@ type waiter interface {
 // Document's is imported and published, then the app is published and
 // upgraded, so the records take the new fields. Every command is keyed by
 // what it changes, so processes starting together change it once. It only
-// changes the types the app already has: a release adding a type adds it
-// to the manifest here first.
+// adds a release's new entity types to the manifest and gives its roles
+// the release's actions (since forge 23e-5a).
 func upgradeApp(args features.ServiceArgs, store live.Store, b *bus.Bus, in apps.Install) error {
 	ctx := args.Context()
 	w, ok := store.(waiter)
@@ -189,12 +190,47 @@ func upgradeApp(args features.ServiceArgs, store live.Store, b *bus.Bus, in apps
 		}
 		changed = true
 	}
-	if !changed {
-		return nil
-	}
 	draft, ok := manifests.GetDraft(ctx, store, features.RootTenantID, AppID)
 	if !ok {
 		return log.Code("seed_failed").Errorf("the infrastructure app has no draft to publish")
+	}
+	// New entity types join the manifest, and changed roles take this
+	// release's actions (forge 23e-5a: runs)
+	var last uint64
+	for _, id := range doc.Manifest.Entities {
+		if slices.Contains(draft.Manifest.Entities, id) {
+			continue
+		}
+		if last, err = do("controlplane-app-entity-"+id, "app.addEntity", AppID, map[string]any{"entity": id}); err != nil {
+			return err
+		}
+	}
+	for _, r := range doc.Manifest.Roles {
+		i := slices.IndexFunc(draft.Manifest.Roles, func(h apps.Role) bool { return h.ID == r.ID })
+		if i >= 0 && sameJSON(draft.Manifest.Roles[i], r) {
+			continue
+		}
+		var a map[string]any
+		raw, _ := json.Marshal(r)
+		_ = json.Unmarshal(raw, &a)
+		typ := "app.addRole"
+		if i >= 0 {
+			typ = "app.updateRole"
+		}
+		if last, err = do("controlplane-app-role-"+r.ID+"-"+ctl.ScriptKey(ctl.HashOf(raw))[7:23], typ, AppID, a); err != nil {
+			return err
+		}
+	}
+	if last > 0 {
+		dv, err := w.WaitFor(ctx, features.RootTenantID, manifests.DraftProjector, manifests.TargetType+"."+AppID, last, 10*time.Second)
+		if err != nil {
+			return log.Wrap(err)
+		}
+		_ = json.Unmarshal(dv.Value, &draft)
+		changed = true
+	}
+	if !changed && draft.PublishedRev == draft.Rev && in.Version.Version >= draft.Published {
+		return nil
 	}
 	seq, err := do(fmt.Sprintf("controlplane-app-publish-%d-%s", draft.Rev, entitiesKey(ctx, store, doc)), "app.publish", AppID, map[string]any{"rev": draft.Rev})
 	if err != nil {

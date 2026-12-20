@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
+	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
 	"github.com/SgtFlame/foundation/backend/features/controlplane"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
@@ -206,10 +208,30 @@ func TestSeedAppUpgrades(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// ... whose manifest lacked infraRunMachine (forge 23e-5a) and whose
+	// roles did not name it
+	var lastSeq uint64
+	for _, r := range doc.Manifest.Roles {
+		var kept []string
+		for _, a := range r.Actions {
+			if !strings.HasPrefix(a, "entity:infraRunMachine.") {
+				kept = append(kept, a)
+			}
+		}
+		lastSeq = send("old-role-"+r.ID, "app.updateRole", controlplane.AppID, map[string]any{"id": r.ID, "actions": kept})
+	}
+	lastSeq = send("old-entities", "app.removeEntity", controlplane.AppID, map[string]any{"entity": "infraRunMachine"})
+	if _, err := s.p.WaitFor(ctx, features.RootTenantID, manifests.DraftProjector, manifests.TargetType+"."+controlplane.AppID, lastSeq, 5e9); err != nil {
+		t.Fatal(err)
+	}
+
 	if err := controlplane.SeedApp(args, s.p, s.svc, s.bus); err != nil {
 		t.Fatal(err)
 	}
 	in, _ = installs.Get(ctx, s.p, features.RootTenantID, controlplane.AppID)
+	if !slices.Contains(in.Version.Manifest.Entities, "infraRunMachine") || !slices.Contains(in.Version.Manifest.Roles[0].Actions, "entity:infraRunMachine.read") {
+		t.Fatalf("the upgraded app lacks infraRunMachine: %v %v", in.Version.Manifest.Entities, in.Version.Manifest.Roles[0].Actions)
+	}
 	if in.Version.Version < 2 {
 		t.Fatalf("the app was not upgraded: version %d", in.Version.Version)
 	}
