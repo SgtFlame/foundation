@@ -3,6 +3,7 @@ package controlplane_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -161,6 +162,17 @@ func TestBuiltinScripts(t *testing.T) {
 		_ = json.Unmarshal([]byte(s.field(controlplane.EntityScript, "builtin_steps_hello", "hash")), &hash)
 		return hash == ctl.HashOf([]byte(rejoined))
 	})
+
+	// Reset to built-in, then back to the edit (forge 23e-4b): a text seen
+	// before is signed again, its hash reported again
+	for i, text := range []string{newStep, edited} {
+		s.set(controlplane.EntityScript, "builtin_steps_hello", map[string]any{"content": text})
+		want, _ := controlplane.Join(text, []string{"builtin_lib"}, map[string]string{"builtin_lib": newLib})
+		until(t, fmt.Sprintf("step %d's text is signed again", i), func() bool {
+			_ = json.Unmarshal([]byte(s.field(controlplane.EntityScript, "builtin_steps_hello", "hash")), &hash)
+			return hash == ctl.HashOf([]byte(want))
+		})
+	}
 }
 
 // TestSeedAppUpgrades: seeding an installed app again changes nothing, and

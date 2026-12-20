@@ -85,6 +85,25 @@ function CodeEditor({ fileId, readOnly, p, height, onClosed }: { fileId: string;
     return () => session.ytext.unobserve(update)
   }, [session, diffWith])
 
+  // replace {text, n}: the whole text replaced once per new n, in one
+  // transaction, so it saves and undoes as one change. The n seen when the
+  // editor opened is taken as done, so opening again replaces nothing.
+  const replace = p.props.replace as { text?: unknown; n?: unknown } | undefined
+  const replaceN = replace && typeof replace.n === 'number' ? replace.n : undefined
+  const replaceText = replace && typeof replace.text === 'string' ? replace.text : undefined
+  const doneN = useRef(replaceN)
+  useEffect(() => {
+    if (replaceN === undefined || replaceN === doneN.current || replaceText === undefined) return
+    if (!state.loaded || readOnly || diffWith !== undefined) return
+    doneN.current = replaceN
+    const y = session.ytext
+    if (y.toString() === replaceText) return
+    y.doc?.transact(() => {
+      y.delete(0, y.length)
+      y.insert(0, replaceText)
+    })
+  }, [replaceN, replaceText, state.loaded, readOnly, diffWith, session])
+
   const closedRef = useRef(onClosed)
   closedRef.current = onClosed
   useEffect(() => {
@@ -105,6 +124,8 @@ function CodeEditor({ fileId, readOnly, p, height, onClosed }: { fileId: string;
             theme={monacoTheme}
             originalModelPath={`inmemory://code/${fileId}.base`}
             modifiedModelPath={`inmemory://code/${fileId}.diff`}
+            keepCurrentOriginalModel
+            keepCurrentModifiedModel
             options={{ readOnly: true, originalEditable: false, minimap: { enabled: false }, automaticLayout: true, scrollBeyondLastLine: false, renderSideBySide: true }}
           />
         ) : (
