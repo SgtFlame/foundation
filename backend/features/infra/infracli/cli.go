@@ -29,6 +29,10 @@ func ImportCommand(use string) *cobra.Command {
 		infraConfig   string
 		infraMessage  string
 		infraApplied  bool
+		infraPlan     bool
+
+		infraConnections map[string]string
+		infraContainers  []string
 	)
 	c := &cobra.Command{
 		Use:   use,
@@ -38,10 +42,21 @@ never from the command line), switch to the root tenant, write the YAML
 files under <dir> as the configuration's draft (infra.config.import) and
 commit it with --message, marked applied with --applied (forge 22o: the
 seed's first version describes what the seed made). Run again with the same
-files it commits nothing.`,
+files it commits nothing.
+
+For a hand-over (forge 23e-3c: another server's export read into this one),
+--connection azure=Azure gives an account this server's connection of that
+name, --containers westus2=vault,nats describes containers made by hand as
+profiles and placements named after them (the records infra adopt made),
+and --plan plans the committed version, failing when it has anything to
+do: it never applies.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			files, err := infra.ReadFolder(args[0])
+			if err != nil {
+				return err
+			}
+			containers, err := parseContainers(infraContainers)
 			if err != nil {
 				return err
 			}
@@ -51,8 +66,37 @@ files it commits nothing.`,
 			}
 			lc := liveclient.New(infraServer, infraUsername, strings.TrimRight(password, "\r\n"))
 			defer lc.Close()
-			ctx, cancel := context.WithTimeout(cmd.Context(), 2*time.Minute)
+			ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Minute)
 			defer cancel()
+			if len(infraConnections) > 0 || len(containers) > 0 {
+				doc, ps := infra.Import(files)
+				if len(ps) > 0 {
+					return fmt.Errorf("%s: %s", ps[0].Path, ps[0].Message)
+				}
+				conns := map[string]string{}
+				for acct, name := range infraConnections {
+					provider := ""
+					for _, a := range doc.Accounts {
+						if a.ID == acct {
+							provider = a.Provider
+						}
+					}
+					if provider == "" {
+						return fmt.Errorf("the configuration has no account %q", acct)
+					}
+					id, err := infra.FindConnection(ctx, lc, "infra."+provider, name)
+					if err != nil {
+						return err
+					}
+					if id == "" {
+						return fmt.Errorf("there is no infra.%s connection named %q on %s (make it with infra connect)", provider, name, infraServer)
+					}
+					conns[acct] = id
+				}
+				if files, err = Reshape(files, conns, containers); err != nil {
+					return err
+				}
+			}
 			r, err := infra.SeedDraft(ctx, lc, infraConfig, files, infraMessage, infraApplied)
 			if err != nil {
 				return err
@@ -62,6 +106,16 @@ files it commits nothing.`,
 			} else {
 				fmt.Printf("the draft is version %d already\n", r.Version)
 			}
+			if !infraPlan {
+				return nil
+			}
+			plan, err := PlanVersion(ctx, lc, infraConfig, r.Version, os.Stdout)
+			if err != nil {
+				return err
+			}
+			if len(plan.Steps) > 0 || len(plan.Refusals) > 0 {
+				return fmt.Errorf("the plan of version %d has %d step(s) and %d refusal(s): nothing was applied", r.Version, len(plan.Steps), len(plan.Refusals))
+			}
 			return nil
 		},
 	}
@@ -70,6 +124,9 @@ files it commits nothing.`,
 	c.Flags().StringVar(&infraConfig, "config", "", "the configuration (default main)")
 	c.Flags().StringVar(&infraMessage, "message", "The seed", "the version's message")
 	c.Flags().BoolVar(&infraApplied, "applied", false, "mark the version applied")
+	c.Flags().StringToStringVar(&infraConnections, "connection", nil, "ACCOUNT=NAME: give the account the server's connection of that name (repeatable; forge 23e-3c, a hand-over)")
+	c.Flags().StringArrayVar(&infraContainers, "containers", nil, "SITE=a,b,c: a container profile and a placement of one instance at the site for each name the configuration lacks (repeatable; containers made by hand, adopted with infra adopt)")
+	c.Flags().BoolVar(&infraPlan, "plan", false, "plan the committed version and fail when the plan has steps or refusals (nothing is ever applied)")
 	return c
 }
 
