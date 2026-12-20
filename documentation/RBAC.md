@@ -335,3 +335,7 @@ Being added to a group changes no record, so an open page used to keep what it h
 - A read of someone's grants that began before a change is no longer kept after it.
 
 `TestAccessChangesRunQueriesAgain` covers a change of group role, of what the group gives, somebody else's change and losing access.
+
+## Changed in forge 23e-5c
+
+*Role holders* (`authz.roleHolders`, `authz/nodes/holders.go`) gives the people holding any of some roles on the tenant itself, by a grant or through a group, as user ids in text, sorted and each once; expired grants and agents are left out. A role is named by its id as text (`5` is Owner), an app role as `<app>:<role>` (`infrastructure:administrator`), or the running app's own role by its manifest id. An app's principal or the service may list them; a person needs `grant.read` on the tenant. It is for a trigger or job that tells people something (*Notify*'s recipients), never for deciding access: check access with `authz.Check`, *May* or *Has role*.
