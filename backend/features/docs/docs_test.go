@@ -2,6 +2,7 @@ package docs_test
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -73,5 +74,26 @@ func TestPageIDOf(t *testing.T) {
 		if got != want || ok != (want != "") {
 			t.Errorf("%s: %q %v", path, got, ok)
 		}
+	}
+}
+
+// VolumeDir finds a Volume past a file in the tenant's root, such as the
+// .tenants marker 68s-1 leaves there, which sorts before every Volume
+// (forge 170k-8: New page in Docs found no Volume).
+func TestVolumeDirPastAFile(t *testing.T) {
+	base := t.TempDir()
+	root := kbservice.TenantRoot(base, 1)
+	if err := os.MkdirAll(filepath.Join(root, "Handbook"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, ".tenants"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "Handbook", ".volume.json"), []byte(`{"id":"42","created":"2026-12-19T00:00:00Z"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dir, err := docs.VolumeDir(base, features.LocalPrincipal(), "42")
+	if err != nil || dir != filepath.Join(root, "Handbook") {
+		t.Fatalf("VolumeDir: %q %v", dir, err)
 	}
 }

@@ -413,11 +413,11 @@ func contributeNarration(reg *extensions.Registry, deps func() Deps, register fu
 	live.Calls.Register(reg, live.Call{
 		Descriptor: extensions.Descriptor{ID: ClipCall, Source: source}, Title: "A narration clip",
 		Description: "Gives a guide step's narration clip for one segment: {id, global?, published?, step, segment} ends with one result event {found, contentType, durationMs, recorded, data (base64)}; found is false when the segment has no current clip (the player then shows captions alone). With lesson (a guided lesson's id) in place of id, the published version of the guide that lesson names, for whoever may read the lesson, guests too (forge 170k-7).",
-		Guests: true,
+		Guests:      true,
 		Run: func(c live.CallRun) *features.ServiceResponse {
 			var a struct {
 				ID, Step, Segment, Lesson string
-				Global, Published bool
+				Global, Published         bool
 			}
 			if err := json.Unmarshal(c.Args, &a); err != nil || (a.ID == "" && a.Lesson == "") || a.Step == "" || a.Segment == "" {
 				return c.Fail(http.StatusBadRequest, log.Code("invalid_args").Errorf("guide.clip needs a guide id (or a lesson), a step and a segment"))

@@ -10,9 +10,12 @@
 //   [layout:<id>/]maximize:<ref>            a tabset's maximize button
 //   [layout:<id>/]border:<side|tab id>      a border, or a border tab's button
 //   graph:<graph>/node:<id>[/pin:<in|out>:<pin>] | graph:<graph>/edge:<from>-><to>
+//     (<graph> * is any open graph, <id> ~<node type> its newest node of
+//     that type: what a learner makes has new ids, 170k-8)
 //   anything else                            an element marked data-guide="<anchor>":
 //     editors:<command>, sideview:<view>, section:<id>, sidebar:<item>,
-//     composer, account-menu, workspace-menu, notifications, ui:<name>
+//     composer, composer-send, composer-mode, account-menu, workspace-menu,
+//     notifications, ui:<name>
 //     (a server-driven node's guide name), forge:<editor>/<action>
 
 export type Side = 'left' | 'right' | 'top' | 'bottom'

@@ -120,7 +120,9 @@ type Until struct {
 	Command string         `json:"command,omitempty"`
 	Args    map[string]any `json:"args,omitempty"`
 	Anchor  string         `json:"anchor,omitempty"`
-	Value   string         `json:"value,omitempty"`
+	// Value is what a field holds; empty when given is an emptied field
+	// (a message box after sending), while none is any value at all.
+	Value *string `json:"value,omitempty"`
 }
 
 // Cue is something a step shows at a moment of its narration.

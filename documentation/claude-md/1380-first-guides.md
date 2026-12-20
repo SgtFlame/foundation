@@ -1,0 +1,1 @@
+**A learner's own things** (forge 170k-8, `documentation/Guides.md` › *Changed in forge 170k-8*): a guide points at a graph or node the learner makes with `graph:*` and `node:~<node type>`, never by an id it cannot know; a global guide's app commands are checked against the default tenant.
