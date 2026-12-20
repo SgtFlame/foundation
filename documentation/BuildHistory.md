@@ -2266,3 +2266,7 @@ Later parts: guided lessons (170k-7) play published guides through the same play
 ### Forge 170k-8: Axiom's first guides (2026-12-20)
 
 `graph:*` and `node:~<type>` anchors (`data-guide-type` on Forge's canvas nodes), `mui.list`'s selected item as a field value, `Until.Value *string` (an emptied field), `composer-mode`, a global guide's app commands checked in the default tenant, `best` preferring laid-out elements; the Docs `VolumeDir` fix. See `Guides.md` › *Changed in forge 170k-8*. Tests: `TestVolumeDirPastAFile`. Later parts: a guide for something the learner makes points at it by type, not id.
+
+### Forge 23e-3d: a host's inbound ports (2026-12-20)
+
+A host pool's `inboundPorts` change existing hosts: `infra.compute@1`'s `host.setPorts`, `infra.azure`'s `SetPorts` (security group, interface link, `axiom-ports` tag) and the host kind comparing `inboundPorts`; `cli infra put` changes one item's fields and plans or applies ([Infrastructure.md](../Infrastructure.md) › *Built in forge 23e-3d*). Later parts: change a host's network only through its pool and `host.setPorts`, never in the portal, or the next plan puts it back.
