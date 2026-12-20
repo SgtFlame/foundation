@@ -20,6 +20,9 @@ type FakeDaemon struct {
 	Target ctl.Target
 	// Fail makes every request end failed with this message.
 	Fail string
+	// Output is reported as each request's progress lines, in order,
+	// before it ends (forge 23e-5a: a script's output).
+	Output []string
 
 	mu       sync.Mutex
 	sub      *nats.Subscription
@@ -39,11 +42,14 @@ func (f *FakeDaemon) Start(ctx context.Context) error {
 		}
 		f.mu.Lock()
 		f.requests = append(f.requests, r)
-		fail := f.Fail
+		fail, output := f.Fail, f.Output
 		f.mu.Unlock()
 		raw, _ := json.Marshal(ctl.Reply{Accepted: true})
 		_ = m.Respond(raw)
 		_ = f.C.Report(ctx, ctl.Event{Request: r.ID, Kind: ctl.EventAccepted, Target: f.Target, Verb: r.Verb})
+		for i, line := range output {
+			_ = f.C.Report(ctx, ctl.Event{Request: r.ID, Kind: ctl.EventProgress, Target: f.Target, Verb: r.Verb, Message: line, Seq: i + 1})
+		}
 		end := ctl.Event{Request: r.ID, Kind: ctl.EventDone, Target: f.Target, Verb: r.Verb, Message: r.Verb + " done"}
 		if fail != "" {
 			end.Kind, end.Message = ctl.EventFailed, fail

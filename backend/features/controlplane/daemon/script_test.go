@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"os/user"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -106,7 +107,11 @@ func TestScripts(t *testing.T) {
 			lines = append(lines, ev.Message)
 		}
 	}
-	if strings.Join(lines, "|") != "hello world|secret=s3 home=unset" {
+	home := "unset"
+	if u, err := user.Current(); err == nil && u.HomeDir != "" {
+		home = u.HomeDir // forge 23e-5a: the daemon's user's home, for snaps
+	}
+	if strings.Join(lines, "|") != "hello world|secret=s3 home="+home {
 		t.Fatalf("output %q", lines)
 	}
 	// The same request id again: not run again

@@ -87,6 +87,14 @@ func Start(ctx context.Context, deps func() Deps) error {
 	if err != nil {
 		return log.Wrap(err)
 	}
+	// forge 23e-5a: runs are sent when they are requested
+	err = d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.runs",
+		[]string{"evt." + strconv.FormatUint(features.RootTenantID, 10) + ".rec." + EntityRun + ".>"}, func(live.Event) error {
+			return StartRuns(ctx, deps())
+		})
+	if err != nil {
+		return log.Wrap(err)
+	}
 	if err := followNats(ctx, deps); err != nil {
 		return err
 	}
@@ -338,6 +346,19 @@ func followEvents(ctx context.Context, deps func() Deps) error {
 		}
 		md, _ := m.Metadata()
 		id := "ctl-event-" + strconv.FormatUint(md.Sequence.Stream, 10)
+		// forge 23e-5a: a run's progress goes to the run, not to every
+		// target's lastEvent
+		if _, ok := runOf(e); ok {
+			if err := foldRunEvent(ctx, deps(), e, md.Sequence.Stream); err != nil {
+				log.Error(ctx, err, "controlplane: cannot fold a run's event")
+				_ = m.NakWithDelay(time.Second)
+				return
+			}
+			if e.Kind == ctl.EventProgress {
+				_ = m.Ack()
+				return
+			}
+		}
 		last := map[string]any{"request": e.Request, "kind": e.Kind, "verb": e.Verb, "message": e.Message, "at": e.At}
 		if err := update(ctx, deps(), e.Target, id, map[string]any{"lastEvent": last}); err != nil {
 			log.Error(ctx, err, "controlplane: cannot fold a CTL event")

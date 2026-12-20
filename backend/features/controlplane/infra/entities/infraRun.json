@@ -1,0 +1,25 @@
+{
+  "id": "infraRun",
+  "owner": "app:infrastructure",
+  "name": "Run",
+  "description": "One run of a signed script on one or more hosts or instances (forge 23e-5a). Create one to start it: the control plane sends the script request to each target's axiomd and keeps the run's status, and a card per machine in infraRunMachine, from what the daemons report.",
+  "titleField": "title",
+  "fields": [
+    {"id": "title", "name": "Title", "type": "text", "description": "What the run is, such as Maintenance (dry run); the script's title when left out"},
+    {"id": "script", "name": "Script", "type": "relation", "description": "The infraScript it runs; its signed hash is taken when the run starts", "required": true, "relation": {"entity": "infraScript"}},
+    {"id": "targets", "name": "Targets", "type": "json", "description": "The hosts and instances it runs on, as target keys (host.<host record id> or inst.<instance record id>)", "required": true},
+    {"id": "args", "name": "Arguments", "type": "json", "description": "The script's arguments, a JSON object written to the file passed as $1 (never a secret: it is written to disk)"},
+    {"id": "dryRun", "name": "Dry run", "type": "bool", "description": "A run that only shows what it would do; added to the arguments as dryRun"},
+    {"id": "timeoutSeconds", "name": "Timeout", "type": "number", "description": "Seconds the script may run on each target before it is killed (600 when left out)"},
+    {"id": "status", "name": "Status", "type": "enum", "description": "requested until sent, then running, done, failed (a target failed) or refused (the script is not signed, or no daemon answered)", "options": [
+      {"id": "requested", "name": "Requested"}, {"id": "running", "name": "Running"}, {"id": "done", "name": "Done"},
+      {"id": "failed", "name": "Failed"}, {"id": "refused", "name": "Refused"}], "default": "requested"},
+    {"id": "hash", "name": "Hash", "type": "text", "description": "Reported: the signed script's hash the run sent"},
+    {"id": "startedAt", "name": "Started", "type": "dateTime", "description": "Reported: when the requests were sent"},
+    {"id": "finishedAt", "name": "Finished", "type": "dateTime", "description": "Reported: when the last target finished"},
+    {"id": "outcomes", "name": "Outcomes", "type": "json", "description": "Reported: {target key: running, done or failed}"},
+    {"id": "message", "name": "Message", "type": "text", "description": "Reported: why it was refused or failed"},
+    {"id": "lines", "name": "Output", "type": "json", "description": "Reported: the last 50 plain output lines, each {target, line}"}
+  ],
+  "indexes": []
+}

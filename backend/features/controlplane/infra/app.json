@@ -2,7 +2,7 @@
   "id": "infrastructure",
   "name": "Infrastructure",
   "icon": "dns",
-  "description": "The deployment's desired state as records, installed only in the root tenant: hosts, profiles, instances, units, package pins, enrollments, NATS accounts and clusters, signed scripts and approved apt sources. axiomd daemons read it resolved from the control account; Forge's Infrastructure app shows it.",
+  "description": "The deployment's desired state as records, installed only in the root tenant: hosts, profiles, instances, units, package pins, enrollments, NATS accounts and clusters, signed scripts, their runs and approved apt sources. axiomd daemons read it resolved from the control account; Forge's Infrastructure app shows it.",
   "entities": [
     "infraHost",
     "infraProfile",
@@ -16,7 +16,9 @@
     "infraRollout",
     "infraScript",
     "infraAptSource",
-    "infraWorkerPool"
+    "infraWorkerPool",
+    "infraRun",
+    "infraRunMachine"
   ],
   "roles": [
     {
@@ -36,7 +38,9 @@
         "entity:infraRollout.*",
         "entity:infraScript.*",
         "entity:infraAptSource.*",
-        "entity:infraWorkerPool.*"
+        "entity:infraWorkerPool.*",
+        "entity:infraRun.*",
+        "entity:infraRunMachine.read"
       ],
       "installer": true
     },
@@ -61,7 +65,10 @@
         "entity:infraUnit.update",
         "entity:infraRollout.create",
         "entity:infraRollout.update",
-        "entity:infraWorkerPool.read"
+        "entity:infraWorkerPool.read",
+        "entity:infraRun.read",
+        "entity:infraRun.create",
+        "entity:infraRunMachine.read"
       ]
     },
     {
@@ -81,7 +88,9 @@
         "entity:infraRollout.read",
         "entity:infraScript.read",
         "entity:infraAptSource.read",
-        "entity:infraWorkerPool.read"
+        "entity:infraWorkerPool.read",
+        "entity:infraRun.read",
+        "entity:infraRunMachine.read"
       ]
     }
   ]
