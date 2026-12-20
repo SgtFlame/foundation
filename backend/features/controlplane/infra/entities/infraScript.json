@@ -22,7 +22,7 @@
       "id": "content",
       "name": "Content",
       "type": "text",
-      "description": "The script: starts with #!/usr/bin/env bash, then set -euo pipefail; its arguments are a JSON file passed as $1",
+      "description": "The script: starts with #!/usr/bin/env bash, then (after comment lines) set -euo pipefail; its arguments are a JSON file passed as $1",
       "required": true
     },
     {
@@ -36,6 +36,42 @@
       "name": "Problem",
       "type": "text",
       "description": "Reported: why the content was not signed"
+    },
+    {
+      "id": "library",
+      "name": "Library",
+      "type": "bool",
+      "description": "A library other scripts include: never signed or run alone"
+    },
+    {
+      "id": "includes",
+      "name": "Includes",
+      "type": "json",
+      "description": "The ids of the library scripts joined into this one when it is signed, in order, right after its set -euo pipefail line"
+    },
+    {
+      "id": "builtin",
+      "name": "Built-in",
+      "type": "text",
+      "description": "The release's name for a built-in script (such as steps/nats); empty for one a person made"
+    },
+    {
+      "id": "builtinContent",
+      "name": "Built-in content",
+      "type": "text",
+      "description": "The content the running release ships for this built-in script"
+    },
+    {
+      "id": "builtinHash",
+      "name": "Built-in hash",
+      "type": "text",
+      "description": "sha256:<hex> of builtinContent, which tells the seeding a new release's text"
+    },
+    {
+      "id": "builtinChanged",
+      "name": "Built-in changed",
+      "type": "bool",
+      "description": "A new release changed the built-in script while this record held a person's edits, which were kept: compare with builtinContent and reset or keep"
     }
   ],
   "indexes": []

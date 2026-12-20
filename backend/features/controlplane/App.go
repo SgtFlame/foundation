@@ -21,6 +21,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/records"
+	"github.com/SgtFlame/foundation/backend/features/records/entities"
 )
 
 // AppID is the infrastructure library app (forge 20b-2, iteration question
@@ -86,8 +87,8 @@ func RootArgs(args features.ServiceArgs) features.ServiceArgs {
 }
 
 // SeedApp imports the infrastructure app into the root tenant and installs
-// it, once: an installed app is left alone, and an imported one is only
-// installed.
+// it, once: an imported one is only installed, and an installed one is
+// upgraded when this release changed its entity types (forge 23e-4a).
 func SeedApp(args features.ServiceArgs, store live.Store, svc appservice.Service, b *bus.Bus) error {
 	args = RootArgs(args)
 	ctx := args.Context()
@@ -96,8 +97,8 @@ func SeedApp(args features.ServiceArgs, store live.Store, svc appservice.Service
 	}); ok {
 		_ = p.Settle(ctx, features.RootTenantID, installs.Projector)
 	}
-	if _, ok := installs.Get(ctx, store, features.RootTenantID, AppID); ok {
-		return nil
+	if in, ok := installs.Get(ctx, store, features.RootTenantID, AppID); ok {
+		return upgradeApp(args, store, b, in)
 	}
 	if _, ok := manifests.GetVersion(args, store, AppID, 1); !ok {
 		d, err := Document()
@@ -116,6 +117,136 @@ func SeedApp(args features.ServiceArgs, store live.Store, svc appservice.Service
 	}
 	log.Info(ctx, "installed the infrastructure app in the root tenant")
 	return nil
+}
+
+// waiter is the store's WaitFor (project.Projections').
+type waiter interface {
+	WaitFor(ctx context.Context, tenant uint64, projector, key string, seq uint64, timeout time.Duration) (live.Projected, error)
+}
+
+// upgradeApp brings the installed app to this release's entity types
+// (forge 23e-4a): each type whose published definition differs from
+// Document's is imported and published, then the app is published and
+// upgraded, so the records take the new fields. Every command is keyed by
+// what it changes, so processes starting together change it once. It only
+// changes the types the app already has: a release adding a type adds it
+// to the manifest here first.
+func upgradeApp(args features.ServiceArgs, store live.Store, b *bus.Bus, in apps.Install) error {
+	ctx := args.Context()
+	w, ok := store.(waiter)
+	if !ok {
+		return nil
+	}
+	doc, err := Document()
+	if err != nil {
+		return err
+	}
+	do := func(id, typ, target string, a any) (uint64, error) {
+		raw, _ := json.Marshal(a)
+		res := b.Execute(bus.Request{ServiceArgs: args, ID: id, Type: typ, Target: target, Args: raw, Actor: "controlplane"})
+		if res.Common.Code >= 300 {
+			return 0, log.Code("seed_failed").Errorf("cannot upgrade the infrastructure app: %s %s: %s", typ, target, problems(res.Common.Message, res.Problems))
+		}
+		return res.Seq, nil
+	}
+	changed := false
+	for _, p := range doc.Parts.Entities {
+		want := p.Entity
+		want.Version = 0
+		var have records.EntityType
+		v, ok, err := store.Get(ctx, features.RootTenantID, entities.PublishedProjector, entities.TargetType+"."+p.ID)
+		if err != nil {
+			return log.Wrap(err)
+		}
+		if ok && json.Unmarshal(v.Value, &have) == nil {
+			have.Version = 0
+			if sameJSON(have.Fields, want.Fields) && have.Name == want.Name && have.Description == want.Description && have.TitleField == want.TitleField {
+				if in.Version.Entities[p.ID] < pubOf(ctx, store, p.ID) {
+					changed = true // published since the installed version
+				}
+				continue
+			}
+		}
+		raw, _ := json.Marshal(want)
+		seq, err := do("controlplane-entity-"+p.ID+"-"+ctl.ScriptKey(ctl.HashOf(raw))[7:23], "entity.import", p.ID, map[string]any{"entity": want})
+		if err != nil {
+			return err
+		}
+		dv, err := w.WaitFor(ctx, features.RootTenantID, entities.DraftProjector, entities.TargetType+"."+p.ID, seq, 10*time.Second)
+		if err != nil {
+			return log.Wrap(err)
+		}
+		var draft entities.Draft
+		_ = json.Unmarshal(dv.Value, &draft)
+		if draft.Published == 0 || draft.PublishedRev != draft.Rev {
+			seq, err := do(fmt.Sprintf("controlplane-entity-publish-%s-%d", p.ID, draft.Rev), "entity.publish", p.ID, map[string]any{"rev": draft.Rev})
+			if err != nil {
+				return err
+			}
+			if _, err := w.WaitFor(ctx, features.RootTenantID, entities.PublishedProjector, entities.TargetType+"."+p.ID, seq, 10*time.Second); err != nil {
+				return log.Wrap(err)
+			}
+		}
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	draft, ok := manifests.GetDraft(ctx, store, features.RootTenantID, AppID)
+	if !ok {
+		return log.Code("seed_failed").Errorf("the infrastructure app has no draft to publish")
+	}
+	seq, err := do(fmt.Sprintf("controlplane-app-publish-%d-%s", draft.Rev, entitiesKey(ctx, store, doc)), "app.publish", AppID, map[string]any{"rev": draft.Rev})
+	if err != nil {
+		return err
+	}
+	dv, err := w.WaitFor(ctx, features.RootTenantID, manifests.DraftProjector, manifests.TargetType+"."+AppID, seq-1, 10*time.Second)
+	if err != nil {
+		return log.Wrap(err)
+	}
+	_ = json.Unmarshal(dv.Value, &draft)
+	if in.Version.Version >= draft.Published {
+		return nil
+	}
+	if _, err := w.WaitFor(ctx, features.RootTenantID, manifests.VersionProjector, manifests.VersionTargetType+"."+apps.VersionID(AppID, draft.Published), seq, 10*time.Second); err != nil {
+		return log.Wrap(err)
+	}
+	seq, err = do(fmt.Sprintf("controlplane-upgrade-%s-%d", AppID, draft.Published), "app.upgrade", AppID, map[string]any{})
+	if err != nil {
+		return err
+	}
+	if _, err := w.WaitFor(ctx, features.RootTenantID, installs.Projector, installs.TargetType+"."+AppID, seq, 10*time.Second); err != nil {
+		return log.Wrap(err)
+	}
+	log.Info(ctx, "upgraded the infrastructure app in the root tenant to version %d", draft.Published)
+	return nil
+}
+
+// pubOf is an entity type's last published version, 0 when none.
+func pubOf(ctx context.Context, store live.Store, id string) int {
+	var d entities.Draft
+	v, ok, err := store.Get(ctx, features.RootTenantID, entities.DraftProjector, entities.TargetType+"."+id)
+	if err != nil || !ok || json.Unmarshal(v.Value, &d) != nil {
+		return 0
+	}
+	return d.Published
+}
+
+// entitiesKey tells one set of the app's published entity types from
+// another in a command id.
+func entitiesKey(ctx context.Context, store live.Store, doc apps.Document) string {
+	var b strings.Builder
+	for _, p := range doc.Parts.Entities {
+		fmt.Fprintf(&b, "%s=%d;", p.ID, pubOf(ctx, store, p.ID))
+	}
+	return ctl.ScriptKey(ctl.HashOf([]byte(b.String())))[7:23]
+}
+
+// sameJSON compares two values as JSON.
+func sameJSON(a, b any) bool {
+	ra, _ := json.Marshal(a)
+	rb, _ := json.Marshal(b)
+	return string(ra) == string(rb)
 }
 
 func problems(msg string, v any) string {

@@ -18,6 +18,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/apps/branches"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
 	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
+	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	appimpl "github.com/SgtFlame/foundation/backend/features/apps/services/appservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/drafts"
@@ -55,6 +56,7 @@ type stack struct {
 	key  ed25519.PrivateKey
 	keys natsauth.DirKeys
 	deps controlplane.Deps
+	svc  appservice.Service
 	n    atomic.Int64
 }
 
@@ -124,7 +126,7 @@ func newStack(t *testing.T) *stack {
 	if err := controlplane.SeedApp(args, p, svc, b); err != nil {
 		t.Fatalf("a second seed: %v", err)
 	}
-	s := &stack{t: t, bus: b, p: p, data: dataDeps, ctl: &ctl.Control{NC: srv.Conn(), JS: srv.JS()}}
+	s := &stack{t: t, bus: b, p: p, data: dataDeps, ctl: &ctl.Control{NC: srv.Conn(), JS: srv.JS()}, svc: svc}
 	s.key, _ = ctl.MakeSigningKey(filepath.Join(t.TempDir(), "script.key"))
 	nd, err := natsauth.Init("test")
 	if err != nil {

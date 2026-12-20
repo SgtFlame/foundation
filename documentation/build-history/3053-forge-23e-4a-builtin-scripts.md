@@ -1,0 +1,3 @@
+### Forge 23e-4a: built-in scripts as records (2026-12-20)
+
+A release's operator scripts become the root tenant's `infraScript` records (`serve --infra-scripts`, `package.sh --scripts`, `controlplane.SeedBuiltins`), libraries are joined into the scripts that include them before signing, and `SeedApp` upgrades an installed infrastructure app to the release's entity types ([ControlPlane.md](../ControlPlane.md) › *Changed in forge 23e-4a*). Later parts: run a built-in by its record's `hash` (the joined text), and change the infrastructure app's types only in `infra/entities`, which the next start upgrades.
