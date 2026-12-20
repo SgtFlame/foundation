@@ -70,6 +70,12 @@ type HostPool struct {
 	Count       int    `json:"count"`
 	Image       string `json:"image,omitempty"`
 	RequiresVMs bool   `json:"requiresVms,omitempty"` // only sizes that can run VMs
+	// InboundPorts, when set, are the only ports the pool's hosts let in
+	// from anywhere (port/protocol separated by commas, 51820/udp), in
+	// place of the account's setting; changing them changes existing
+	// hosts (forge 23e-3d). Only providers that keep ports per host
+	// (azure, infratest) take them.
+	InboundPorts string `json:"inboundPorts,omitempty"`
 }
 
 // Profile is what an instance is.
@@ -415,6 +421,13 @@ func (d Document) Check() []live.Problem {
 		if h.Size == "" {
 			add(fmt.Sprintf("hostPools[%s].size", h.ID), "a host pool needs a size", "list the sizes with infra.compute's size.list")
 		}
+		if h.InboundPorts != "" {
+			if _, err := NormalizePorts(h.InboundPorts); err != nil {
+				add(fmt.Sprintf("hostPools[%s].inboundPorts", h.ID), err.Error(), "")
+			} else if p := d.providerOfSite(h.Site); p != "" && !PortsProviders[p] {
+				add(fmt.Sprintf("hostPools[%s].inboundPorts", h.ID), "the "+p+" provider cannot set a host's inbound ports", "leave inboundPorts out, or use an azure account")
+			}
+		}
 	}
 	for _, p := range d.Profiles {
 		if p.Kind != "container" && p.Kind != "vm" {
@@ -542,4 +555,23 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// PortsProviders are the providers whose hosts take a host pool's
+// inboundPorts (host.setPorts, forge 23e-3d).
+var PortsProviders = map[string]bool{"azure": true, "infratest": true}
+
+// providerOfSite is the provider of a site's account, empty when the site
+// or its account is not in the document.
+func (d Document) providerOfSite(site string) string {
+	for _, s := range d.Sites {
+		if s.ID == site {
+			for _, a := range d.Accounts {
+				if a.ID == s.Account {
+					return a.Provider
+				}
+			}
+		}
+	}
+	return ""
 }

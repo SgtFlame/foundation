@@ -104,7 +104,7 @@ Built 2026-12-04, tested against fakes and the test provider but not yet run on 
 **Packages (23d-2).** `scripts/package.sh --ui DIR [--ui-name NAME]` packages a built web UI (vite's `dist`, which must hold `index.html`) as `axiom-ui`, its files under `/usr/share/axiom/ui` for the front door; `--only ui` builds only that. A package's root directory is now `0755` (it was `mktemp`'s `0700`). Forge's `release` workflow builds the server, `axiomd` and the UI with these scripts and publishes the packages and `SHA256SUMS` as a GitHub release.
 
 **The VM (23d-3).** `infra.azure` takes four more connection settings, each left out as before:
-- `inboundPorts` (`22/tcp,80/tcp,443/tcp,51820/udp`): a network security group `<host>-nsg` letting those ports in from anywhere (`azure.ParsePorts`, `azure.SecurityRules`, priorities from 100), attached to the host's interface. A Standard public address lets nothing in without one. Creating a host again applies a change.
+- `inboundPorts` (`22/tcp,80/tcp,443/tcp,51820/udp`): a network security group `<host>-nsg` letting those ports in from anywhere (`azure.ParsePorts`, `azure.SecurityRules`, priorities from 100), attached to the host's interface. A Standard public address lets nothing in without one. Creating a host again changes nothing (corrected in forge 23e-3d: a host pool's `inboundPorts` change an existing host, below).
 - `osDiskType` (default `Premium_LRS`) and `osDiskSizeGB`.
 - `identityId`: a user-assigned identity the VMs run as.
 
@@ -123,6 +123,16 @@ Not built yet: NATS credentials (it is reached only on the bridge), TLS on Vault
 ## Built in forge 23e-3c: handing a configuration to another server
 
 `cli infra export <dir>` (`infracli.ExportCommand`, forge's `infra-export`) signs in like `infra import` and writes a configuration's version (`--version`, default the head version) as an export's YAML files under `<dir>` (`infracli.ExportFiles`, `WriteFolder`); an export never holds a secret. `cli infra import` gained three flags for reading another server's export (`infracli.Reshape`): `--connection ACCOUNT=NAME` gives the account this server's `infra.<provider>` connection of that name (the connection id differs between servers), `--containers SITE=a,b,c` adds, for each name the configuration lacks, a container profile and a placement of one instance at the site, both named after it, so the plan names the records `infra adopt` made, and `--plan` plans the committed version (`infracli.PlanVersion`) and fails when the plan has steps or refusals. It never applies. Run again with the same files, it commits nothing.
+
+## Built in forge 23e-3d: a host's inbound ports
+
+A host pool takes `inboundPorts` (`infra.HostPool.InboundPorts`: port/protocol separated by commas, read by `infra.NormalizePorts` into lower case, in the order given, each once). Left out, a host gets the account's setting when it is made and is never compared again. Given, it replaces the setting for the pool's hosts and is part of the host kind's `Compared`, so a change is a plan step (`change host …: inboundPorts 22/tcp,… → 443/tcp,…`). `Document.Check` refuses bad ports and ports on providers outside `infra.PortsProviders` (`azure`, `infratest`).
+
+`infra.compute@1` gained `host.setPorts {id, inboundPorts}` (a write; `notSupported` from a backend without `providers.PortsSetter`), `host.create`'s optional `inboundPorts`, and `inboundPorts` on a host. `nodes.EnsureHost` passes the pool's ports to `host.create` and, when the host reports other ports (it existed, or predates them), calls `host.setPorts`; `ReadActual` reads the host's ports and drops them from a host whose pool has none, so such hosts never plan a change.
+
+`infra.azure` tags a VM made with ports `axiom-ports` (`azure.PortsTag`) and reads it back on every host; a VM made before has none, so its first plan with ports set changes it once. `SetPorts` PUTs `<host>-nsg` with exactly the new rules (making it when the host had none), links it to the interface as Azure gave it back (keeping its addresses), then PATCHes the VM's tags; each step is idempotent, and no ports at all are refused, so a mistake never leaves a host unreachable on every port.
+
+`cli infra put` (`infracli.PutCommand`, forge's `infra-put`) changes fields of one item (`--kind`, `--id`, `--set field=value` with JSON or text values, `--unset field`) and commits, plans and with `--apply` applies, as `infra deploy` does: both now go through `infracli.Change`, which lays the fields given over the draft's item, so a later deploy keeps a pool's ports.
 
 ## Not built yet
 

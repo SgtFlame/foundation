@@ -355,3 +355,52 @@ func TestTenantStreamsApplied(t *testing.T) {
 		t.Fatalf("a plan after removing = %+v", p.Steps)
 	}
 }
+
+// TestHostPortsChange (forge 23e-3d): a host pool's inboundPorts reach a
+// new host at creation, and a later change to them is a change step that
+// sets the existing host's ports, after which the plan is empty.
+func TestHostPortsChange(t *testing.T) {
+	f := newFixture(t)
+	put := func(kind string, item m) {
+		f.must("infra.config.put", infra.DefaultConfig, m{"kind": kind, "item": item})
+	}
+	put("accounts", m{"id": "test", "name": "Test", "provider": "infratest", "connection": "c1"})
+	put("sites", m{"id": "west", "name": "West", "account": "test", "region": "r1"})
+	put("hostPools", m{"id": "main", "site": "west", "size": "m", "count": 1, "inboundPorts": "22/tcp,443/tcp,51820/UDP"})
+	v1 := f.commit("One host with SSH open")
+	if _, a := f.planAndApply(v1); a.Status != infraapply.ApplyDone {
+		t.Fatalf("apply = %+v", a)
+	}
+	if hs := f.hosts(); len(hs) != 1 || hs[0].InboundPorts != "22/tcp,443/tcp,51820/udp" {
+		t.Fatalf("hosts = %+v", hs)
+	}
+	if p, _ := f.planAndApply(v1); len(p.Steps) != 0 {
+		t.Fatalf("a second plan = %+v", p.Steps)
+	}
+	put("hostPools", m{"id": "main", "site": "west", "size": "m", "count": 1, "inboundPorts": "443/tcp,51820/udp"})
+	v2 := f.commit("Close SSH")
+	p, a := f.planAndApply(v2)
+	if len(p.Steps) != 1 || p.Steps[0].Op != infra.OpChange || !strings.Contains(p.Steps[0].Summary, "inboundPorts") || a.Status != infraapply.ApplyDone {
+		t.Fatalf("plan = %+v, apply = %+v", p.Steps, a)
+	}
+	if hs := f.hosts(); len(hs) != 1 || hs[0].InboundPorts != "443/tcp,51820/udp" {
+		t.Fatalf("hosts after closing = %+v", hs)
+	}
+	if p, _ := f.planAndApply(v2); len(p.Steps) != 0 {
+		t.Fatalf("a plan after closing = %+v", p.Steps)
+	}
+	// Leaving the ports out leaves the host as it is.
+	put("hostPools", m{"id": "main", "site": "west", "size": "m", "count": 1})
+	if p, _ := f.planAndApply(f.commit("Ports from the account")); len(p.Steps) != 0 {
+		t.Fatalf("a plan without ports = %+v", p.Steps)
+	}
+	// Bad ports, or a provider that cannot set them, are refused.
+	if r := f.send("infra.config.put", infra.DefaultConfig, m{"kind": "hostPools", "item": m{"id": "main", "site": "west", "size": "m", "count": 1, "inboundPorts": "22"}}); r.Common.ErrorCode != "bad_config" {
+		t.Fatalf("bad ports = %+v", r.Common)
+	}
+	put("accounts", m{"id": "do", "name": "DO", "provider": "digitalocean"})
+	put("sites", m{"id": "east", "name": "East", "account": "do", "region": "nyc1"})
+	if r := f.send("infra.config.put", infra.DefaultConfig, m{"kind": "hostPools", "item": m{"id": "east", "site": "east", "size": "s", "count": 1, "inboundPorts": "22/tcp"}}); r.Common.ErrorCode != "bad_config" {
+		t.Fatalf("ports on digitalocean = %+v", r.Common)
+	}
+}
