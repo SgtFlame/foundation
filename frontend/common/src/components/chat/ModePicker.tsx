@@ -60,6 +60,7 @@ function ModePicker({
       <TextField
         select
         size="small"
+        data-guide="composer-mode"
         value={value?.id ?? ''}
         onChange={(e) => (e.target.value === NEW_MODE ? onNewMode?.() : onChange(e.target.value))}
         disabled={disabled}

@@ -100,8 +100,13 @@ func VolumeDir(base string, p features.Principal, volumeID string) (string, erro
 	}
 	found := ""
 	_ = filepath.WalkDir(root, func(dir string, d fs.DirEntry, err error) error {
-		if err != nil || !d.IsDir() || found != "" {
+		if err != nil || found != "" {
 			return filepath.SkipDir
+		}
+		if !d.IsDir() {
+			// a file (the root's dotted .tenants marker sorts before every
+			// Volume): SkipDir here would skip the rest of its folder
+			return nil
 		}
 		if dir != root && strings.HasPrefix(d.Name(), ".") {
 			return filepath.SkipDir

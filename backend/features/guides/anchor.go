@@ -17,6 +17,8 @@ import (
 //	[layout:<id>/]maximize:<ref>            a tabset's maximize button
 //	[layout:<id>/]border:<side|tab id>      a border, or a border tab's button
 //	graph:<graph>/node:<id>[/pin:<in|out>:<pin>] | graph:<graph>/edge:<from>-><to>
+//	                                         (<graph> * is any open graph, <id> ~<node type>
+//	                                         its newest node of that type, forge 170k-8)
 //	anything else                            an element marked data-guide
 type Anchor struct {
 	Kind   string `json:"kind"` // tab, tabset, dock, splitter, maximize, border, node, edge, mark
@@ -174,7 +176,7 @@ func (a Anchor) String() string {
 // mark outside them is a problem for guide.check, since no page draws it.
 var (
 	MarkPrefixes = []string{"editors:", "sideview:", "section:", "sidebar:", "ui:", "forge:", "palette:", "inspector:"}
-	Marks        = []string{"composer", "composer-send", "account-menu", "workspace-menu", "notifications"}
+	Marks        = []string{"composer", "composer-send", "composer-mode", "account-menu", "workspace-menu", "notifications"}
 )
 
 // KnownMark tells whether a mark is one a page may draw.

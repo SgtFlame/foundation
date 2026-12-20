@@ -95,6 +95,13 @@ func init() {
 							return false
 						}
 						in, ok := installs.Running(args.Context(), store, args.Principal.TenantID, app)
+						if !ok && args.Principal.TenantID == feat.GlobalTenantID {
+							// Axiom's own guides are played in every member
+							// tenant, so an app's command they wait for is
+							// checked against the default tenant's installs,
+							// where the deployment's apps are (forge 170k-8)
+							in, ok = installs.Running(args.Context(), store, feat.LocalTenantID, app)
+						}
 						if !ok {
 							return false
 						}

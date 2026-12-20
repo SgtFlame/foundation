@@ -137,3 +137,16 @@ A guided lesson (a lessons channel's post with `lessonKind: guided`, Nexus › *
 - **`guide.clip {lesson, step, segment}`** (now marked `Guests`): a published clip of the lesson's guide. Without `lesson`, a guest is refused (`not_for_guests`) and anyone else needs `guide.read` as before.
 - **In the browser**: `GuideRef` takes `lesson` and `tenant` (a guest's frames name the lesson's tenant), so `loadGuide` subscribes `guide.lesson` and `guideClips` calls `guide.clip` with the lesson; a `workbench:guide/<id>?lesson=<id>` link plays through a lesson.
 - **The `guide.lesson` primitive** (`src/ui/renderers/guides/GuideLesson.tsx`): props `lesson`, `title`, `workspace`; draws the guide's steps with their narration, **Listen** (every step's clips in turn; a step without one shows for a moment) and a play button per step, and **Start in Axiom** only where a guide player is mounted (`usePlayerHost`: `GuidePlayer` holds `playerHost` while mounted, so the workbench offers it and a guest client does not). Events `started`, `done` (the run it started reached its end: a page marks the lesson done) and `listened`.
+
+## Changed in forge 170k-8: Axiom's first guides
+
+Forge ships Axiom's own guides (its `starter/guides`, seeded into the global tenant at every start and published there, so every member plays them with `global: true`). What they needed here:
+
+- **A learner's own graph.** `graph:*` is any open graph canvas and `node:~<node type>` the newest node of that type in it (the canvas marks each node `data-guide-type`), since the graph and nodes a learner makes get new ids: `graph:*/node:~ui.onEvent/pin:out:then`. `reveal` pans to that node's own id.
+- **A list's value.** `mui.list` marks its selected item `aria-current="true"` with its id as `data-value`, and a `field` until reads that id, so `{kind: field, anchor: "ui:messaging.channel.styles", value: "lessons"}` holds once the Lessons style is picked.
+- **An emptied field.** `Until.value` is a pointer in Go: given as `""` it holds when the field is empty (a message box after sending), left out it holds on any value.
+- **`composer-mode`**: the chat's mode select (its value the mode's id, `plannerMode`).
+- **App commands in global guides.** A global guide's `until {kind: command}` naming an app's command (`tasks.task.create`) is checked against the default tenant's installs when the global tenant has not installed the app (`wiring/guides.go`), since the guide is played in the learner's tenant.
+- **`best` prefers a laid-out element** over one in a hidden tab when none is in view, so `reveal` scrolls the shown palette's entry rather than a closed tab's.
+
+Fixed on the way: Docs' `VolumeDir` stopped walking at the first file in a tenant's root (the `.tenants` marker 68s-1 leaves there sorts before every Volume), so *New page* found no Volume (`TestVolumeDirPastAFile`).

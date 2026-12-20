@@ -63,7 +63,10 @@ function found(anchor: string, el: Element, r = rectOf(el)): Resolved {
 // The first visible element of a list, else the first
 function best(anchor: string, els: Element[]): Resolved | undefined {
   const all = els.map((el) => found(anchor, el))
-  return all.find((r) => r.visible) ?? all[0]
+  // else one that is laid out (scrolled out of view, so reveal can scroll
+  // to it) before one in a hidden tab (170k-8)
+  const laidOut = (r: Resolved) => !!r.element && (r.element as HTMLElement).getClientRects().length > 0
+  return all.find((r) => r.visible) ?? all.find(laidOut) ?? all[0]
 }
 
 // byPath finds a node's element by its path, in its own layout only: a
@@ -164,8 +167,9 @@ function resolveLayout(anchor: string, a: Extract<Anchor, { layout: string }>): 
 }
 
 function resolveGraph(anchor: string, a: Extract<Anchor, { graph: string }>): Resolved {
-  const canvases = [...document.querySelectorAll(`[data-guide="${CSS.escape(`graph:${a.graph}`)}"]`)]
-  if (canvases.length === 0) return missing(anchor, `the graph ${a.graph} is not open`)
+  // graph:* is any open graph (a guide's learner makes their own, 170k-8)
+  const canvases = a.graph === '*' ? [...document.querySelectorAll('[data-guide^="graph:"]')] : [...document.querySelectorAll(`[data-guide="${CSS.escape(`graph:${a.graph}`)}"]`)]
+  if (canvases.length === 0) return missing(anchor, a.graph === '*' ? 'no graph is open' : `the graph ${a.graph} is not open`)
   const els: Element[] = []
   for (const c of canvases) {
     if (a.kind === 'edge') {
@@ -179,7 +183,11 @@ function resolveGraph(anchor: string, a: Extract<Anchor, { graph: string }>): Re
       if (e) els.push(e)
       continue
     }
-    const node = c.querySelector(`.react-flow__node[data-id="${CSS.escape(a.node)}"]`)
+    // node:~<type> is the newest node of that type (ids a learner's
+    // palette makes are new each time, 170k-8)
+    const node = a.node.startsWith('~')
+      ? [...c.querySelectorAll(`[data-guide-type="${CSS.escape(a.node.slice(1))}"]`)].map((x) => x.closest('.react-flow__node')).filter((x) => !!x).pop()
+      : c.querySelector(`.react-flow__node[data-id="${CSS.escape(a.node)}"]`)
     if (!node) continue
     if (!a.pin) {
       els.push(node)
@@ -222,8 +230,10 @@ export function reveal(anchor: string): Resolved {
     a = undefined
   }
   if (a && (a.kind === 'node' || a.kind === 'edge')) {
-    const canvas = r.element.closest(`[data-guide="${CSS.escape(`graph:${a.graph}`)}"]`)
-    canvas?.dispatchEvent(new CustomEvent(REVEAL, { detail: { anchor, node: a.kind === 'node' ? a.node : a.to } }))
+    const canvas = r.element.closest(a.graph === '*' ? '[data-guide^="graph:"]' : `[data-guide="${CSS.escape(`graph:${a.graph}`)}"]`)
+    // the node's own id, also for node:~<type>
+    const node = a.kind === 'node' ? (r.element.closest('.react-flow__node')?.getAttribute('data-id') ?? a.node) : a.to
+    canvas?.dispatchEvent(new CustomEvent(REVEAL, { detail: { anchor, node } }))
   } else if (!r.visible) {
     const el = r.element.closest('[style*="display: contents"]') ? r.element.firstElementChild ?? r.element : r.element
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
