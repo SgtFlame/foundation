@@ -253,3 +253,7 @@ For Docs' version history and smart chips ([Docs.md](Docs.md) › *Built in forg
 ## Changed in forge 35d-1
 
 `doc.richText` and the rich-text editor offer *Print or save as PDF* in every mode, not only page mode: pageless and block documents print with the page setup's size and a 0.75 in margin (`printDocument`). It is how a page becomes a PDF ([Docs.md](Docs.md) › *Built in forge 35d-1*).
+
+## Changed in forge 23e-4b
+
+- **Record rooms for text fields** (`records/data` `ContributeCollab`): the `record` document kind also opens a `text` field, kept as plain text and saved by `record.update` as a markdown field's is, for `doc.code` ([ServerUI.md](ServerUI.md#changed-in-forge-23e-4b-code-editor)).
