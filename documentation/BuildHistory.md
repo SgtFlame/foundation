@@ -2227,6 +2227,10 @@ The Nexus app's `lessons` channel style: sections (`nexusLessonSection`) of orde
 
 Narration markup and its SSML renderer (`features/text/ssml`: `Check`, `Render` in the `azure` and `plain` dialects, `Hash`, lexicon words as `<sub alias>`); the contract `speech.synthesize@1` (`synthesize` keyed into the file store, `voices`, `check`), `speech.Synthesize` metered per character under the feature `speech` and never charged twice for a ledger answer, and the *Synthesize speech* node; Azure AI Speech (`speech.azure`) and the Speech test server (`speechtest.voice`, `speechtest.control@1`, `speechtest.call`), both passing `speech/contracttest` ([Speech.md](Speech.md)). Later parts: the narration job (170k-5) keys each clip by `ssml.Hash` and calls `speech.Synthesize` or the node; a new provider is a type passing `contracttest.Run` against its own stand-in.
 
+### Forge 23e-3c: handing a configuration to another server (2026-12-20)
+
+`cli infra export <dir>` writes a configuration version as an export's files, and `cli infra import` takes `--connection ACCOUNT=NAME`, `--containers SITE=a,b,c` and `--plan` to read another server's export: the account gets this server's connection, containers made by hand get profiles and placements named after them, and the plan of the committed version must have nothing to do ([Infrastructure.md](../Infrastructure.md) › *Built in forge 23e-3c*). Later parts: a hand-over is checked by its plan, never applied.
+
 ### forge 170k-1: anchors (2026-12-19)
 
 Anchors for guided lessons (`frontend/common/src/guides/`: the grammar, `resolve`, `reveal`, `list`, `window.axiomGuides`; the workbench's layout registered as `main`; `data-guide` on the main menu's entries, sections and foot, and on the chat composer) and guide names on server-driven nodes (`ui.Node.Guide`, kept by the evaluator, set by `prefab.updateNode {guide}`, checked by `ui.CheckPrefab`, drawn as `data-guide="ui:<name>"`) ([Guides.md](Guides.md)). Later parts: 170k-2's `guide.check` takes its catalog from the same names, and 170k-3's player resolves every step's anchor with `guides.resolve`, never a selector of its own.
