@@ -94,6 +94,7 @@ func TestARecordFieldIsEditedInARoom(t *testing.T) {
 	f.ok("entity.create", "note", map[string]any{"name": "Note", "fields": []any{
 		map[string]any{"name": "title", "type": "text"},
 		map[string]any{"name": "body", "type": "markdown", "searchable": true},
+		map[string]any{"name": "count", "type": "number"},
 	}})
 	f.publish("note", 1)
 	id := f.ok("record.create", "", map[string]any{"entity": "note", "values": map[string]any{"title": "Plan", "body": "Hello"}}).Target
@@ -115,7 +116,11 @@ func TestARecordFieldIsEditedInARoom(t *testing.T) {
 	if first.Common.Code != 200 || first.FileID == 0 || again.FileID != first.FileID || first.ReadOnly {
 		t.Fatalf("OpenDoc: %+v, then %+v", first, again)
 	}
-	if r := open(`{"entity":"note","id":"` + id + `","field":"title"}`); r.Common.Code != 400 || !strings.Contains(r.Common.Message, "not markdown") {
+	if r := open(`{"entity":"note","id":"` + id + `","field":"count"}`); r.Common.Code != 400 || !strings.Contains(r.Common.Message, "not text, markdown") {
+		t.Errorf("a number field: %+v", r.Common)
+	}
+	// a text field is edited as plain text (forge 23e-4b, doc.code)
+	if r := open(`{"entity":"note","id":"` + id + `","field":"title"}`); r.Common.Code >= 300 || r.FileID == 0 {
 		t.Errorf("a text field: %+v", r.Common)
 	}
 	if r := open(`{"entity":"note","id":"999","field":"body"}`); r.Common.Code != 404 {

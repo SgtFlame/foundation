@@ -26,7 +26,7 @@ const DocumentKind = "record"
 func ContributeCollab(reg *extensions.Registry, deps func() Deps) {
 	collabservice.DocumentKinds.Register(reg, collabservice.DocumentKind{
 		Descriptor:  extensions.Descriptor{ID: DocumentKind, Source: "records"},
-		Description: "A record's markdown or richText field: {entity, id, field}; a richText field's room holds the document as a document file does, {format: 1, doc}",
+		Description: "A record's markdown, text or richText field: {entity, id, field}; a richText field's room holds the document as a document file does, {format: 1, doc}",
 		Open: func(args features.ServiceArgs, ref json.RawMessage) (collabservice.Document, *features.ServiceResponse) {
 			return openFieldDoc(args, deps(), ref)
 		},
@@ -54,8 +54,9 @@ func openFieldDoc(args features.ServiceArgs, d Deps, raw json.RawMessage) (colla
 	if !ok || f.Hidden {
 		return nil, args.Fail(http.StatusNotFound, log.Code("field_not_found").Errorf("%s has no field %q", e.Name, ref.Field))
 	}
-	if f.Type != "markdown" && f.Type != "richText" {
-		return nil, args.Fail(http.StatusBadRequest, log.Code("not_markdown").Errorf("%s is a %s field, not markdown or rich text", f.Name, f.Type))
+	// a text field is edited as plain text, as doc.code does (forge 23e-4b)
+	if f.Type != "markdown" && f.Type != "richText" && f.Type != "text" {
+		return nil, args.Fail(http.StatusBadRequest, log.Code("not_markdown").Errorf("%s is a %s field, not text, markdown or rich text", f.Name, f.Type))
 	}
 	return &fieldDoc{deps: d, entity: ref.Entity, id: ref.ID, field: ref.Field, tenant: args.Principal.TenantID, entityName: e.Name, fieldNm: f.Name, rich: f.Type == "richText"}, nil
 }

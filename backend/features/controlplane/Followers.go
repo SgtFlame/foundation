@@ -511,7 +511,10 @@ func SignScripts(ctx context.Context, d Deps) error {
 			continue
 		}
 		t.ID = id
-		if err := update(ctx, d, t, "ctl-script-"+id+"-"+hash, set); err != nil {
+		// The record's sequence is in the id: a script back at an earlier
+		// text (Reset to built-in, forge 23e-4b) has an earlier hash, whose
+		// update would otherwise be dropped as a duplicate command
+		if err := update(ctx, d, t, "ctl-script-"+id+"-"+string(r["_seq"])+"-"+strings.TrimPrefix(hash, "sha256:"), set); err != nil {
 			return err
 		}
 	}
