@@ -11,7 +11,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExter
 import { live } from '../live/LiveConnection.ts'
 import { PresenceAvatars } from '../live/PresenceAvatars.tsx'
 import { usePresence, type PresentUser } from '../live/usePresence.ts'
-import { useQuery } from '../live/useQuery.ts'
+import { LiveTenant, useQuery } from '../live/useQuery.ts'
 import { log } from '../logging/index.ts'
 import type { EditorProps } from '../workbench/points.ts'
 import { useWorkbenchSubject } from '../workbench/context/WorkbenchContext.ts'
@@ -217,7 +217,10 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
         <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
           {state.tree ? (
             <Suspense fallback={<CircularProgress size={24} sx={{ m: 2 }} />}>
-              <UiRenderer session={session} tree={state.tree} />
+              {/* a tab of another tenant's page (a global space's) reads that tenant in its renderers' own queries too */}
+              <LiveTenant.Provider value={object.tenant}>
+                <UiRenderer session={session} tree={state.tree} />
+              </LiveTenant.Provider>
             </Suspense>
           ) : state.status === 'opening' ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>

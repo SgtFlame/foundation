@@ -604,3 +604,7 @@ Tested by `TestLessons` (`lessons_test.go`): leads and readers, drafts, a guest,
 ## Changed in forge 170j-3
 
 Guests' `channelGuest` role holds `entity:nexusMember.update`, so a guest's `nexus.channel.markRead` succeeds and a channel they read stops counting as unread in the guest client (the member type's own update rule still lets a person change only their own membership, and guests reach no `record.*` command). The lessons page itself is forge's (Messaging's `msgLessons`). Tested in `TestLessons`.
+
+## Changed in forge 170j-5: the academy template
+
+`nexus.space.create` has a built-in `academy` template: a `lessons` channel of the Lessons style, a `questions` forum (tags lesson, how-to, setup, idea) and a `webinars` announcements channel, with a welcome document of its own that points to the first lesson, the questions and the Library. A template's channels may now be of the `lessons` style too (the check allows chat, posts, forum or lessons), a tenant's own templates included. Forge seeds its *Learn Axiom* global space from it. In the browser, `AppHost` puts a tab of another tenant's page (an `AppEditorObject` with `tenant`, such as a global space's channel) under `LiveTenant`, so a renderer's own queries and commands there (`guide.lesson`, for a guided lesson in a global space) name that tenant rather than the member's own. Tested by `TestAcademySpace` (`templates_test.go`).

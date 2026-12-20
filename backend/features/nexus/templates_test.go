@@ -2,6 +2,7 @@ package nexus_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/SgtFlame/foundation/backend/features/authz"
@@ -81,4 +82,31 @@ func TestChannelShowsItsSpacesDocument(t *testing.T) {
 	if d := s.query(ana, "doc", map[string]any{"channel": "sd-questions", "orSpace": true}); d["kind"] != "channel" || d["forum"] != true {
 		t.Fatalf("a forum keeps its blurb: %v", d)
 	}
+}
+
+// Forge 170j-5: the academy template makes a lessons channel, a questions
+// forum and a webinars channel, under a welcome document of its own.
+func TestAcademySpace(t *testing.T) {
+	s := newStack(t)
+	s.ok(ana, "space.create", "acd", map[string]any{"name": "Learn", "template": "academy"})
+	for id, style := range map[string]string{"acd-lessons": "lessons", "acd-questions": "forum", "acd-webinars": "posts"} {
+		c := s.get(ana, nexus.EntityChannel, id)
+		if c == nil || str(c, "style") != style {
+			t.Fatalf("channel %s: %v", id, c)
+		}
+	}
+	if str(s.get(ana, nexus.EntityChannel, "acd-webinars"), "announcements") != "true" {
+		t.Fatal("webinars are posted by the moderators only")
+	}
+	if sp := s.get(ana, nexus.EntitySpace, "acd"); !strings.Contains(str(sp, "docText"), "Start with the first lesson") {
+		t.Fatalf("the academy's document: %v", sp["docText"])
+	}
+	// a lesson goes straight into its lessons channel
+	until(t, "Ana moderates the academy", func() bool {
+		return authz.HasRole(t.Context(), user(ana).Principal, "spaceModerator", "acd")
+	})
+	s.ok(ana, "lessonSection.add", "acd-s1", map[string]any{"channel": "acd-lessons", "title": "Start here"})
+	s.ok(ana, "lesson.add", "acd-l1", map[string]any{"channel": "acd-lessons", "section": "acd-s1", "title": "Create a lesson"})
+	// an unknown template is still refused
+	s.refused(ana, "space.create", "bad", map[string]any{"name": "Bad", "template": "nope"}, "there is no template nope")
 }
