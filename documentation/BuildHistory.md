@@ -2262,3 +2262,7 @@ Later parts: guided lessons (170k-7) play published guides through the same play
 ### Forge 170k-7: guided lessons (2026-12-19)
 
 `nexusMessage.lessonGuide` and `nexus.lesson.add|update {guide}`; `guide.lesson {lesson}` and `guide.clip {lesson, …}` for anyone who may read a guided lesson, guests included (`guides.Deps.LessonGuide`); `GuideRef` `lesson`/`tenant`; the `guide.lesson` primitive and `playerHost`/`usePlayerHost`. See `Guides.md` › *Changed in forge 170k-7*. Tests: `TestLessons` (guide refused when missing or malformed, listed by `nexus.lessons`). Later parts: a page showing a guide to readers who hold no `guide.read` goes through a lesson.
+
+### Forge 170k-8: Axiom's first guides (2026-12-20)
+
+`graph:*` and `node:~<type>` anchors (`data-guide-type` on Forge's canvas nodes), `mui.list`'s selected item as a field value, `Until.Value *string` (an emptied field), `composer-mode`, a global guide's app commands checked in the default tenant, `best` preferring laid-out elements; the Docs `VolumeDir` fix. See `Guides.md` › *Changed in forge 170k-8*. Tests: `TestVolumeDirPastAFile`. Later parts: a guide for something the learner makes points at it by type, not id.
