@@ -199,6 +199,12 @@ import SearchOffIcon from '@mui/icons-material/SearchOff'
 import SchoolIcon from '@mui/icons-material/School'
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked'
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
+// forge 23e-5b: the Infrastructure app's runs
+import SystemUpdateAltIcon from '@mui/icons-material/SystemUpdateAlt'
+import RefreshIcon from '@mui/icons-material/Refresh'
+import RestartAltIcon from '@mui/icons-material/RestartAlt'
+import PlayCircleIcon from '@mui/icons-material/PlayCircle'
+import SettingsSuggestIcon from '@mui/icons-material/SettingsSuggest'
 
 export const icons: Record<string, ComponentType<SvgIconProps>> = {
   add: AddIcon,
@@ -375,6 +381,11 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   school: SchoolIcon,
   radio_button_unchecked: RadioButtonUncheckedIcon,
   visibility_off: VisibilityOffIcon,
+  system_update_alt: SystemUpdateAltIcon,
+  refresh: RefreshIcon,
+  restart_alt: RestartAltIcon,
+  play_circle: PlayCircleIcon,
+  settings_suggest: SettingsSuggestIcon,
 }
 
 // An icon by name, as a component for places that take one (the main menu)
