@@ -54,6 +54,7 @@ var inPins = []cognition.Pin{
 // Contribute registers the nodes.
 func Contribute(reg *extensions.Registry) {
 	contributeTenantRoles(reg)
+	contributeRoleHolders(reg)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: CanID, Source: source, Order: 975}, Title: "May", Category: "Access",
 		Description: "Whether the run's principal holds an action on a resource (the tenant when none is given), as authz.Check decides it (forge 15b): for a page to show a control only to those who may use it, such as the agent editor's Customize, which needs cognition.write and cognition.publish. The server still checks every command; this only decides what to show.",
