@@ -4,6 +4,7 @@ Copyright © 2026 NAME HERE <EMAIL ADDRESS>
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -284,6 +285,7 @@ var (
 	serveNatsKeys     string
 	serveNatsPlaces   string
 	serveControlPlane bool
+	serveInfraScripts string
 	serveLoopback     bool
 	serveServices     string
 	serveCheck        bool
@@ -1296,10 +1298,10 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		jobRunner := jobs.New(jobDeps, jobs.Options{Queues: serveJobQueues})
 		defer jobRunner.Close() // before the projections close
 		jobNodeDeps = jobsnodes.Deps{Runner: jobRunner, Store: projections}
-		branchDeps.Outbox = jobRunner.Outbox // a commit's semantic diff job (forge 19d)
+		branchDeps.Outbox = jobRunner.Outbox   // a commit's semantic diff job (forge 19d)
 		wiringEnv.FireTrigger = jobRunner.Fire // a changed group's audience sweep (forge 88e)
 		wiringEnv.Outbox = jobRunner.Outbox    // jobs a feature's Go commands enqueue (forge 170k-5: narration)
-		infraOutbox = jobRunner.Outbox       // an apply's step jobs (forge 22f)
+		infraOutbox = jobRunner.Outbox         // an apply's step jobs (forge 22f)
 		tenantIDs := func() ([]uint64, error) {
 			ids := []uint64{features.LocalTenantID}
 			var rows []uint64
@@ -1379,7 +1381,14 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			if err != nil {
 				return err
 			}
-			controlDeps := controlplane.Deps{Projections: projections, Data: recordDeps, Bus: liveBus, Control: control, ScriptKey: scriptKey,
+			// forge 23e-4a: the release's built-in scripts, kept as records
+			var builtins []controlplane.Builtin
+			if dir := cmp.Or(serveInfraScripts, os.Getenv("FOUNDATION_INFRA_SCRIPTS")); dir != "" {
+				if builtins, err = controlplane.LoadBuiltins(dir); err != nil {
+					return err
+				}
+			}
+			controlDeps := controlplane.Deps{Projections: projections, Data: recordDeps, Bus: liveBus, Control: control, ScriptKey: scriptKey, Builtins: builtins,
 				NatsKeys: natsDesired.NatsKeys, NatsSys: natsDesired.NatsSys, NatsTrust: natsDesired.NatsTrust,
 				RepoKey: controlplane.RepoKey(natsKeys)}
 			if err := controlplane.Start(ctx, func() controlplane.Deps { return controlDeps }); err != nil {
@@ -1634,6 +1643,7 @@ func init() {
 	serveCmd.Flags().StringVar(&serveCallKey, "call-key", "", "the call token key every process of a deployment shares (default <data-dir>/call.key; Vault's server/call-key with 21h)")
 	serveCmd.Flags().BoolVar(&serveLoopback, "services-loopback", false, "run every service through its proxy and server in this process, so every call crosses NATS (forge 21f-1)")
 	serveCmd.Flags().BoolVar(&serveControlPlane, "control-plane", false, "make the root tenant (id 3, Infrastructure), the only tenant that holds infrastructure, with user 1 its Owner")
+	serveCmd.Flags().StringVar(&serveInfraScripts, "infra-scripts", "", "with --control-plane, a folder of built-in scripts (scripts.json and the files it names) kept as the root tenant's infraScript records (default $FOUNDATION_INFRA_SCRIPTS)")
 	serveCmd.Flags().StringVar(&serveNatsPlaces, "nats-placements", "", "tenants placed in clusters of the supercluster, as <tenant>=<cluster>,… (default $FOUNDATION_NATS_PLACEMENTS)")
 	serveCmd.Flags().IntVar(&serveNatsReps, "nats-replicas", 0, "replicas of every stream, bucket and object store this server makes: 3 on a cluster (default $FOUNDATION_NATS_REPLICAS, else 1)")
 	serveCmd.Flags().StringVar(&serveVLogsURL, "vlogs-url", "", "VictoriaLogs to store logs in, e.g. http://localhost:9428 (default $FOUNDATION_VLOGS_URL); wins over Settings")

@@ -45,6 +45,9 @@ type Deps struct {
 	// ScriptKey signs infraScript records' content (forge 20c-3); its
 	// public half is every target's trusted scriptKeys. Nil signs nothing.
 	ScriptKey ed25519.PrivateKey
+	// Builtins are the release's built-in scripts (forge 23e-4a,
+	// LoadBuiltins), kept as infraScript records by SeedBuiltins at Start.
+	Builtins []Builtin
 }
 
 // reported are the fields daemons fill: never part of desired state.
@@ -60,6 +63,12 @@ func Start(ctx context.Context, deps func() Deps) error {
 	d := deps()
 	if err := d.Control.Ensure(ctx); err != nil {
 		return err
+	}
+	if len(d.Builtins) > 0 {
+		// A failure leaves the records as they were: the server still starts
+		if err := SeedBuiltins(ctx, d, d.Builtins); err != nil {
+			log.Error(ctx, err, "cannot seed the built-in scripts")
+		}
 	}
 	var subjects []string
 	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout} {
@@ -130,6 +139,12 @@ func str(r map[string]json.RawMessage, field string) string {
 	var s string
 	_ = json.Unmarshal(r[field], &s)
 	return s
+}
+
+func isTrue(r map[string]json.RawMessage, field string) bool {
+	var b bool
+	_ = json.Unmarshal(r[field], &b)
+	return b
 }
 
 // Resolve copies every host's and instance's resolved desired state into
@@ -436,15 +451,37 @@ func SignScripts(ctx context.Context, d Deps) error {
 	if err != nil {
 		return err
 	}
+	// Since forge 23e-4a a library is only included, never signed alone,
+	// and what is signed is a script joined with the libraries it includes
+	libs := map[string]string{}
+	for id, r := range scripts {
+		if isTrue(r, "library") {
+			libs[id] = str(r, "content")
+		}
+	}
 	t := ctl.Target{Kind: "script"}
 	for id, r := range scripts {
-		content := str(r, "content")
+		if isTrue(r, "library") {
+			if str(r, "hash") != "" || str(r, "problem") != "" {
+				t.ID = id
+				if err := update(ctx, d, t, "ctl-script-"+id+"-library", map[string]any{"hash": "", "problem": ""}); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		var includes []string
+		_ = json.Unmarshal(r["includes"], &includes)
+		content, err := Join(str(r, "content"), includes, libs)
 		hash := ctl.HashOf([]byte(content))
-		if str(r, "hash") == hash && str(r, "problem") == "" {
+		if err == nil && str(r, "hash") == hash && str(r, "problem") == "" {
 			continue
 		}
 		set := map[string]any{"hash": hash, "problem": ""}
-		if err := ctl.CheckScript(content); err != nil {
+		if err == nil {
+			err = ctl.CheckScript(content)
+		}
+		if err != nil {
 			set = map[string]any{"hash": "", "problem": err.Error()}
 		} else if _, err := d.Control.PutScript(ctx, d.ScriptKey, content); err != nil {
 			return err

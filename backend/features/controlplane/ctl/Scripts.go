@@ -121,11 +121,21 @@ func CheckScript(content string) error {
 	if len(content) > MaxScript {
 		return log.Code("script_too_large").Errorf("a script is at most %d KB", MaxScript>>10)
 	}
-	lines := strings.SplitN(content, "\n", 3)
-	if len(lines) < 2 || strings.TrimSpace(lines[0]) != "#!/usr/bin/env bash" || strings.TrimSpace(lines[1]) != "set -euo pipefail" {
-		return log.Code("bad_script").Errorf("a script starts with #!/usr/bin/env bash, then set -euo pipefail")
+	// Since forge 23e-4a comment and blank lines may come between the two,
+	// as the release's own scripts have them.
+	lines := strings.Split(content, "\n")
+	if strings.TrimSpace(lines[0]) == "#!/usr/bin/env bash" {
+		for _, l := range lines[1:] {
+			l = strings.TrimSpace(l)
+			if l == "set -euo pipefail" {
+				return nil
+			}
+			if l != "" && !strings.HasPrefix(l, "#") {
+				break
+			}
+		}
 	}
-	return nil
+	return log.Code("bad_script").Errorf("a script starts with #!/usr/bin/env bash, then (after comment lines) set -euo pipefail")
 }
 
 func (c *Control) scriptsKV(ctx context.Context) (jetstream.KeyValue, error) {

@@ -19,7 +19,12 @@
 #
 #   scripts/package.sh 1.4.0 --only ui --ui ../frontend/example/dist --ui-name axiom-ui
 #
-# Options: --out DIR, --axiomd BIN, --server BIN, --server-name NAME,
+# Built-in scripts (forge 23e-4a) go into the server package with
+# --scripts DIR: its scripts.json and the files it names, under
+# /usr/share/<server name>/infra-scripts, which serve's --infra-scripts
+# keeps as the root tenant's infraScript records.
+#
+# Options: --out DIR, --axiomd BIN, --server BIN, --server-name NAME, --scripts DIR,
 # --ui DIR, --ui-name NAME (default axiom-ui), --arch ARCH (dpkg's own by
 # default), --only axiomd|server|ui (without --only: axiomd and server, and
 # the UI when --ui is given).
@@ -30,7 +35,7 @@ die() { echo "package.sh: $*" >&2; exit 1; }
 version=${1:-}
 [[ "$version" =~ ^[0-9][A-Za-z0-9.+~-]*$ ]] || die "usage: package.sh <version> [options] (a Debian version starting with a digit)"
 shift
-out=out/packages axiomd=out/axiomd server=out/cli server_name=axiom-server only="" ui="" ui_name=axiom-ui
+out=out/packages axiomd=out/axiomd server=out/cli server_name=axiom-server only="" ui="" ui_name=axiom-ui scripts=""
 arch=$(dpkg --print-architecture 2>/dev/null || echo amd64)
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -39,6 +44,7 @@ while [[ $# -gt 0 ]]; do
     --server) server=$2; shift 2 ;;
     --server-name) server_name=$2; shift 2 ;;
     --ui) ui=$2; shift 2 ;;
+    --scripts) scripts=$2; shift 2 ;;
     --ui-name) ui_name=$2; shift 2 ;;
     --arch) arch=$2; shift 2 ;;
     --only) only=$2; shift 2 ;;
@@ -49,6 +55,10 @@ done
 [[ "$ui_name" =~ ^[a-z0-9][a-z0-9.+-]+$ ]] || die "$ui_name is not a package name"
 [[ "$only" != ui || -n "$ui" ]] || die "--only ui needs --ui DIR"
 command -v dpkg-deb >/dev/null || die "dpkg-deb is needed"
+if [[ -n "$scripts" ]]; then
+  [[ -f "$scripts/scripts.json" ]] || die "$scripts has no scripts.json"
+  command -v jq >/dev/null || die "jq is needed for --scripts"
+fi
 mkdir -p "$out"
 
 # build <name> <description> <binary or folder> <installed as> [extra control lines] -- [unit files]
@@ -68,6 +78,15 @@ build() {
   else
     [[ -x "$bin" ]] || die "$bin is not built (scripts/build.sh)"
     install -D -m 0755 "$bin" "$root$dest"
+  fi
+  if [[ -n "$scripts" && "$name" == "$server_name" ]]; then
+    # only the index and the files it names, each inside the folder
+    local into="$root/usr/share/$server_name/infra-scripts" file
+    install -D -m 0644 "$scripts/scripts.json" "$into/scripts.json"
+    while IFS= read -r file; do
+      [[ "$file" != /* && "$file" != *..* ]] || die "scripts.json names $file, outside the folder"
+      install -D -m 0644 "$scripts/$file" "$into/$file"
+    done < <(jq -r '.scripts[].file' "$scripts/scripts.json")
   fi
   for unit in "$@"; do
     install -D -m 0644 "$unit" "$root/lib/systemd/system/$(basename "$unit")"
