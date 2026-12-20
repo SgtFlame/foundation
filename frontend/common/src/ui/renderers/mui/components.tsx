@@ -487,6 +487,9 @@ export function MuiList(p: P) {
           <ListItemButton
             key={i.id}
             selected={p.props.selected === i.id}
+            // the selected item's id is the list's value for a guide's field until (170k-8)
+            aria-current={p.props.selected === i.id ? 'true' : undefined}
+            data-value={i.id}
             sx={{ ...(i.indent ? { pl: 2 + 2 * Math.min(Math.max(i.indent, 0), 3) } : {}), ...(compact ? { minHeight: TOUCH + 4 } : {}) }}
             onClick={() => p.emit('select', { id: i.id })}
             onDoubleClick={() => p.emit('open', { id: i.id })}

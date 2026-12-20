@@ -37,6 +37,9 @@ function tabsetOf(n: Node | undefined): TabSetNode | undefined {
 }
 
 function fieldValue(el: Element): string {
+  // a list (mui.list) holds the id of its selected item
+  const current = el.querySelector('[aria-current="true"][data-value]')
+  if (current) return current.getAttribute('data-value') ?? ''
   const input = el.matches('input, textarea, select') ? el : el.querySelector('input, textarea, select, [contenteditable="true"]')
   if (!input) return (el.textContent ?? '').trim()
   if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement || input instanceof HTMLSelectElement) return input.value
