@@ -2278,3 +2278,7 @@ The `academy` built-in space template (lessons, questions forum, webinars, its o
 ### Forge 23e-4a: built-in scripts as records (2026-12-20)
 
 A release's operator scripts become the root tenant's `infraScript` records (`serve --infra-scripts`, `package.sh --scripts`, `controlplane.SeedBuiltins`), libraries are joined into the scripts that include them before signing, and `SeedApp` upgrades an installed infrastructure app to the release's entity types ([ControlPlane.md](../ControlPlane.md) › *Changed in forge 23e-4a*). Later parts: run a built-in by its record's `hash` (the joined text), and change the infrastructure app's types only in `infra/entities`, which the next start upgrades.
+
+### Forge 23e-5a: script runs as records (2026-12-20)
+
+An `infraRun` record runs a signed script on hosts and instances: `controlplane.StartRuns` sends it once, and its CTL events fold back into the run and an `infraRunMachine` per machine from `::axiom {…}` lines; `cli infra run` starts and follows one ([ControlPlane.md](../ControlPlane.md) › *Changed in forge 23e-5a*). Later parts: show runs from these records (never from CTL directly), report per-machine facts as `controlplane.MachineEvent` lines, and never put a secret in a run's `args`.
