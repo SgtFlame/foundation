@@ -173,8 +173,12 @@ func TestJoinPages(t *testing.T) {
 	if a := serveJoin(procs[0], http.MethodGet, joinHost, "/join/"+token, nil); a.status != 200 || !strings.Contains(a.html, "Beta testers") || !strings.Contains(a.html, "Acme") || !strings.Contains(a.header.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 		t.Fatalf("the invite's page: %d %s", a.status, a.html)
 	}
-	if a := serveJoin(procs[0], http.MethodGet, "axiom.example.test", "/join/"+token, nil); a.status != 403 {
-		t.Fatalf("the page off the guest host: %d", a.status)
+	// off the guest host, the workbench's sends it there (forge 68h-1)
+	if a := serveJoin(procs[0], http.MethodGet, "axiom.example.test", "/join/"+token+"?axv=v1", nil); a.status != 302 || a.header.Get("Location") != "https://"+joinHost+"/join/"+token+"?axv=v1" {
+		t.Fatalf("the page off the guest host: %d %q", a.status, a.header.Get("Location"))
+	}
+	if a := serveJoin(procs[0], http.MethodGet, "axiom.example.test", "/join", nil); a.status != 302 || a.header.Get("Location") != "https://"+joinHost+"/join" {
+		t.Fatalf("the code page off the guest host: %d %q", a.status, a.header.Get("Location"))
 	}
 	if a := serveJoin(procs[1], http.MethodGet, joinHost, "/join/i1_"+strings.Repeat("x", 43), nil); a.status != 404 {
 		t.Fatalf("an unknown invite: %d", a.status)
