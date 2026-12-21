@@ -140,7 +140,7 @@ func Contribute(reg *extensions.Registry) {
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: GrantID, Source: source, Order: 960}, Title: "Grant role", Category: "Access",
-		Description: "Gives an agent, or a user, a role on one record (or another resource), as the run's principal, who needs grant.write there and every permission of the role: no one holds more than their granter could give. An app's own principal (its triggers and jobs) may grant the app's own roles on the app's own records. Granting it again changes nothing. Leaves by Failed with the reason when refused.",
+		Description: "Gives an agent, or a user, a role on one record (or another resource), as the run's principal, who needs grant.write there and every permission of the role: no one holds more than their granter could give. A person may pass an app role they hold on to an agent they made without grant.write (099-022: a Marketer publishing a workflow). An app's own principal (its triggers and jobs) may grant the app's own roles on the app's own records. Granting it again changes nothing. Leaves by Failed with the reason when refused.",
 		Example:     "Grant role mailSender to the triage agent on the support account's record",
 		Examples:    cognition.ConfigExample(GrantID, `{}`),
 		Tags:        []string{"rbac", "agent", "share", "permission"},
@@ -156,7 +156,7 @@ func Contribute(reg *extensions.Registry) {
 			if failed != nil {
 				return failed, "failed", nil
 			}
-			if d := pol.MayGrant(x.Context(), x.Principal, a.role, a.resource); !d.Allowed {
+			if d := pol.MayGrantAgent(x.Context(), x.Principal, a.role, a.resource, a.agent); !d.Allowed {
 				return cognition.Values{"error": d.Err("grant.write", a.resource).Error()}, "failed", nil
 			}
 			g, err := pol.Grant(x.Context(), nil, authz.GrantArgs{UserID: a.user, AgentID: a.agent, RoleID: a.role.ID, Resource: a.resource, By: grantor(x.Principal)})
@@ -183,7 +183,7 @@ func Contribute(reg *extensions.Registry) {
 			if failed != nil {
 				return failed, "failed", nil
 			}
-			if d := pol.MayGrant(x.Context(), x.Principal, a.role, a.resource); !d.Allowed {
+			if d := pol.MayGrantAgent(x.Context(), x.Principal, a.role, a.resource, a.agent); !d.Allowed {
 				return cognition.Values{"error": d.Err("grant.write", a.resource).Error()}, "failed", nil
 			}
 			grants, err := pol.GrantsOn(nil, a.resource, false)

@@ -220,3 +220,69 @@ func TestMemoryOfNeverWidens(t *testing.T) {
 		t.Error("a job an agent's run enqueues lost its memory owner")
 	}
 }
+
+// A person passes an app role they hold on to an agent they made without
+// grant.write (099-022: a Marketer publishing a workflow), but not a role
+// they lack, nor to another person's agent, nor to a person.
+func TestPassRoleToOwnAgent(t *testing.T) {
+	ctx := context.Background()
+	pol := testPolicy(t)
+	ResourceTypes.Register(pol.registry, ResourceType{
+		Descriptor: extensions.Descriptor{ID: "record"}, Parent: "tenant", Fence: "app",
+		Actions: []Action{{Name: "read", Class: ClassRead}, {Name: "create", Class: ClassCreate}},
+	})
+	ContributeAgents(pol.registry)
+	Install(pol)
+	SetAgents(fakeAgents{
+		50: {ID: 50, TenantID: 1, Name: "Sequence", Entity: "wfWorkflow", App: "workflows", CreatedBy: 2, Resource: "tenant:1/app:workflows/entity:wfWorkflow/record:50"},
+		51: {ID: 51, TenantID: 1, Name: "Other", Entity: "wfWorkflow", App: "workflows", CreatedBy: 3, Resource: "tenant:1/app:workflows/entity:wfWorkflow/record:51"},
+	})
+	t.Cleanup(func() { Install(nil); SetAgents(nil) })
+
+	ids, err := pol.SyncAppRoles(ctx, 1, "gtm", []AppRole{
+		{ID: "marketer", Name: "Marketer", Permissions: []string{"app:gtm/entity:gtmCampaign/record.read", "app:gtm/entity:gtmCampaign/record.create"}},
+		{ID: "admin", Name: "GTM admin", Permissions: []string{"app:gtm/entity:gtmSettings/record.create"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, uid := range []uint64{2, 3} {
+		if _, err := pol.Grant(ctx, nil, GrantArgs{UserID: uid, RoleID: RoleEditor, Resource: "tenant:1"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pol.Grant(ctx, nil, GrantArgs{UserID: uid, RoleID: ids["marketer"], Resource: "tenant:1"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	roles, _ := pol.Roles()
+	marketer, admin := roles[ids["marketer"]], roles[ids["admin"]]
+	ana := features.Principal{Kind: features.PrincipalUser, UserID: 2, TenantID: 1}
+
+	if d := pol.MayGrant(ctx, ana, marketer, "tenant:1"); d.Allowed {
+		t.Fatalf("an Editor granted without grant.write: %s", d.Reason)
+	}
+	for _, c := range []struct {
+		name    string
+		role    Role
+		agent   uint64
+		allowed bool
+	}{
+		{"her own agent, a role she holds", marketer, 50, true},
+		{"her own agent, a role she lacks", admin, 50, false},
+		{"another person's agent", marketer, 51, false},
+		{"no agent (a person)", marketer, 0, false},
+		{"an agent that does not exist", marketer, 99, false},
+		{"a tenant role she holds", roles[RoleEditor], 50, false},
+	} {
+		if d := pol.MayGrantAgent(ctx, ana, c.role, "tenant:1", c.agent); d.Allowed != c.allowed {
+			t.Errorf("%s: %v (%s)", c.name, d.Allowed, d.Reason)
+		}
+	}
+	// The agent then holds the role, as granted
+	if _, err := pol.Grant(ctx, nil, GrantArgs{AgentID: 50, RoleID: marketer.ID, Resource: "tenant:1", By: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if !Check(ctx, features.AgentPrincipal(1, 50, 2), "record.create", "tenant:1/app:gtm/entity:gtmCampaign").Allowed {
+		t.Error("the agent does not hold the role passed on")
+	}
+}

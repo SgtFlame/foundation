@@ -251,7 +251,7 @@ A **sales sequence** is a workflow (`Workflows.md`) whose trigger is `trigger.se
 - **`gtm.enrollSegment {sequence, segment, owner?}`** (tool, `fn-gtm-enrollSegment`, as the caller): the contacts of the segment's ideal customer profile (a CRM saved view of contacts, or of companies, whose contacts are taken), at most 500, each enrolled through `fn-gtm-enroll`, so a contact that may not be emailed or is already in the sequence is refused alone; it gives how many were enrolled and each refusal. It reads the saved view with *Get record* (a query `where {_id}` on another app's type gave nothing).
 - **SQL storage** (`storage.projection: sql`) on `gtmEnrollment`, `gtmSequenceSend` and `gtmSequenceReply`: a busy tenant has more than the 10 000 records a KV aggregate may scan.
 - `gtm-sdrSettle` holds an email still `drafting` only with `expect` its sequence as read, so a draft that lands while the projection catches up is kept (seen under load).
-- ★ Call and LinkedIn steps make tasks, so the workflow needs `tasks:user`, which only a person who may grant can give at publish (forge 099-022).
+- Call and LinkedIn steps make tasks, so the workflow needs `tasks:user`; since forge 099-022 a publisher who holds it (and `gtm:marketer`) passes it on to the workflow's agent without `grant.write`, and one who does not sees it named as not given (`RBAC.md` › *Changed in forge 099-022*).
 
 ## Built in forge 62e-6: the strategist drafts sequences
 
