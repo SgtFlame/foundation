@@ -55,7 +55,9 @@
     "gtmAdAccount",
     "gtmAdSpend",
     "gtmJoin",
-    "gtmAsset"
+    "gtmAsset",
+    "peopleProfile",
+    "peopleAway"
   ],
   "commands": [
     {
@@ -399,11 +401,13 @@
       "id": "bookingKeeper",
       "title": "Booking keeper",
       "byApp": true,
-      "description": "Held by the Go to market app itself (forge 62g-1) so booking pages can read the reps' calendars, occurrences and working hours, put a booked meeting on the rep's calendar and make the visitor's contact and deal; grant it to no one",
+      "description": "Held by the Go to market app itself (forge 62g-1) so booking pages can read the reps' calendars, occurrences and working hours (Calendar's availability and, when People is installed, their People profiles and time away), put a booked meeting on the rep's calendar and make the visitor's contact and deal; grant it to no one",
       "actions": [
         "entity:calCalendar.read",
         "entity:calOccurrence.read",
         "entity:calAvailability.read",
+        "entity:peopleProfile.read",
+        "entity:peopleAway.read",
         "entity:calEvent.*",
         "entity:crmContact.create",
         "entity:crmContact.update",
@@ -972,7 +976,8 @@
       "clients",
       "forms",
       "billing",
-      "dashboards"
+      "dashboards",
+      "people"
     ]
   },
   "queries": [
