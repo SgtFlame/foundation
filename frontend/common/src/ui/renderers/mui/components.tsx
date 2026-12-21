@@ -142,7 +142,8 @@ export function MuiText(p: P) {
   // A time before the text, in the viewer's zone (forge 40h follow-up)
   const time = p.props.time ? timeText(p.props.time, (p.props.timeFormat as TimeFormat) ?? 'dateTime') : ''
   return (
-    <Typography variant={(p.props.variant as 'body1') ?? 'body1'} color={p.props.color as string} sx={sxOf(p)}
+    <Typography variant={(p.props.variant as 'body1') ?? 'body1'} color={p.props.color as string}
+      sx={p.props.lines ? { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', ...sxOf(p) } : sxOf(p)}
       title={time && typeof p.props.time === 'string' ? new Date(p.props.time).toLocaleString() : undefined}>
       {time + str(p.props.text)}
     </Typography>

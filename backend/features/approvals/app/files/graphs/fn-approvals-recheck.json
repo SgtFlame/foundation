@@ -1,7 +1,7 @@
 {
   "id": "fn-approvals-recheck",
   "name": "Recheck a subject's approvals",
-  "description": "Marks a subject's waiting and approved requests stale when its text is no longer what they were asked for (forge 66b), as the caller (the change triggers run it as the app), with a note. Gives the ids marked stale.",
+  "description": "Marks a subject's waiting and approved requests stale when its text, or a post they showed (forge 66c-4), is no longer what they were asked for (forge 66b), as the caller (the change triggers run it as the app), with a note. Gives the ids marked stale.",
   "kind": "function",
   "version": 1,
   "owner": "app:approvals",
@@ -73,16 +73,62 @@
       }
     },
     {
-      "id": "stale",
+      "id": "pq",
       "type": "data.expression",
-      "title": "The requests whose text changed",
+      "title": "The posts now (a content item's, or the post itself)",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let e = string(entity ?? \"\"); let i = string(id ?? \"\") == \"\" ? \"-\" : string(id); e == \"gtmContentItem\" ? {entity: \"gtmSocialPost\", where: {item: i}, limit: 20} : e == \"gtmSocialPost\" ? {entity: \"gtmSocialPost\", where: {_id: i}, limit: 1} : {entity: \"apprRequest\", where: {_id: \"-\"}, limit: 1}"
+      }
+    },
+    {
+      "id": "posts",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "open",
+      "type": "data.expression",
+      "title": "The requests that may go stale",
       "position": {
         "x": 1020,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let ent = string(entity ?? \"\"); let r = len(subj ?? []) \u003e 0 ? subj[0] : nil;\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\nr == nil ? [] : map(filter(reqs ?? [], #.status in [\"waiting\", \"approved\"] \u0026\u0026 string(#.shown ?? \"\") != shown), string(#._id))"
+        "expr": "filter(reqs ?? [], #.status in [\"waiting\", \"approved\"])"
+      }
+    },
+    {
+      "id": "compare",
+      "type": "social.postsShown",
+      "title": "How the posts differ from what they showed",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "stale",
+      "type": "data.expression",
+      "title": "The requests whose text changed",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ent = string(entity ?? \"\"); let r = len(subj ?? []) \u003e 0 ? subj[0] : nil;\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\nr == nil ? [] : map(filter(reqs ?? [], string(#.shown ?? \"\") != shown || len(differs[string(#._id)]?.changed ?? []) \u003e 0), string(#._id))"
       }
     },
     {
@@ -90,7 +136,7 @@
       "type": "flow.forEach",
       "title": "Each stale request",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       }
     },
@@ -110,7 +156,7 @@
       "id": "mark",
       "type": "live.sendCommand",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -121,7 +167,7 @@
       "id": "done",
       "type": "flow.return",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -136,6 +182,76 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "reqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "open",
+        "pin": "reqs"
+      }
+    },
+    {
+      "from": {
+        "node": "posts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "compare",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "open",
+        "pin": "value"
+      },
+      "to": {
+        "node": "compare",
+        "pin": "requests"
+      }
+    },
+    {
+      "from": {
+        "node": "compare",
+        "pin": "differs"
+      },
+      "to": {
+        "node": "stale",
+        "pin": "differs"
+      }
+    },
     {
       "from": {
         "node": "rq",
@@ -208,8 +324,8 @@
     },
     {
       "from": {
-        "node": "reqs",
-        "pin": "records"
+        "node": "open",
+        "pin": "value"
       },
       "to": {
         "node": "stale",

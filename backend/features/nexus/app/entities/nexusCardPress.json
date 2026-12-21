@@ -1,0 +1,80 @@
+{
+  "name": "Card button press",
+  "description": "A linked person's press of a record card's button on an outside chat service (forge 66c-4), made by the app from the service's event, once per press. The app the button names (card:<app>:…) acts on it as the person's word and sets status done and the reply, which the bot posts in the card's thread",
+  "owner": "app:nexus",
+  "titleField": "action",
+  "fields": [
+    {
+      "id": "connection",
+      "name": "Connection",
+      "type": "text",
+      "description": "The chat connection"
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "description": "The outside channel"
+    },
+    {
+      "id": "thread",
+      "name": "Thread",
+      "type": "text",
+      "description": "The outside thread the reply goes in"
+    },
+    {
+      "id": "action",
+      "name": "Action",
+      "type": "text",
+      "description": "The button's id, card:<app>:…"
+    },
+    {
+      "id": "user",
+      "name": "User",
+      "type": "relation",
+      "description": "Who pressed it, by their linked chat account",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "Their name"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "pending until the app acted on it",
+      "options": [
+        {
+          "id": "pending",
+          "name": "Pending"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        }
+      ]
+    },
+    {
+      "id": "reply",
+      "name": "Reply",
+      "type": "longText",
+      "description": "What the bot answers in the thread"
+    },
+    {
+      "id": "createdAt",
+      "name": "Pressed",
+      "type": "createdAt",
+      "description": "When"
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

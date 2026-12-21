@@ -112,6 +112,9 @@ type Deps struct {
 	// guest reaches from a client's space (forge 66g-3); without it they
 	// answer 404.
 	Guest func(r *http.Request) (features.Principal, error)
+	// Root is the knowledge base's root, where the posts' images and the
+	// Docs pages asked about are (forge 66c-4); without it neither is shown.
+	Root func() string
 }
 
 // Link is a review link as its record holds it.
@@ -143,13 +146,16 @@ func Register(router gin.IRouter, deps func() Deps) {
 	router.GET(Path+":token/connect/:request", s.connect)
 	router.GET(Path+":token/s/:share", s.document)
 	router.GET(Path+":token/s/:share/docx", s.word)
+	router.GET(Path+":token/i/:request/:post/:image", s.image)
+	router.GET(Path+":token/p/:request", s.askedPage)
+	router.GET(MemberPath+":request/i/:post/:image", s.memberImage)
 	registerSpace(router, s)
 }
 
 //go:embed templates/*.html
 var files embed.FS
 
-var pages = template.Must(template.New("").ParseFS(files, "templates/*.html"))
+var pages = template.Must(template.New("").Funcs(templateFuncs).ParseFS(files, "templates/*.html"))
 
 func now(d Deps) time.Time {
 	if d.Now != nil {
@@ -361,6 +367,12 @@ type connectView struct {
 type requestView struct {
 	ID, Title, Shown, Status, Note string
 	Version                        int64
+	// Posts are the social posts asked about, one per network (forge
+	// 66c-4), and Draft the content item's own text beside them; Page says
+	// it is a Docs page, read on its own page.
+	Posts []postView
+	Draft string
+	Page  bool
 }
 
 var statusNames = map[string]string{"waiting": "Waiting", "approved": "Approved", "changes": "Changes asked", "withdrawn": "Withdrawn", "stale": "Changed since asked"}
@@ -370,7 +382,7 @@ func render(c *gin.Context, status int, v view) {
 	c.Header("Cache-Control", "no-store")
 	c.Header("Referrer-Policy", "no-referrer")
 	c.Header("X-Frame-Options", "DENY")
-	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'")
 	c.Status(status)
 	if err := pages.ExecuteTemplate(c.Writer, "review.html", v); err != nil {
 		log.Error(c.Request.Context(), log.Wrap(err), "cannot render the review page")
@@ -482,6 +494,7 @@ func requests(ctx context.Context, d Deps, l Link, p features.Principal) (waitin
 		_ = json.Unmarshal(r["version"], &version)
 		st := str(r, "status")
 		rv := requestView{ID: str(r, "_id"), Title: str(r, "title"), Shown: str(r, "shown"), Status: statusNames[st], Note: str(r, "note"), Version: int64(version)}
+		rv.Posts, rv.Draft, rv.Page = preview(r)
 		if st == "waiting" {
 			switch mine[rv.ID+"@"+strconv.FormatInt(rv.Version, 10)] {
 			case "approve":

@@ -7,9 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"os"
-	"path"
-	"path/filepath"
 	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features/cognition"
@@ -27,8 +24,6 @@ const ImagesID = "social.images"
 // MaxImageBytes is the largest image the node reads; the network may take
 // less, and refuses the post as invalid.
 const MaxImageBytes = 16 << 20
-
-var contentTypes = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
 
 // Contribute registers the nodes; root gives the knowledge base's root,
 // where Volumes are, and may return "" (no Volumes).
@@ -65,39 +60,15 @@ func Contribute(reg *extensions.Registry, root func() string) {
 				r = root()
 			}
 			for i, f := range files {
-				name := path.Base(f.Path)
-				ct := contentTypes[strings.ToLower(path.Ext(f.Path))]
-				if ct == "" {
-					return fail("image %d, %s, is not a PNG, JPEG, GIF or WebP file", i+1, name)
-				}
-				clean := path.Clean("/" + f.Path)
-				if f.VolumeID == "" || clean == "/" || r == "" {
-					return fail("image %d cannot be found", i+1)
-				}
-				if !docs.MayUse(x.Context(), x.Principal, f.VolumeID, "read") {
-					return fail("you may not read the Volume image %d is in", i+1)
-				}
-				dir, err := docs.VolumeDir(r, x.Principal, f.VolumeID)
+				im, err := ReadImage(x.Context(), r, x.Principal, f)
 				if err != nil {
-					return fail("image %d cannot be found: %v", i+1, err)
-				}
-				file := filepath.Join(dir, filepath.FromSlash(clean))
-				st, err := os.Stat(file)
-				if err != nil || st.IsDir() {
-					return fail("image %d, %s, cannot be found", i+1, name)
-				}
-				if st.Size() > MaxImageBytes {
-					return fail("image %d, %s, is %d bytes; at most %d", i+1, name, st.Size(), MaxImageBytes)
-				}
-				b, err := os.ReadFile(file)
-				if err != nil {
-					return fail("image %d, %s, cannot be read", i+1, name)
+					return fail("image %d%s", i+1, err)
 				}
 				alt := ""
 				if i < len(alts) {
 					alt = strings.TrimSpace(alts[i])
 				}
-				out = append(out, social.Image{Name: name, ContentType: ct, Data: base64.StdEncoding.EncodeToString(b), Alt: alt})
+				out = append(out, social.Image{Name: im.Name, ContentType: im.ContentType, Data: base64.StdEncoding.EncodeToString(im.Bytes), Alt: alt})
 			}
 			var images []any
 			raw, _ = json.Marshal(out)
@@ -105,4 +76,5 @@ func Contribute(reg *extensions.Registry, root func() string) {
 			return cognition.Values{"images": images, "problem": ""}, "", nil
 		},
 	})
+	contributeShown(reg, root)
 }

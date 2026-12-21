@@ -50,6 +50,8 @@ func init() {
 						}
 						return c.Account, true
 					},
+					// the posts' images and pages asked about (forge 66c-4)
+					Root: func() string { return env.Knowledge().Root },
 					// a client's people download and connect from the space's cards (forge 66g-3)
 					Guest: func(r *http.Request) (foundation.Principal, error) {
 						if env.Identity == nil {

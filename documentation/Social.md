@@ -85,3 +85,7 @@ Test against `linkedin/linkedinsim`, written from LinkedIn's references (the bea
 - Errors: 401 `auth`; 402 (the app's credits spent) `rateLimited`, not retryable; 403 `auth` but for duplicates; 429 `rateLimited` until `x-rate-limit-reset`; the rest as `social.StatusError`.
 
 Test against `x/xsim`, written from X's references (the bearer token, 280 weighted, 1 to 4 uploaded media ids, duplicates refused, at most 100 ids, `non_public_metrics` only for the account's own posts; `Engage`, `SetFollowers`, `AddPost`, `Expire`, `Broke`, `Fail`). A real run waits for Dec 15 and an X app with credits.
+
+## Changed in forge 66c-4: posts as shown
+
+*Posts as shown* (`social.postsShown`) gives a content item's or a social post's posts as an approver should see them, each image read as the run's principal and hashed (`{post, network, text, images: [{volumeId, path, name, alt, hash}]}`), so a request can keep what was asked and tell when it changed (`Approvals.md` › *Changed in forge 66c-4*). `nodes.ReadImage` is the one way to read a post's image, shared by *Social images* and the approvals routes.

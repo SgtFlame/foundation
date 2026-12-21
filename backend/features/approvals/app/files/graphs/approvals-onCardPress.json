@@ -1,0 +1,511 @@
+{
+  "id": "approvals-onCardPress",
+  "name": "A chat button was pressed",
+  "description": "Decides for the person whose linked chat account pressed a button of a request's card in an outside chat channel (forge 66c-4), as the app, as approvals.request.decide would for them: card:approvals:approve:\u003crequest\u003e, card:approvals:changes:\u003crequest\u003e or card:approvals:all:\u003cgroup\u003e. Only an approver of the request decides it, and only while it waits: each decision is an apprDecision by them on the request's version, at the id their own press in Axiom would have, which onDecision folds in. The reply says what happened, for the bot to post in the thread, where a request for changes asks what should change.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusCardPress",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "what",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let p = split(string(record?.action ?? \"\"), \":\");\nlen(p) == 4 \u0026\u0026 p[0] == \"card\" \u0026\u0026 p[1] == \"approvals\" \u0026\u0026 p[2] in [\"approve\", \"changes\", \"all\"] \u0026\u0026 string(record?.status ?? \"\") == \"pending\" ? {ours: true, verb: p[2], id: p[3]} : {ours: false, verb: \"\", id: \"none\"}"
+      }
+    },
+    {
+      "id": "ours",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "what.ours"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "rq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprRequest\", where: what.verb == \"all\" ? {group: what.id} : {_id: what.id}, limit: 100}"
+      }
+    },
+    {
+      "id": "reqs",
+      "type": "records.query",
+      "title": "The requests it is about",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "dq",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"apprDecision\", where: {by: string(record?.user ?? \"none\")}, filter: {field: \"request\", op: \"in\", value: map(rows ?? [], string(#._id))}, limit: 200}"
+      }
+    },
+    {
+      "id": "decs",
+      "type": "records.query",
+      "title": "What they decided on them before",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let u = string(record?.user ?? \"\");\nlet who = string(record?.name ?? \"Someone\");\nlet rs = sortBy(rows ?? [], string(#._createdAt ?? \"\"));\nlet mine = filter(rs, u in map(#.approvers ?? [], string(#)));\nlet open = filter(mine, string(#.status ?? \"\") == \"waiting\" \u0026\u0026 !(u in map(#.approvedBy ?? [], string(#))));\nlet made = map(decisions ?? [], string(#._id));\nlet verdict = what.verb == \"changes\" ? \"changes\" : \"approve\";\nlet quoted = join(map(open, \"“\" + string(#.title ?? \"\") + \"”\"), \", \");\nlet theirs = len(mine) == 0 ? nil : mine[0];\nlet others = any(open, let r = #; string(r.rule ?? \"any\") == \"all\" \u0026\u0026 any(r.approvers ?? [], string(#) != u \u0026\u0026 !(string(#) in (r.approvedBy ?? []))));\nlet states = {approved: \"it is already approved\", changes: \"changes were already asked for\", stale: \"it changed since it was asked, so it has to be asked again\", withdrawn: \"it was withdrawn\", waiting: \"you already approved it\"};\n{make: map(filter(open, !(string(#._id) + \"-\" + u + \"-\" + string(int(#.version ?? 0)) in made)),\n   ({id: string(#._id) + \"-\" + u + \"-\" + string(int(#.version ?? 0)),\n    args: {entity: \"apprDecision\", values: {request: string(#._id), by: u, verdict: verdict, version: int(#.version ?? 0),\n      comment: verdict == \"changes\" ? \"Asked for in chat: see the card's thread.\" : nil,\n      audience: flatten([[string(#.requestedBy ?? \"\")], map(#.approvers ?? [], string(#))])}}})),\n reply: len(rs) == 0 ? \"That request is gone, so nothing was decided.\" :\n   theirs == nil ? who + \", you were not asked to approve this, so nothing was decided.\" :\n   len(open) == 0 ? who + \", nothing was decided: \" + (len(mine) \u003e 1 ? \"none of these waits for you any more.\" : (states[string(theirs.status ?? \"\")] ?? \"it no longer waits\") + \".\") :\n   verdict == \"changes\" ? who + \" asked for changes to \" + quoted + \". Reply in this thread to say what should change.\" :\n   who + \" approved \" + quoted + \".\" + (others ? \" It still waits for the other approvers.\" : \"\")}"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.make"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "title": "Each request they decide",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "did",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "item.id"
+      }
+    },
+    {
+      "id": "dargs",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "item.args"
+      }
+    },
+    {
+      "id": "decide",
+      "type": "live.sendCommand",
+      "title": "Their decision",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "doneArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusCardPress\", set: {status: \"done\", reply: plan.reply}}"
+      }
+    },
+    {
+      "id": "done",
+      "type": "live.sendCommand",
+      "title": "Answer the press",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "failDone",
+      "type": "jobs.fail",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "what",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "what",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ours",
+        "pin": "what"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ours",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "what",
+        "pin": "value"
+      },
+      "to": {
+        "node": "rq",
+        "pin": "what"
+      }
+    },
+    {
+      "from": {
+        "node": "rq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "reqs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "reqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "dq",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "dq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "what",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "what"
+      }
+    },
+    {
+      "from": {
+        "node": "reqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "decs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "decisions"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "list",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "did",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "dargs",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "did",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "dargs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "decide",
+        "pin": "message"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "done",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "doneArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "done",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failDone",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "done",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failDone",
+        "pin": "message"
+      }
+    }
+  ]
+}

@@ -58,6 +58,8 @@ type fixture struct {
 	// started the hand-off sign-ins started (connection, return, nonce).
 	signedIn map[string]string
 	started  [][3]string
+	// root is the knowledge base's
+	root string
 }
 
 func args() features.ServiceArgs {
@@ -71,7 +73,7 @@ func setup(t *testing.T) *fixture {
 	var deps data.Deps
 	entities.Contribute(reg, func() entities.Deps { return entityDeps })
 	data.Contribute(reg, func() data.Deps { return deps })
-	f := &fixture{t: t, now: time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)}
+	f := &fixture{t: t, root: t.TempDir(), now: time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)}
 	// A stand-in for the approvals app's command: it notes what it gets
 	live.Projectors.Register(reg, live.Projector{Descriptor: extensions.Descriptor{ID: "test.review"}, Title: "Decisions", Area: live.AppArea("test"),
 		Fold: func(fd live.Fold) (json.RawMessage, error) { return json.RawMessage(`{}`), nil }})
@@ -128,7 +130,7 @@ func setup(t *testing.T) *fixture {
 func (f *fixture) serve() *httptest.Server {
 	router := gin.New()
 	public.Register(router, func() public.Deps {
-		return public.Deps{Records: *f.deps, JetStream: func(context.Context, uint64) (jetstream.JetStream, error) { return f.js, nil },
+		return public.Deps{Records: *f.deps, Root: func() string { return f.root }, JetStream: func(context.Context, uint64) (jetstream.JetStream, error) { return f.js, nil },
 			Now: func() time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f.now },
 			Send: func(_ context.Context, l public.Link, to, code string) error {
 				if to != "priya@beanthere.example" || l.By != 1 || l.Connection != "4242" {
