@@ -2298,3 +2298,7 @@ Two primitives for forge's run view: `mui.busDiagram` (a machine with its contai
 ### Forge 099-021: any agent in a channel, workflows joining theirs (2026-12-21)
 
 `nexus.channel.addAgent` adds any agent whoever adds it may run (a workflow's, not only a `nexusAgent`), and `onMember` grants it *Channel agent* on the same check; *May use agent* gained `user` (for an app's trigger) and `name`. Publishing a workflow adds it to the channels its *Post a message* steps name, as the publisher ([Nexus.md](../Nexus.md), [Workflows.md](../Workflows.md) › *Changed in forge 099-021*). Later parts: to put an agent in a channel, send `nexus.channel.addAgent` as a person who may run it, never a hand-made `nexusMember`.
+
+### Forge 099-022: a person passes their own role to their agent (2026-12-21)
+
+`Policy.MayGrantAgent`: a person grants an agent they made an app role they hold themselves, on the same resource, without `grant.write`; *Grant role* and *Revoke role* use it, so a Marketer's published sequence runs with the roles she holds ([RBAC.md](../RBAC.md) › *Changed in forge 099-022*). Later parts: grant an agent through *Grant role* (or `MayGrantAgent`), never by calling `MayGrant` directly, so a creator may pass their roles on.
