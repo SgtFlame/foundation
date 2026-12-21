@@ -70,6 +70,7 @@ const (
 	EntityDmAsk         = "nexusDmAsk"         // forge 68k-1: a direct conversation asked for in a space
 	EntityLessonSection = "nexusLessonSection" // forge 170j-2: a section of a lessons channel
 	EntityLessonDone    = "nexusLessonDone"    // forge 170j-2: one reader's mark that they finished a lesson
+	EntityLessonDraft   = "nexusLessonDraft"   // forge 170j-7: a lesson's working copy, written together by its leads
 )
 
 //go:embed app

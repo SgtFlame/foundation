@@ -36,7 +36,8 @@
     "nexusDmAsk",
     "nexusChange",
     "nexusLessonSection",
-    "nexusLessonDone"
+    "nexusLessonDone",
+    "nexusLessonDraft"
   ],
   "commands": [
     {
@@ -569,7 +570,21 @@
       "graph": "cmd-nexus-lesson-publish",
       "action": "entity:nexusMessage.update",
       "title": "Publish a lesson",
-      "description": "Publishes the target lesson (args.publish true, the default), so everyone who reads the channel reads it, or takes it back to a draft (false) (forge 170j-2). Only the channel's owner, its space's moderators or a tenant administrator."
+      "description": "Publishes the target lesson (args.publish true, the default), so everyone who reads the channel reads it, or takes it back to a draft (false) (forge 170j-2); publishing takes its unpublished working copy along (forge 170j-7). Only the channel's owner, its space's moderators or a tenant administrator."
+    },
+    {
+      "type": "lesson.publishChanges",
+      "graph": "cmd-nexus-lesson-publishChanges",
+      "action": "entity:nexusMessage.update",
+      "title": "Publish a lesson's changes",
+      "description": "Publishes the target lesson's working copy (forge 170j-7): the article its leads wrote together replaces the lesson's, keeping one nexusPostVersion per publish; an unpublished lesson just takes it. Refused when there are no unpublished changes. Its author, the channel's owner, its space's moderators or a tenant administrator."
+    },
+    {
+      "type": "lessonDraft.save",
+      "graph": "cmd-nexus-lessonDraft-save",
+      "action": "entity:nexusLessonDraft.update",
+      "title": "Save a lesson's working copy",
+      "description": "Saves a lesson's working copy (forge 170j-7), its target the lesson's id; sent only by the app when the lesson's room's writer saves: args.content, text, by, changed, channel, space, author, owner."
     },
     {
       "type": "lesson.done",
@@ -628,7 +643,14 @@
       "name": "lessons",
       "graph": "qry-nexus-lessons",
       "title": "A lessons channel",
-      "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, minutes, draft, done, replies, author, doneCount (leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
+      "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, minutes, draft, done, replies, author, doneCount and changes (leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
+      "guests": true
+    },
+    {
+      "name": "lessonEdit",
+      "graph": "qry-nexus-lessonEdit",
+      "title": "Editing a lesson",
+      "description": "Whether the caller may write a lesson's article and its working copy's state (forge 170j-7), params {lesson}: {found, lead, draft, changes, by, at}, kept current; a reader gets {found, lead: false}.",
       "guests": true
     }
   ],
@@ -682,7 +704,8 @@
         "entity:nexusDmAsk.*",
         "entity:nexusChange.*",
         "entity:nexusLessonSection.*",
-        "entity:nexusLessonDone.*"
+        "entity:nexusLessonDone.*",
+        "entity:nexusLessonDraft.*"
       ]
     },
     {
@@ -777,7 +800,9 @@
         "entity:nexusLessonSection.delete",
         "entity:nexusLessonDone.read",
         "entity:nexusLessonDone.create",
-        "entity:nexusLessonDone.delete"
+        "entity:nexusLessonDone.delete",
+        "entity:nexusLessonDraft.read",
+        "entity:nexusLessonDraft.update"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -804,7 +829,8 @@
         "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
         "nexusDmAsk": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
         "nexusLessonSection": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
-        "nexusLessonDone": "string(record.user ?? '') == principal.user"
+        "nexusLessonDone": "string(record.user ?? '') == principal.user",
+        "nexusLessonDraft": "string(record.channel ?? '') != ''"
       }
     },
     {
@@ -827,7 +853,8 @@
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
         "entity:nexusDocSeen.update",
-        "entity:nexusLessonSection.read"
+        "entity:nexusLessonSection.read",
+        "entity:nexusLessonDraft.read"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
@@ -842,7 +869,8 @@
         "nexusTopicMark": "principal.hasRole('member', record.channel)",
         "nexusModAction": "principal.hasRole('member', record.channel)",
         "nexusDocSeen": "string(record.user) == principal.user",
-        "nexusLessonSection": "principal.hasRole('member', record.channel)"
+        "nexusLessonSection": "principal.hasRole('member', record.channel)",
+        "nexusLessonDraft": "principal.hasRole('member', record.channel)"
       },
       "guests": true
     },
@@ -981,7 +1009,9 @@
         "entity:nexusLessonSection.delete",
         "entity:nexusLessonDone.read",
         "entity:nexusLessonDone.create",
-        "entity:nexusLessonDone.delete"
+        "entity:nexusLessonDone.delete",
+        "entity:nexusLessonDraft.read",
+        "entity:nexusLessonDraft.update"
       ],
       "rowRules": {
         "nexusChannel": "principal.hasRole('channelGuest', record._id)",
@@ -1000,7 +1030,8 @@
         "nexusDocSeen": "string(record.user) == principal.user",
         "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
         "nexusLessonSection": "principal.hasRole('channelGuest', record.channel)",
-        "nexusLessonDone": "string(record.user ?? '') == principal.user"
+        "nexusLessonDone": "string(record.user ?? '') == principal.user",
+        "nexusLessonDraft": "principal.hasRole('channelGuest', record.channel)"
       },
       "guests": true
     }

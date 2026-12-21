@@ -1,0 +1,85 @@
+{
+  "name": "Lesson working copy",
+  "description": "A lesson's article as its leads are writing it together (forge 170j-7): its id is the lesson's; the lesson's room (nexusDoc {lesson}) saves into it as people type, through nexus.lessonDraft.save, sent only by the app (its leads may change it too, as they do by typing); nexus.lesson.publishChanges (and publishing an unpublished lesson) copies it into the lesson. Read only by whoever may change the lesson: its author, the channel's owner, its space's moderators and tenant administrators; readers see only the published lesson.",
+  "owner": "app:nexus",
+  "titleField": "lesson",
+  "fields": [
+    {
+      "id": "lesson",
+      "name": "Lesson",
+      "type": "text",
+      "required": true,
+      "description": "The lesson, a nexusMessage of a lessons channel"
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "required": true,
+      "description": "The lesson's lessons channel"
+    },
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The channel's space, whose moderators read and write it"
+    },
+    {
+      "id": "author",
+      "name": "Author",
+      "type": "text",
+      "description": "The lesson's author, who reads and writes it"
+    },
+    {
+      "id": "owner",
+      "name": "Channel owner",
+      "type": "text",
+      "description": "The channel's owner when it was last saved, who reads and writes it"
+    },
+    {
+      "id": "body",
+      "name": "Article",
+      "type": "richText",
+      "description": "The article as it is being written, a ProseMirror document"
+    },
+    {
+      "id": "text",
+      "name": "Markdown",
+      "type": "markdown",
+      "description": "The article's Markdown, which the lesson's text becomes on publishing"
+    },
+    {
+      "id": "changed",
+      "name": "Unpublished changes",
+      "type": "bool",
+      "default": false,
+      "description": "Whether it differs from the published article, worked out by each save; publishing clears it"
+    },
+    {
+      "id": "by",
+      "name": "Last written by",
+      "type": "text",
+      "description": "The user id of whoever's typing it last saved"
+    },
+    {
+      "id": "at",
+      "name": "Last written",
+      "type": "text",
+      "description": "When it was last saved, in UTC"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_channel",
+      "fields": [
+        "channel"
+      ]
+    }
+  ],
+  "access": {
+    "read": "principal.kind != 'user' || string(record.author ?? '') == principal.user || string(record.owner ?? '') == principal.user || (string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || (!(principal.guest ?? false) && (principal.hasRole('admin', 'tenant') || (principal.owner ?? false) || principal.holdsRole('role:5') || principal.holdsRole('role:6')))",
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind != 'user' || string(record.author ?? '') == principal.user || string(record.owner ?? '') == principal.user || (string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || (!(principal.guest ?? false) && (principal.hasRole('admin', 'tenant') || (principal.owner ?? false) || principal.holdsRole('role:5') || principal.holdsRole('role:6')))",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

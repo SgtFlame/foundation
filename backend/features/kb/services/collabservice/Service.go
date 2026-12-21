@@ -32,7 +32,9 @@ type Service interface {
 	// RestoreDoc replaces a rich-text document of a kind with an earlier
 	// one (forge 35b-4: restoring a docs page's version), through its
 	// room's writer while it is open, so everyone sees it at once, else in
-	// its file. Go-only (the Restore version node).
+	// its file; a rich-text document of another kind (forge 170j-7) by its
+	// own Save when no room is open. Go-only (the Restore version and
+	// Restore document nodes).
 	RestoreDoc(args RestoreDocArgs) RestoreDocResponse
 }
 
