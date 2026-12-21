@@ -379,3 +379,5 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **Lesson articles** (forge 170j-7, `documentation/Nexus.md` › *Changed in forge 170j-7*): a lesson's article is written only in its `nexusDoc` `{lesson}` room, whose working copy (`nexusLessonDraft`) only its leads read, and reaches readers only by `nexus.lesson.publishChanges` (or `publish` for a draft); put a whole document back into any kind's open room with `collabservice.RestoreDoc` or *Restore document* (`collab.restore`).
+
+**Cards in bridged channels** (forge 66c-4, `documentation/Nexus.md` › *Changed in forge 66c-4*): what a record card says and offers in an outside chat is its app's `nexusCardOut` (id the message's), and a press comes back only as a `nexusCardPress` of the linked person, which the app decides on after checking their rights; offer a button only when the chat shows everything it decides on. A request to approve keeps each network's post and image hashes (`social.postsShown`): show an image asked about only through the approvals routes, which refuse one replaced since.
