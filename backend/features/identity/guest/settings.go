@@ -52,11 +52,11 @@ func Contribute(reg *extensions.Registry) {
 	config.Sections.Register(reg, config.Section{
 		Descriptor:  extensions.Descriptor{ID: GuestSectionID, Order: 121, Source: "identity"},
 		Title:       "Guest hosts",
-		Description: "Where guests sign in (forge 68b-1): the hosts of the guest client, such as chat.tryaxiomai.com, the first being where invitation links point, and the name and logo its sign-in page shows. Guests sign in only on these hosts, and members never there.",
+		Description: "Where guests sign in (forge 68b-1): the hosts of the guest client, such as chat.trafnoai.com, the first being where invitation links point, and the name and logo its sign-in page shows. Guests sign in only on these hosts, and members never there.",
 		Category:    []string{"System", "Guests"},
 		Scopes:      []string{"app"},
 		Schema:      json.RawMessage(hostsSchema),
-		Defaults:    json.RawMessage(`{"hosts": ["chat.tryaxiomai.com"], "brand": {"name": "Axiom", "logo": ""}}`),
+		Defaults:    json.RawMessage(`{"hosts": ["chat.trafnoai.com"], "brand": {"name": "Axiom", "logo": ""}}`),
 		Version:     1,
 	})
 }
@@ -74,7 +74,7 @@ const mailSchema = `{
 const hostsSchema = `{
   "type": "object",
   "properties": {
-    "hosts": {"type": "array", "title": "Guest hosts", "description": "Host names, such as chat.tryaxiomai.com; the first is where links point", "items": {"type": "string"}},
+    "hosts": {"type": "array", "title": "Guest hosts", "description": "Host names, such as chat.trafnoai.com; the first is where links point", "items": {"type": "string"}},
     "brand": {"type": "object", "title": "Brand", "properties": {
       "name": {"type": "string", "title": "Name"},
       "logo": {"type": "string", "title": "Logo address"}
