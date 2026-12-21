@@ -1,0 +1,3 @@
+### Forge 68h-1: the guest host (2026-12-21)
+
+`identity.guest`'s default host is `chat.trafnoai.com` (Tony, 2026-12-21: `tryaxiomai.com` is for outreach), an invite's pages opened off the guest hosts redirect to the first one (`nexus/public` `toGuestHost`), and `scripts/package.sh --guest-ui DIR` puts a second built client under `/usr/share/axiom/guest` in the web UI package, which forge's release fills with its guest client and its deploy scripts serve as the guest site ([MultiTenant.md](../MultiTenant.md) › guest hosts). Later parts: a public route outside `/api/v1` needs a location in forge's nginx sites too (`scripts/deploy/host/lib.sh`), or production answers it with the client.

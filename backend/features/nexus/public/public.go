@@ -33,6 +33,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	formspublic "github.com/SgtFlame/foundation/backend/features/forms/public"
+	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/identity/guest"
 	"github.com/SgtFlame/foundation/backend/features/identity/services/tenantservice"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
@@ -332,7 +333,7 @@ type pageData struct {
 // codePage asks for an open invite's code, or forwards a code to its
 // invite's page.
 func codePage(c *gin.Context, d Deps) {
-	if !guest.OnHost(c) {
+	if toGuestHost(c) || !guest.OnHost(c) {
 		return
 	}
 	ctx := c.Request.Context()
@@ -353,7 +354,7 @@ func codePage(c *gin.Context, d Deps) {
 
 // joinPage shows the space and asks for the email address.
 func joinPage(c *gin.Context, d Deps) {
-	if !guest.OnHost(c) {
+	if toGuestHost(c) || !guest.OnHost(c) {
 		return
 	}
 	ctx := c.Request.Context()
@@ -372,6 +373,21 @@ func joinPage(c *gin.Context, d Deps) {
 		pd.Tenant = d.TenantName(ctx, inv.Tenant)
 	}
 	render(c, http.StatusOK, "join.html", pd)
+}
+
+// toGuestHost (forge 68h-1) sends an invite opened on another host, such as
+// the workbench's, to the same address on the first guest host, reporting
+// whether it did. Joining happens only on a guest host.
+func toGuestHost(c *gin.Context) bool {
+	if identity.OnGuestHost(c.Request) {
+		return false
+	}
+	hosts := identity.GuestHosts(c.Request.Context())
+	if len(hosts) == 0 {
+		return false
+	}
+	c.Redirect(http.StatusFound, "https://"+hosts[0]+c.Request.URL.RequestURI())
+	return true
 }
 
 // Card is what the guest client's join page shows of an invite (forge

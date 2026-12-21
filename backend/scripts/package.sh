@@ -19,13 +19,16 @@
 #
 #   scripts/package.sh 1.4.0 --only ui --ui ../frontend/example/dist --ui-name axiom-ui
 #
+# --guest-ui DIR (forge 68h-1) adds a second built client to that package,
+# under /usr/share/axiom/guest, for the guest host's site.
+#
 # Built-in scripts (forge 23e-4a) go into the server package with
 # --scripts DIR: its scripts.json and the files it names, under
 # /usr/share/<server name>/infra-scripts, which serve's --infra-scripts
 # keeps as the root tenant's infraScript records.
 #
 # Options: --out DIR, --axiomd BIN, --server BIN, --server-name NAME, --scripts DIR,
-# --ui DIR, --ui-name NAME (default axiom-ui), --arch ARCH (dpkg's own by
+# --ui DIR, --guest-ui DIR, --ui-name NAME (default axiom-ui), --arch ARCH (dpkg's own by
 # default), --only axiomd|server|ui (without --only: axiomd and server, and
 # the UI when --ui is given).
 set -euo pipefail
@@ -35,7 +38,7 @@ die() { echo "package.sh: $*" >&2; exit 1; }
 version=${1:-}
 [[ "$version" =~ ^[0-9][A-Za-z0-9.+~-]*$ ]] || die "usage: package.sh <version> [options] (a Debian version starting with a digit)"
 shift
-out=out/packages axiomd=out/axiomd server=out/cli server_name=axiom-server only="" ui="" ui_name=axiom-ui scripts=""
+out=out/packages axiomd=out/axiomd server=out/cli server_name=axiom-server only="" ui="" guest_ui="" ui_name=axiom-ui scripts=""
 arch=$(dpkg --print-architecture 2>/dev/null || echo amd64)
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -44,6 +47,7 @@ while [[ $# -gt 0 ]]; do
     --server) server=$2; shift 2 ;;
     --server-name) server_name=$2; shift 2 ;;
     --ui) ui=$2; shift 2 ;;
+    --guest-ui) guest_ui=$2; shift 2 ;;
     --scripts) scripts=$2; shift 2 ;;
     --ui-name) ui_name=$2; shift 2 ;;
     --arch) arch=$2; shift 2 ;;
@@ -54,6 +58,7 @@ done
 [[ "$server_name" =~ ^[a-z0-9][a-z0-9.+-]+$ ]] || die "$server_name is not a package name"
 [[ "$ui_name" =~ ^[a-z0-9][a-z0-9.+-]+$ ]] || die "$ui_name is not a package name"
 [[ "$only" != ui || -n "$ui" ]] || die "--only ui needs --ui DIR"
+[[ -z "$guest_ui" || -f "$guest_ui/index.html" ]] || die "$guest_ui has no index.html (yarn build)"
 command -v dpkg-deb >/dev/null || die "dpkg-deb is needed"
 if [[ -n "$scripts" ]]; then
   [[ -f "$scripts/scripts.json" ]] || die "$scripts has no scripts.json"
@@ -73,6 +78,12 @@ build() {
     [[ -f "$bin/index.html" ]] || die "$bin has no index.html (yarn build)"
     mkdir -p "$root$dest"
     cp -R "$bin"/. "$root$dest"/
+    if [[ -n "$guest_ui" && "$name" == "$ui_name" ]]; then
+      mkdir -p "$root/usr/share/axiom/guest"
+      cp -R "$guest_ui"/. "$root/usr/share/axiom/guest"/
+      find "$root/usr/share/axiom/guest" -type d -exec chmod 0755 {} +
+      find "$root/usr/share/axiom/guest" -type f -exec chmod 0644 {} +
+    fi
     find "$root$dest" -type d -exec chmod 0755 {} +
     find "$root$dest" -type f -exec chmod 0644 {} +
   else

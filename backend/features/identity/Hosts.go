@@ -9,7 +9,7 @@ import (
 )
 
 // Guest hosts (forge 68b-1): the hosts where guests sign in, such as
-// chat.tryaxiomai.com, from the identity.guest settings. Each host has one
+// chat.trafnoai.com, from the identity.guest settings. Each host has one
 // kind of session: guests sign in only on a guest host and members never
 // there. Until SetGuestHosts is called there are none.
 var guestHosts atomic.Pointer[func(context.Context) []string]
