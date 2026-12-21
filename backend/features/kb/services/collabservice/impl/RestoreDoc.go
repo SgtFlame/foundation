@@ -16,7 +16,10 @@ import (
 // an earlier one (forge 35b-4): through the file's room's writer while
 // someone has it open (editors/richtext/content.ts updates the shared
 // fragment to it, so later edits by anyone stay theirs), else in the file,
-// as RestoreDoc's caller, who must be able to write it.
+// as RestoreDoc's caller, who must be able to write it. A rich-text
+// document of another kind (forge 170j-7: a Nexus lesson's working copy)
+// is restored the same way, through its room or, while none is open, by
+// its own Save.
 func (s *service) RestoreDoc(args collabservice.RestoreDocArgs) collabservice.RestoreDocResponse {
 	sa := args.ServiceArgs
 	fail := func(f *features.ServiceResponse) collabservice.RestoreDocResponse {
@@ -39,7 +42,7 @@ func (s *service) RestoreDoc(args collabservice.RestoreDocArgs) collabservice.Re
 		return fail(failed)
 	}
 	fd, isFile := d.(collabservice.FileDocument)
-	if !isFile || fd.FileType() != "document" {
+	if isFile && fd.FileType() != "document" {
 		return fail(sa.Fail(http.StatusBadRequest, log.Code("not_a_document").Errorf("%s cannot be restored", d.Name())))
 	}
 	readOnly, failed := d.Access(sa)
@@ -59,6 +62,9 @@ func (s *service) RestoreDoc(args collabservice.RestoreDocArgs) collabservice.Re
 			return fail(sa.Fail(http.StatusInternalServerError, log.Wrap(err)))
 		}
 		raw, _ = json.Marshal(map[string]json.RawMessage{"format": json.RawMessage(`1`), "doc": docRaw})
+	}
+	if !isFile {
+		return s.restoreOther(sa, d, raw)
 	}
 	file := fd.File()
 
@@ -89,7 +95,38 @@ func (s *service) RestoreDoc(args collabservice.RestoreDocArgs) collabservice.Re
 		return collabservice.RestoreDocResponse{Common: features.OK()}
 	}
 	s.mu.Unlock()
+	return s.restoreLive(sa, d, r, raw)
+}
 
+// restoreOther restores a document of a kind that is not a file: through
+// its room while it is open, else by its Save as the caller.
+func (s *service) restoreOther(sa features.ServiceArgs, d collabservice.Document, raw json.RawMessage) collabservice.RestoreDocResponse {
+	doc := otherDoc{d: d}
+	s.mu.Lock()
+	r := s.byPath[doc.key()]
+	if r != nil && r.empty() {
+		delete(s.rooms, r.id)
+		delete(s.byPath, doc.key())
+		r.drop()
+		r = nil
+	}
+	if r == nil {
+		// Holding the lock keeps a room from opening on it meanwhile
+		defer s.mu.Unlock()
+		if err := d.Save(sa, string(raw)); err != nil {
+			return collabservice.RestoreDocResponse{Common: *sa.Fail(http.StatusConflict, log.Code("save_refused").Wrap(err))}
+		}
+		return collabservice.RestoreDocResponse{Common: features.OK()}
+	}
+	s.mu.Unlock()
+	return s.restoreLive(sa, d, r, raw)
+}
+
+// restoreLive has the room's writer put raw in place of the document.
+func (s *service) restoreLive(sa features.ServiceArgs, d collabservice.Document, r *room, raw json.RawMessage) collabservice.RestoreDocResponse {
+	fail := func(f *features.ServiceResponse) collabservice.RestoreDocResponse {
+		return collabservice.RestoreDocResponse{Common: *f}
+	}
 	id := strconv.FormatUint(features.NewTSID(), 10)
 	done, ok := r.sendRestore(id, raw, sa.Principal)
 	if !ok {

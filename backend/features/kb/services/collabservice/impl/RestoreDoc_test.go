@@ -109,3 +109,46 @@ func TestRestoreDoc(t *testing.T) {
 		t.Fatal("the room did not save")
 	}
 }
+
+// recordLike is a document that is not a file (forge 170j-7: a lesson's
+// working copy): user 7 changes it, user 9 reads it.
+type recordLike struct{ saved *[]string }
+
+func (d recordLike) Key() string                               { return "lesson:1" }
+func (d recordLike) Name() string                              { return "lesson 1" }
+func (d recordLike) Load(features.ServiceArgs) (string, error) { return "", nil }
+func (d recordLike) Save(_ features.ServiceArgs, text string) error {
+	*d.saved = append(*d.saved, text)
+	return nil
+}
+func (d recordLike) Access(args features.ServiceArgs) (bool, *features.ServiceResponse) {
+	return args.Principal.UserID != 7, nil
+}
+
+// A document of another kind is restored by its own Save while nobody has
+// it open, and refused to a reader (forge 170j-7).
+func TestRestoreOtherDoc(t *testing.T) {
+	var saved []string
+	kinds := func(kind string) (collabservice.DocumentKind, bool) {
+		return collabservice.DocumentKind{Open: func(features.ServiceArgs, json.RawMessage) (collabservice.Document, *features.ServiceResponse) {
+			return recordLike{saved: &saved}, nil
+		}}, kind == "lesson"
+	}
+	s := newService(WithRoot(t.TempDir()), WithGracePeriod(time.Hour), WithDocumentKinds(kinds))
+	as := func(user uint64) features.ServiceArgs {
+		return features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: features.LocalTenantID}}
+	}
+	restore := func(user uint64) collabservice.RestoreDocResponse {
+		return s.RestoreDoc(collabservice.RestoreDocArgs{ServiceArgs: as(user), Kind: "lesson", Ref: json.RawMessage(`{}`),
+			Doc: json.RawMessage(`{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Then."}]}]}`)})
+	}
+	if resp := restore(7); resp.Common.Code != 200 || resp.Live {
+		t.Fatalf("RestoreDoc = %+v", resp.Common)
+	}
+	if len(saved) != 1 || !strings.Contains(saved[0], `"format":1`) || !strings.Contains(saved[0], `"Then."`) {
+		t.Fatalf("saved %q", saved)
+	}
+	if resp := restore(9); resp.Common.Code != http.StatusForbidden || len(saved) != 1 {
+		t.Fatalf("a reader gave %+v", resp.Common)
+	}
+}

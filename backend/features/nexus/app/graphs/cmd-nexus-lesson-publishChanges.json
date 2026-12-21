@@ -1,0 +1,832 @@
+{
+  "id": "cmd-nexus-lesson-publishChanges",
+  "name": "nexus.lesson.publishChanges",
+  "description": "Publishes the target lesson's working copy (forge 170j-7): the article its leads wrote together in its room replaces the lesson's, keeping the article as it was as one nexusPostVersion (\u003cid\u003e-v\u003cn\u003e) per publish, not per keystroke; an unpublished lesson just takes it. Refused when there are no unpublished changes. Its author, the channel's owner, its space's moderators or a tenant administrator.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "lesson.publishChanges",
+    "title": "Publish a lesson's changes",
+    "description": "Publishes the target lesson's working copy (forge 170j-7): the article its leads wrote together in its room replaces the lesson's, keeping the article as it was as one nexusPostVersion (\u003cid\u003e-v\u003cn\u003e) per publish, not per keystroke; an unpublished lesson just takes it. Refused when there are no unpublished changes. Its author, the channel's owner, its space's moderators or a tenant administrator.",
+    "args": {
+      "type": "object",
+      "properties": {}
+    },
+    "area": "rec",
+    "targetType": "nexusMessage",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "let c = string(state?.channel ?? \"\"); c == \"\" ? \"none\" : c"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isAdmin",
+      "type": "authz.hasRole",
+      "title": "Holds Nexus administrator",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "role": "admin"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The caller's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "spcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") == \"\" ? \"none\" : string(chan.space)"
+      }
+    },
+    {
+      "id": "isMod",
+      "type": "authz.hasRole",
+      "title": "Moderates the channel's space",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "role": "spaceModerator"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "title": "The lessons channel",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "wc",
+      "type": "records.get",
+      "title": "The lesson's working copy",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusLessonDraft"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet mine = string(state?.author ?? \"\") != \"\" \u0026\u0026 string(state?.author ?? \"\") == me;\nlet unpub = state?.draft ?? false;\nlet text = trim(string(wc?.text ?? \"\"));\nlet n = int(state?.versions ?? 0) + 1;\nlet at = now().UTC().Format(\"2006-01-02T15:04:05Z07:00\");\n{problem: state == nil || string(state.lessonKind ?? \"\") == \"\" ? \"there is no lesson \" + target : state.deleted ?? false ? \"the lesson was removed\" : chanBad != \"\" ? chanBad : !lead \u0026\u0026 !mine ? \"its author, only the channel's owner, its space's moderators or a tenant administrator change a lesson\" : wc == nil || !(wc.changed ?? false) ? \"there are no unpublished changes\" : \"\",\n set: [{id: target, set: unpub ? {body: wc?.body, text: text == \"\" ? string(state?.subject ?? \"\") : text} : {body: wc?.body, text: text == \"\" ? string(state?.subject ?? \"\") : text, edited: true, editedAt: at, versions: n}}],\n versions: unpub ? [] : [{id: target + \"-v\" + string(n), values: {post: target, channel: state.channel, private: state.private ?? false, version: n, subject: state.subject, body: state.body, text: state.text, by: me, writtenAt: string(state.editedAt ?? state.createdAt ?? \"\")}}],\n clear: [{id: target, set: {changed: false}}]}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0List",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.set ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "The lesson",
+      "position": {
+        "x": 2720,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0Id",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0W",
+      "type": "records.update",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "w0V",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1List",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.versions ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1",
+      "type": "flow.forEach",
+      "title": "The version it was",
+      "position": {
+        "x": 3060,
+        "y": 400
+      }
+    },
+    {
+      "id": "w1Id",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w1W",
+      "type": "records.create",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusPostVersion"
+      }
+    },
+    {
+      "id": "w1V",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.values",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w2List",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 800
+      },
+      "config": {
+        "expr": "plan.clear ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w2",
+      "type": "flow.forEach",
+      "title": "The working copy, now published",
+      "position": {
+        "x": 3400,
+        "y": 600
+      }
+    },
+    {
+      "id": "w2Id",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w2W",
+      "type": "records.update",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusLessonDraft"
+      }
+    },
+    {
+      "id": "w2V",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAdmin",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spcId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMod",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "isAdmin",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "admin"
+      }
+    },
+    {
+      "from": {
+        "node": "isMod",
+        "pin": "has"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mod"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "roles"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0V",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0V",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w1W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1V",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1V",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1W",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "wc"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w2",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w2List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w2Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w2W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w2Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w2",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w2V",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w2V",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w2W",
+        "pin": "set"
+      }
+    }
+  ]
+}

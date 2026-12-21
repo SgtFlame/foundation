@@ -1,6 +1,7 @@
 // Package spacedocs is the collaboration room of a Nexus space's or
 // channel's document (forge 68r-1): the document kind nexusDoc, {space} or
-// {channel}. Whoever reads the space or channel joins its room; its
+// {channel}; and (forge 170j-7) of a lesson's article, {lesson}, which its
+// leads write together into its working copy (lessons.go). Whoever reads the space or channel joins its room; its
 // editors (the space's owner and moderators, a channel's owner and its
 // space's moderators, the Nexus administrators and the tenant's Owner, and
 // in the global tenant its Global spaces administrators) write, the rest
@@ -29,7 +30,7 @@ import (
 
 var log = logging.In("nexus").Tags("docs")
 
-// DocumentKind is the rooms' kind: {space} or {channel}.
+// DocumentKind is the rooms' kind: {space}, {channel} or {lesson}.
 const DocumentKind = "nexusDoc"
 
 const (
@@ -49,7 +50,7 @@ type Deps struct {
 func Contribute(reg *extensions.Registry, deps func() Deps) {
 	collabservice.DocumentKinds.Register(reg, collabservice.DocumentKind{
 		Descriptor:  extensions.Descriptor{ID: DocumentKind, Source: "nexus"},
-		Description: "A Nexus space's or channel's document (forge 68r-1): {space} or {channel}; read by whoever reads it, written by its owner and moderators. A forum has a blurb instead.",
+		Description: "A Nexus space's or channel's document (forge 68r-1): {space} or {channel}; read by whoever reads it, written by its owner and moderators. A forum has a blurb instead. Or a lesson's article (forge 170j-7), {lesson}: opened only by whoever may change the lesson, saved into its working copy, which nexus.lesson.publishChanges publishes.",
 		Open: func(args features.ServiceArgs, ref json.RawMessage) (collabservice.Document, *features.ServiceResponse) {
 			return Open(args, deps(), ref)
 		},
@@ -65,9 +66,12 @@ type doc struct {
 
 // Open opens the document ref names, {space} or {channel}, as args' principal reads it.
 func Open(args features.ServiceArgs, d Deps, raw json.RawMessage) (collabservice.Document, *features.ServiceResponse) {
-	var ref struct{ Space, Channel string }
-	if err := json.Unmarshal(raw, &ref); err != nil || (ref.Space == "") == (ref.Channel == "") {
-		return nil, args.Fail(http.StatusBadRequest, log.Code("bad_document").Errorf("a space's or channel's document is {space} or {channel}"))
+	var ref struct{ Space, Channel, Lesson string }
+	if err := json.Unmarshal(raw, &ref); err == nil && ref.Lesson != "" && ref.Space == "" && ref.Channel == "" {
+		return openLesson(args, d, ref.Lesson)
+	}
+	if err := json.Unmarshal(raw, &ref); err != nil || (ref.Space == "") == (ref.Channel == "") || ref.Lesson != "" {
+		return nil, args.Fail(http.StatusBadRequest, log.Code("bad_document").Errorf("a Nexus document is {space}, {channel} or {lesson}"))
 	}
 	x := &doc{deps: d, tenant: args.Principal.TenantID, entity: entitySpace, id: ref.Space}
 	if ref.Channel != "" {

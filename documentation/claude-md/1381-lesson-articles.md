@@ -1,0 +1,2 @@
+
+**Lesson articles** (forge 170j-7, `documentation/Nexus.md` › *Changed in forge 170j-7*): a lesson's article is written only in its `nexusDoc` `{lesson}` room, whose working copy (`nexusLessonDraft`) only its leads read, and reaches readers only by `nexus.lesson.publishChanges` (or `publish` for a draft); put a whole document back into any kind's open room with `collabservice.RestoreDoc` or *Restore document* (`collab.restore`).

@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-lesson-publish",
   "name": "nexus.lesson.publish",
-  "description": "Publishes the target lesson (args.publish true, the default), so everyone who reads the channel reads it, or takes it back to a draft (false) (forge 170j-2). Only the channel's owner, its space's moderators or a tenant administrator.",
+  "description": "Publishes the target lesson (args.publish true, the default), so everyone who reads the channel reads it, or takes it back to a draft (false) (forge 170j-2); publishing takes the lesson's unpublished working copy along as its article (forge 170j-7). Only the channel's owner, its space's moderators or a tenant administrator.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "lesson.publish",
     "title": "Publish a lesson",
-    "description": "Publishes the target lesson (args.publish true, the default), so everyone who reads the channel reads it, or takes it back to a draft (false) (forge 170j-2). Only the channel's owner, its space's moderators or a tenant administrator.",
+    "description": "Publishes the target lesson (args.publish true, the default), so everyone who reads the channel reads it, or takes it back to a draft (false) (forge 170j-2); publishing takes the lesson's unpublished working copy along as its article (forge 170j-7). Only the channel's owner, its space's moderators or a tenant administrator.",
     "args": {
       "type": "object",
       "properties": {
@@ -130,6 +130,18 @@
       }
     },
     {
+      "id": "wc",
+      "type": "records.get",
+      "title": "The lesson's working copy",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusLessonDraft"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -138,7 +150,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet pub = args.publish ?? true;\n{problem: state == nil || string(state.lessonKind ?? \"\") == \"\" ? \"there is no lesson \" + target : state.deleted ?? false ? \"the lesson was removed\" : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, its space's moderators or a tenant administrator publish lessons\" : \"\",\n set: (state?.draft ?? false) == !pub ? [] : [{id: target, set: {draft: !pub}}]}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet pub = args.publish ?? true;\n{problem: state == nil || string(state.lessonKind ?? \"\") == \"\" ? \"there is no lesson \" + target : state.deleted ?? false ? \"the lesson was removed\" : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, its space's moderators or a tenant administrator publish lessons\" : \"\",\n set: (state?.draft ?? false) == !pub ? [] : [{id: target, set: pub \u0026\u0026 (wc?.changed ?? false) ? {draft: false, body: wc.body, text: trim(string(wc.text ?? \"\")) == \"\" ? string(state?.subject ?? \"\") : trim(string(wc.text))} : {draft: !pub}}],\n clear: pub \u0026\u0026 (state?.draft ?? false) \u0026\u0026 (wc?.changed ?? false) ? [{id: target, set: {changed: false}}] : []}\n"
       }
     },
     {
@@ -231,6 +243,62 @@
       "position": {
         "x": 3060,
         "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1List",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "expr": "plan.clear ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w1",
+      "type": "flow.forEach",
+      "title": "The working copy, now published",
+      "position": {
+        "x": 3060,
+        "y": 400
+      }
+    },
+    {
+      "id": "w1Id",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w1W",
+      "type": "records.update",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusLessonDraft"
+      }
+    },
+    {
+      "id": "w1V",
+      "type": "data.expression",
+      "position": {
+        "x": 3400,
+        "y": 400
       },
       "config": {
         "expr": "item.set",
@@ -536,6 +604,106 @@
       },
       "to": {
         "node": "w0W",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "wc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "wc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "wc"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "completed"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w1W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w1Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w1",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w1V",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w1V",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w1W",
         "pin": "set"
       }
     }

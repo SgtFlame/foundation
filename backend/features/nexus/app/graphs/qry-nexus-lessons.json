@@ -1,14 +1,14 @@
 {
   "id": "qry-nexus-lessons",
   "name": "lessons",
-  "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, guide (a guided lesson's guide), minutes, draft, done, replies, author, doneCount (leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
+  "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, guide (a guided lesson's guide), minutes, draft, done, replies, author, doneCount (leads only), changes (whether its working copy has unpublished changes; leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
   "kind": "data.query",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "query": "lessons",
     "title": "A lessons channel",
-    "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, guide (a guided lesson's guide), minutes, draft, done, replies, author, doneCount (leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
+    "description": "A lessons channel's sections and lessons (forge 170j-2), params {channel}: {found, lead, sections: [{id, title, lessons: [{id, title, kind, guide (a guided lesson's guide), minutes, draft, done, replies, author, doneCount (leads only), changes (whether its working copy has unpublished changes; leads only)}], done, total}], done, total, next (the first published lesson the caller has not marked done)}, kept current; drafts only for the channel's owner, its space's moderators and tenant administrators.",
     "params": {
       "type": "object",
       "properties": {
@@ -201,6 +201,30 @@
       }
     },
     {
+      "id": "wq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {channel: cid}, limit: 1000}"
+      }
+    },
+    {
+      "id": "wcs",
+      "type": "records.query",
+      "title": "The working copies the caller may read",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusLessonDraft"
+      }
+    },
+    {
       "id": "out",
       "type": "data.expression",
       "position": {
@@ -209,7 +233,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" && !(guest ?? false) && ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" && (tadmin || (chan != nil && string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet doneIds = map(marks ?? [], string(#.lesson ?? \"\"));\nlet ls = sortBy(filter(msgs ?? [], string(#.lessonKind ?? \"\") != \"\" && !(#.deleted ?? false) && (!(#.draft ?? false) || lead || string(#.author ?? \"\") == me)), string(#.lessonRank ?? \"\"));\nlet ss = sortBy(filter(secs ?? [], string(#.space ?? \"\") == string(chan?.space ?? \"\")), string(#.rank ?? \"\"));\nlet sections = map(ss, let s = #; let mine = filter(ls, string(#.lessonSection ?? \"\") == string(s._id)); let pub = filter(mine, !(#.draft ?? false));\n  {id: string(s._id), title: string(s.title ?? \"\"), lessons: map(mine, let l = #; {id: string(l._id), title: string(l.subject ?? \"\"), kind: string(l.lessonKind ?? \"text\"), guide: string(l.lessonGuide ?? \"\"), minutes: int(l.lessonMinutes ?? 0), draft: l.draft ?? false, done: string(l._id) in doneIds, replies: int(l.replies ?? 0), author: string(l.author ?? \"\"), doneCount: lead ? int(l.doneCount ?? 0) : nil}), done: len(filter(pub, string(#._id) in doneIds)), total: len(pub)});\nlet order = flatten(map(sections, #.lessons));\nlet pubAll = filter(order, !#.draft);\nlet next = filter(pubAll, !#.done);\nchan == nil || string(chan.style ?? \"\") != \"lessons\" ? {found: false} :\n{found: true, lead: lead, name: string(chan.name ?? \"\"), sections: sections, done: len(filter(pubAll, #.done)), total: len(pubAll), next: len(next) > 0 ? next[0].id : \"\"}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet doneIds = map(marks ?? [], string(#.lesson ?? \"\"));\nlet changedIds = map(filter(wcs ?? [], #.changed ?? false), string(#._id));\nlet ls = sortBy(filter(msgs ?? [], string(#.lessonKind ?? \"\") != \"\" \u0026\u0026 !(#.deleted ?? false) \u0026\u0026 (!(#.draft ?? false) || lead || string(#.author ?? \"\") == me)), string(#.lessonRank ?? \"\"));\nlet ss = sortBy(filter(secs ?? [], string(#.space ?? \"\") == string(chan?.space ?? \"\")), string(#.rank ?? \"\"));\nlet sections = map(ss, let s = #; let mine = filter(ls, string(#.lessonSection ?? \"\") == string(s._id)); let pub = filter(mine, !(#.draft ?? false));\n  {id: string(s._id), title: string(s.title ?? \"\"), lessons: map(mine, let l = #; {id: string(l._id), title: string(l.subject ?? \"\"), kind: string(l.lessonKind ?? \"text\"), guide: string(l.lessonGuide ?? \"\"), minutes: int(l.lessonMinutes ?? 0), draft: l.draft ?? false, done: string(l._id) in doneIds, replies: int(l.replies ?? 0), author: string(l.author ?? \"\"), doneCount: lead ? int(l.doneCount ?? 0) : nil, changes: string(l._id) in changedIds}), done: len(filter(pub, string(#._id) in doneIds)), total: len(pub)});\nlet order = flatten(map(sections, #.lessons));\nlet pubAll = filter(order, !#.draft);\nlet next = filter(pubAll, !#.done);\nchan == nil || string(chan.style ?? \"\") != \"lessons\" ? {found: false} :\n{found: true, lead: lead, name: string(chan.name ?? \"\"), sections: sections, done: len(filter(pubAll, #.done)), total: len(pubAll), next: len(next) \u003e 0 ? next[0].id : \"\"}\n"
       }
     },
     {
@@ -479,6 +503,36 @@
       "to": {
         "node": "ret",
         "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wq",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "wq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wcs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "wcs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "out",
+        "pin": "wcs"
       }
     }
   ]

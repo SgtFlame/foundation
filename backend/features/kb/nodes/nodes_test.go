@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -18,7 +19,13 @@ import (
 type collab struct {
 	collabservice.Service
 	text  string
-	asked collabservice.EditDocArgs
+	asked    collabservice.EditDocArgs
+	restored collabservice.RestoreDocArgs
+}
+
+func (c *collab) RestoreDoc(args collabservice.RestoreDocArgs) collabservice.RestoreDocResponse {
+	c.restored = args
+	return collabservice.RestoreDocResponse{Common: features.OK()}
 }
 
 func (c *collab) EditDoc(args collabservice.EditDocArgs) collabservice.EditDocResponse {
@@ -73,5 +80,39 @@ func TestEditTogether(t *testing.T) {
 	}
 	if out, pin := run(`{}`, cognition.Values{"id": "d1", "edits": "nonsense"}); pin != "failed" || out["error"] == "" {
 		t.Fatalf("bad edits gave %q %v", pin, out)
+	}
+}
+
+// Restore document (forge 170j-7) hands a document, or Markdown made into
+// one, to RestoreDoc with its kind and ref.
+func TestRestoreDocument(t *testing.T) {
+	reg := extensions.NewRegistry()
+	svc := &collab{}
+	kbnodes.Contribute(reg, func() collabservice.Service { return svc })
+	var nt cognition.NodeType
+	for _, n := range cognition.Nodes.All(reg) {
+		if n.ID == kbnodes.RestoreID {
+			nt = n
+		}
+	}
+	if problems := cognition.MetaProblems(nt); len(problems) > 0 {
+		t.Fatalf("Restore document lacks %v", problems)
+	}
+	run := func(in cognition.Values) (cognition.Values, string) {
+		x := &cognition.Exec{ServiceArgs: features.ServiceArgs{Ctx: context.Background(), Principal: features.LocalPrincipal()}, Node: cognition.Node{ID: "n", Type: kbnodes.RestoreID, Config: json.RawMessage(`{"kind":"nexusDoc"}`)}}
+		out, pin, err := nt.Run(x, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out, pin
+	}
+	if _, pin := run(cognition.Values{"ref": map[string]any{"lesson": "l1"}, "markdown": "# Hi\n\nSome **bold**."}); pin != cognition.Then {
+		t.Fatalf("pin %q", pin)
+	}
+	if svc.restored.Kind != "nexusDoc" || string(svc.restored.Ref) != `{"lesson":"l1"}` || !strings.Contains(string(svc.restored.Doc), `"heading"`) || !strings.Contains(string(svc.restored.Doc), `"bold"`) {
+		t.Fatalf("restored %s %s %s", svc.restored.Kind, svc.restored.Ref, svc.restored.Doc)
+	}
+	if out, pin := run(cognition.Values{"markdown": "x"}); pin != "failed" || out["error"] == "" {
+		t.Fatalf("no ref: %q %v", pin, out)
 	}
 }

@@ -1,0 +1,399 @@
+{
+  "id": "qry-nexus-lessonEdit",
+  "name": "lessonEdit",
+  "description": "Whether the caller may write a lesson's article and what its working copy holds (forge 170j-7), params {lesson}: {found, lead (the caller may edit it: its author, the channel's owner, its space's moderators or a tenant administrator), draft (the lesson is unpublished), changes (its working copy differs from the published article), by and at (who last saved the working copy, and when)}, kept current. A reader gets {found, lead: false}.",
+  "kind": "data.query",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "query": "lessonEdit",
+    "title": "Editing a lesson",
+    "description": "Whether the caller may write a lesson's article and what its working copy holds (forge 170j-7), params {lesson}: {found, lead (the caller may edit it: its author, the channel's owner, its space's moderators or a tenant administrator), draft (the lesson is unpublished), changes (its working copy differs from the published article), by and at (who last saved the working copy, and when)}, kept current. A reader gets {found, lead: false}.",
+    "params": {
+      "type": "object",
+      "properties": {
+        "lesson": {
+          "type": "string",
+          "description": "The lesson's id"
+        }
+      }
+    },
+    "action": "record.read"
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onQuery",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "lesson",
+            "name": "lesson",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "lid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(lesson ?? \"\") == \"\" ? \"none\" : string(lesson)"
+      }
+    },
+    {
+      "id": "post",
+      "type": "records.get",
+      "title": "The lesson",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(post?.channel ?? \"\") == \"\" ? \"none\" : string(post.channel)"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "title": "Its lessons channel",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isAdmin",
+      "type": "authz.hasRole",
+      "title": "Holds Nexus administrator",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "role": "admin"
+      }
+    },
+    {
+      "id": "troles",
+      "type": "authz.tenantRoles",
+      "title": "The caller's tenant roles",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "spcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") == \"\" ? \"none\" : string(chan.space)"
+      }
+    },
+    {
+      "id": "isMod",
+      "type": "authz.hasRole",
+      "title": "Moderates the channel's space",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "role": "spaceModerator"
+      }
+    },
+    {
+      "id": "wc",
+      "type": "records.get",
+      "title": "Its working copy, when the caller may read it",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusLessonDraft"
+      }
+    },
+    {
+      "id": "out",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false) || (post != nil \u0026\u0026 string(post.author ?? \"\") == me));\npost == nil || string(post.lessonKind ?? \"\") == \"\" || (post.deleted ?? false) ? {found: false, lead: false} :\n!lead ? {found: true, lead: false} :\n{found: true, lead: true, draft: post.draft ?? false, changes: wc?.changed ?? false, by: string(wc?.by ?? \"\"), at: string(wc?.at ?? \"\")}\n"
+      }
+    },
+    {
+      "id": "ret",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "result",
+            "name": "result",
+            "type": "json"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "lesson"
+      },
+      "to": {
+        "node": "lid",
+        "pin": "lesson"
+      }
+    },
+    {
+      "from": {
+        "node": "lid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "post",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAdmin",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spcId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isMod",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "lid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "wc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "out",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "out",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "owner"
+      },
+      "to": {
+        "node": "out",
+        "pin": "owner"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "guest"
+      },
+      "to": {
+        "node": "out",
+        "pin": "guest"
+      }
+    },
+    {
+      "from": {
+        "node": "isAdmin",
+        "pin": "has"
+      },
+      "to": {
+        "node": "out",
+        "pin": "admin"
+      }
+    },
+    {
+      "from": {
+        "node": "isMod",
+        "pin": "has"
+      },
+      "to": {
+        "node": "out",
+        "pin": "mod"
+      }
+    },
+    {
+      "from": {
+        "node": "troles",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "out",
+        "pin": "roles"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "wc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "out",
+        "pin": "wc"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "out",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ret",
+        "pin": "result"
+      }
+    }
+  ]
+}

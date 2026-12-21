@@ -1,16 +1,20 @@
-// Package kbnodes is the collaboration rooms' Cognition node (forge 18c):
+// Package kbnodes is the collaboration rooms' Cognition nodes (forge 18c):
 // Edit text together changes a record's markdown field through its room,
-// so everyone who has it open sees the change as they type.
+// so everyone who has it open sees the change as they type; Restore
+// document (forge 170j-7) puts a whole rich-text document in place of a
+// room's, as everyone editing it sees at once.
 package kbnodes
 
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/collabservice"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/text/prosemirror"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
 )
 
@@ -18,6 +22,9 @@ const source = "kb"
 
 // EditID is Edit text together's node type id.
 const EditID = "collab.edit"
+
+// RestoreID is Restore document's node type id.
+const RestoreID = "collab.restore"
 
 // recordKind is the records' document kind (records/data.DocumentKind),
 // named here so this package need not import records.
@@ -96,6 +103,70 @@ func Contribute(reg *extensions.Registry, collab func() collabservice.Service) {
 				problems[i] = resp.Problems[i]
 			}
 			return cognition.Values{"applied": applied, "problems": problems, "live": resp.Live}, cognition.Then, nil
+		},
+	})
+	contributeRestore(reg, collab)
+}
+
+func contributeRestore(reg *extensions.Registry, collab func() collabservice.Service) {
+	cognition.Nodes.Register(reg, cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: RestoreID, Source: source, Order: 476}, Title: "Restore document", Category: "Text",
+		Description: "Puts a whole rich-text document in place of a collaboration room's document of a kind (Kind and Ref, as Collab.openDoc names it), as the run's principal, who must be able to change it: while someone has it open, the room's writer replaces it in one step, so everyone editing sees it at once and later typing stays theirs; otherwise the kind saves it as it saves the room. Give Document, a ProseMirror doc, or Markdown, made into one. Used to throw away unpublished changes (a Nexus lesson's working copy, kind nexusDoc, ref {lesson}) or to go back to an earlier version.",
+		Example:     "Discard a lesson's changes: Get record reads the lesson, then Restore document puts its published body back in its room (kind nexusDoc, ref {lesson: id})",
+		Tags:        []string{"collaboration", "restore", "discard", "rich text", "yjs", "document"},
+		Kinds:       []string{livenodes.KindAction, uinodes.KindHandler, cognition.KindFunction},
+		Effects:     true, External: true,
+		Config: json.RawMessage(`{"type":"object","properties":{"kind":{"type":"string","title":"Kind","description":"The document kind (nexusDoc, docsPage, record); the Kind pin wins"}}}`),
+		Sample: cognition.Values{"live": false},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{
+				cognition.ExecPin(cognition.Then, ""),
+				{ID: "kind", Name: "Kind", Type: "string", Optional: true, Description: "The document kind, in place of its config's"},
+				cognition.DataPin("ref", "Ref", "json", "Which document of the kind, as its room is opened ({lesson: id} for a lesson's working copy)"),
+				{ID: "doc", Name: "Document", Type: "json", Optional: true, Description: "The ProseMirror document to put in place, {type: doc, content}"},
+				{ID: "markdown", Name: "Markdown", Type: "string", Optional: true, Description: "Markdown to put in place, when no Document is given"},
+			},
+			Out: []cognition.Pin{
+				cognition.ExecPin(cognition.Then, ""), cognition.ExecPin("failed", "Failed"),
+				cognition.DataPin("live", "Live", "bool", "Whether it went to an open room rather than straight to the document's own save"),
+				cognition.DataPin("error", "Error", "string", "Why it failed"),
+			},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			var c struct{ Kind string }
+			if err := x.Config(&c); err != nil {
+				return nil, "", err
+			}
+			kind, _ := cognition.Get[string](in, "kind")
+			if kind == "" {
+				kind = c.Kind
+			}
+			if kind == "" {
+				return cognition.Values{"error": "name the document's kind"}, "failed", nil
+			}
+			ref, err := json.Marshal(in["ref"])
+			if err != nil || in["ref"] == nil {
+				return cognition.Values{"error": "name the document with Ref"}, "failed", nil
+			}
+			var doc []byte
+			if v := in["doc"]; v != nil {
+				if doc, err = json.Marshal(v); err != nil {
+					return cognition.Values{"error": "the document is not JSON"}, "failed", nil
+				}
+			} else {
+				md, _ := cognition.Get[string](in, "markdown")
+				n := prosemirror.FromMarkdown(strings.TrimSpace(md))
+				doc, _ = json.Marshal(n)
+			}
+			svc := collab()
+			if svc == nil {
+				return cognition.Values{"error": "documents cannot be edited together here"}, "failed", nil
+			}
+			resp := svc.RestoreDoc(collabservice.RestoreDocArgs{ServiceArgs: x.ServiceArgs, Kind: kind, Ref: ref, Doc: doc})
+			if resp.Common.Code >= http.StatusMultipleChoices {
+				return cognition.Values{"error": resp.Common.Message}, "failed", nil
+			}
+			return cognition.Values{"live": resp.Live}, cognition.Then, nil
 		},
 	})
 }

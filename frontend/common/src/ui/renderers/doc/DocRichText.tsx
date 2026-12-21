@@ -83,7 +83,10 @@ export default function DocRichText(p: RendererProps) {
     : [...members].map(([id, name]) => ({ id, name })).sort((x, y) => x.name.localeCompare(y.name))
   const room = roomOf(p.props.room)
   if (!room && !str(p.props.page) && !str(p.props.entity) && !str(p.props.id) && p.props.value && typeof p.props.value === 'object') {
-    return <StaticRichText value={p.props.value as Record<string, unknown>} minHeight={minHeight} maxHeight={maxHeight} />
+    // A reader's links open (forge 170j-7: a lesson's article): a
+    // workbench: link in Axiom, an outside one in a new tab
+    return <StaticRichText value={p.props.value as Record<string, unknown>} minHeight={minHeight} maxHeight={maxHeight}
+      onLink={(href) => (href.startsWith('workbench:') && host.registry ? openWorkbenchLink(host.registry, href) : false)} />
   }
   return (
     <RichTextField entity={str(p.props.entity)} id={str(p.props.id)} field={str(p.props.field)} mode={mode}
@@ -163,14 +166,30 @@ function roomOf(v: unknown): { kind: string; ref: Record<string, unknown> } | un
 }
 
 // A document shown read-only, such as a committed version
-function StaticRichText({ value, minHeight, maxHeight }: { value: Record<string, unknown>; minHeight?: number; maxHeight?: number }) {
-  const editor = useEditor({ extensions: baseExtensions(), editable: false, content: value }, [])
+function StaticRichText({ value, minHeight, maxHeight, onLink }: { value: Record<string, unknown>; minHeight?: number; maxHeight?: number; onLink?(href: string): boolean | Promise<boolean> }) {
+  const follow = useRef(onLink)
+  follow.current = onLink
+  const editor = useEditor({
+    extensions: baseExtensions(), editable: false, content: value,
+    editorProps: {
+      // A link opens what it names: through onLink, else an outside page in a new tab
+      handleClick(view, pos) {
+        const mark = view.state.doc.resolve(pos).marks().find((m) => m.type === view.state.schema.marks.link)
+        if (!mark) return false
+        const href = String(mark.attrs.href ?? '')
+        void Promise.resolve(follow.current?.(href) ?? false).then((handled) => {
+          if (!handled && /^https?:|^mailto:/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
+        })
+        return true
+      },
+    },
+  }, [])
   const key = JSON.stringify(value)
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.commands.setContent(JSON.parse(key) as Record<string, unknown>, false)
   }, [editor, key])
   return (
-    <Box sx={{ minHeight, maxHeight, overflow: 'auto', '& .ProseMirror': { outline: 'none' } }} data-doc-richtext-static>
+    <Box sx={{ minHeight, maxHeight, overflow: 'auto', '& .ProseMirror': { outline: 'none' }, '& .ProseMirror a': { cursor: 'pointer' } }} data-doc-richtext-static>
       <EditorContent editor={editor} />
     </Box>
   )
