@@ -1,7 +1,7 @@
 {
   "id": "fn-workflows-publish",
   "name": "Publish a workflow",
-  "description": "Publishes a workflow as its next version (workflows.workflow.publish, as the caller), then gives its agent the app roles its May use list names (\u003capp\u003e:\u003crole\u003e) and takes back those taken off the list, as the caller, who must be allowed to grant them (forge 50a-1): no workflow does more than its publisher could give it. Keeps what its agent holds in `granted`, and names every role that could not be given.",
+  "description": "Publishes a workflow as its next version (workflows.workflow.publish, as the caller), then gives its agent the app roles its May use list names (\u003capp\u003e:\u003crole\u003e) and takes back those taken off the list, as the caller, who must be allowed to grant them (forge 50a-1): no workflow does more than its publisher could give it. Then adds the workflow to each channel its Post a message steps name (nexus.channel.addAgent as the caller, who must be a member of it; 099-021), so it may post there. Keeps what its agent holds in `granted`, and names every role that could not be given.",
   "kind": "function",
   "version": 1,
   "owner": "app:workflows",
@@ -372,11 +372,165 @@
       }
     },
     {
-      "id": "out",
-      "type": "flow.return",
+      "id": "postsQ",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {workflow: string(workflow ?? \"\") == \"\" ? \"-\" : string(workflow), action: \"nexus.post\"}, limit: 200}"
+      }
+    },
+    {
+      "id": "posts",
+      "type": "records.query",
+      "title": "The workflow's Post a message steps",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "wfNode"
+      }
+    },
+    {
+      "id": "chans",
+      "type": "data.expression",
+      "title": "The channels its posts name, and the steps that name theirs only when they run",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "let named = map(posts ?? [], ({step: string(#.name ?? #._id), channel: trim(string(#.params?.channel ?? \"\"))}));\n{join: map(filter(named, #.channel != \"\" \u0026\u0026 !(#.channel contains \"{{\")), #.channel),\n later: map(filter(named, #.channel contains \"{{\"), #.step + \": its channel is chosen when it runs, so the workflow joins none for it; it posts only where it is a member\")}"
+      }
+    },
+    {
+      "id": "joinList",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "chans.join"
+      }
+    },
+    {
+      "id": "joinEach",
+      "type": "flow.forEach",
+      "title": "Add the workflow to each channel it posts in (099-021)",
+      "position": {
+        "x": 3400,
+        "y": 200
+      }
+    },
+    {
+      "id": "joinArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "{agent: string(workflow)}"
+      }
+    },
+    {
+      "id": "join",
+      "type": "live.sendCommand",
+      "title": "Add the workflow's agent to the channel, as the publisher",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.channel.addAgent"
+      }
+    },
+    {
+      "id": "errV3",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1400
+      },
+      "config": {
+        "variable": "errors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "errJoin",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "concat(errs ?? [], [\"#\" + item + \": \" + why])"
+      }
+    },
+    {
+      "id": "setErrJoin",
+      "type": "data.setVariable",
+      "position": {
+        "x": 4420,
+        "y": 0
+      },
+      "config": {
+        "variable": "errors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "errV4",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 1600
+      },
+      "config": {
+        "variable": "errors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "errLater",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "len(chans.later ?? []) == 0 ? (errs ?? []) : concat(errs ?? [], chans.later)"
+      }
+    },
+    {
+      "id": "setErrLater",
+      "type": "data.setVariable",
       "position": {
         "x": 3060,
         "y": 400
+      },
+      "config": {
+        "variable": "errors",
+        "type": "json"
+      }
+    },
+    {
+      "id": "out",
+      "type": "flow.return",
+      "position": {
+        "x": 3740,
+        "y": 200
       },
       "config": {
         "outputs": [
@@ -403,7 +557,7 @@
       "type": "data.expression",
       "position": {
         "x": 680,
-        "y": 400
+        "y": 600
       },
       "config": {
         "type": "number",
@@ -858,7 +1012,7 @@
         "pin": "ok"
       },
       "to": {
-        "node": "out",
+        "node": "setErrLater",
         "pin": "then"
       }
     },
@@ -866,6 +1020,196 @@
       "from": {
         "node": "keepGranted",
         "pin": "rejected"
+      },
+      "to": {
+        "node": "setErrLater",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "postsQ",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "postsQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "posts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "chans",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "errV4",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errLater",
+        "pin": "errs"
+      }
+    },
+    {
+      "from": {
+        "node": "chans",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errLater",
+        "pin": "chans"
+      }
+    },
+    {
+      "from": {
+        "node": "errLater",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setErrLater",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "chans",
+        "pin": "value"
+      },
+      "to": {
+        "node": "joinList",
+        "pin": "chans"
+      }
+    },
+    {
+      "from": {
+        "node": "setErrLater",
+        "pin": "then"
+      },
+      "to": {
+        "node": "joinEach",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "joinList",
+        "pin": "value"
+      },
+      "to": {
+        "node": "joinEach",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "joinEach",
+        "pin": "body"
+      },
+      "to": {
+        "node": "join",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "joinEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "join",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "workflow"
+      },
+      "to": {
+        "node": "joinArgs",
+        "pin": "workflow"
+      }
+    },
+    {
+      "from": {
+        "node": "joinArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "join",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "errV3",
+        "pin": "value"
+      },
+      "to": {
+        "node": "errJoin",
+        "pin": "errs"
+      }
+    },
+    {
+      "from": {
+        "node": "joinEach",
+        "pin": "item"
+      },
+      "to": {
+        "node": "errJoin",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "join",
+        "pin": "message"
+      },
+      "to": {
+        "node": "errJoin",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "join",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "setErrJoin",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "errJoin",
+        "pin": "value"
+      },
+      "to": {
+        "node": "setErrJoin",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "joinEach",
+        "pin": "completed"
       },
       "to": {
         "node": "out",

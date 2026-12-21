@@ -339,3 +339,7 @@ Being added to a group changes no record, so an open page used to keep what it h
 ## Changed in forge 23e-5c
 
 *Role holders* (`authz.roleHolders`, `authz/nodes/holders.go`) gives the people holding any of some roles on the tenant itself, by a grant or through a group, as user ids in text, sorted and each once; expired grants and agents are left out. A role is named by its id as text (`5` is Owner), an app role as `<app>:<role>` (`infrastructure:administrator`), or the running app's own role by its manifest id. An app's principal or the service may list them; a person needs `grant.read` on the tenant. It is for a trigger or job that tells people something (*Notify*'s recipients), never for deciding access: check access with `authz.Check`, *May* or *Has role*.
+
+## Changed in forge 099-022
+
+A person passes an app role they hold on to an agent they made, without `grant.write`: `Policy.MayGrantAgent(ctx, p, role, resource, agent)` allows a user to grant (or revoke) an app role of their own tenant to the agent whose record they created (`AgentInfo.CreatedBy`) when they hold every permission of the role on that resource themselves; otherwise it is `MayGrant`. *Grant role* and *Revoke role* decide with it, so a Marketer publishing a workflow (`fn-workflows-publish`) gives its agent `gtm:marketer` and, when she is a Tasks user, `tasks:user`, and the publisher's own roles bound what the workflow may do. Tenant roles, a role only a Super Administrator gives, another person's agent and granting a person still need `MayGrant`.

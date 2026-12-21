@@ -107,6 +107,33 @@ func (pol *Policy) MayGrant(ctx context.Context, p features.Principal, role Role
 	if d := pol.Explain(ctx, p, "grant.write", resource); !d.Allowed {
 		return d
 	}
+	return pol.holdsAll(ctx, p, role, resource)
+}
+
+// MayGrantAgent decides whether p may grant (or revoke) role on resource
+// for agent (forge 099-022): a person passes an app role they hold
+// themselves on to an agent they made (its record's _createdBy) without
+// grant.write, as an app grants its own roles, so a Marketer's published
+// workflow runs with the publisher's own roles and no more. Anything else
+// is MayGrant.
+func (pol *Policy) MayGrantAgent(ctx context.Context, p features.Principal, role Role, resource string, agent uint64) Decision {
+	d := pol.MayGrant(ctx, p, role, resource)
+	if d.Allowed || agent == 0 || p.Kind != features.PrincipalUser || role.App == "" || role.SuperOnly ||
+		role.TenantID != p.TenantID || TenantOf(resource) != p.TenantID {
+		return d
+	}
+	a, found, err := FindAgent(ctx, p.TenantID, agent)
+	if err != nil || !found || a.CreatedBy != p.UserID {
+		return d
+	}
+	if own := pol.holdsAll(ctx, p, role, resource); !own.Allowed {
+		return own
+	}
+	return Decision{Allowed: true, Reason: "you pass a role you hold on to an agent you made"}
+}
+
+// holdsAll decides whether p holds every permission of role on resource.
+func (pol *Policy) holdsAll(ctx context.Context, p features.Principal, role Role, resource string) Decision {
 	perms := role.Permissions
 	if role.Holds("*") {
 		perms = nil

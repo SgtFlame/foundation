@@ -191,7 +191,7 @@
       "graph": "fn-workflows-publish",
       "title": "Publish a workflow",
       "effect": "write",
-      "description": "Publishes a workflow as its next version (args {workflow, active?}) and gives its agent the app roles it lists in May use, as the caller, who must be allowed to grant them; roles taken off the list are revoked"
+      "description": "Publishes a workflow as its next version (args {workflow, active?}) and gives its agent the app roles it lists in May use, as the caller, who must be allowed to grant them; roles taken off the list are revoked; then adds the workflow to the channels its Post a message steps name, where the caller is a member, so it may post there; problems names each role and channel it could not"
     },
     {
       "name": "run",
