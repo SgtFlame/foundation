@@ -2302,3 +2302,7 @@ Two primitives for forge's run view: `mui.busDiagram` (a machine with its contai
 ### Forge 099-022: a person passes their own role to their agent (2026-12-21)
 
 `Policy.MayGrantAgent`: a person grants an agent they made an app role they hold themselves, on the same resource, without `grant.write`; *Grant role* and *Revoke role* use it, so a Marketer's published sequence runs with the roles she holds ([RBAC.md](../RBAC.md) › *Changed in forge 099-022*). Later parts: grant an agent through *Grant role* (or `MayGrantAgent`), never by calling `MayGrant` directly, so a creator may pass their roles on.
+
+### Forge 170j-7: writing a lesson's article (2026-12-21)
+
+A lesson's article is edited by its leads in a rich-text room (`nexusDoc` `{lesson}`, `spacedocs/lessons.go`) whose saves keep a working copy (`nexusLessonDraft`, through the internal `nexus.lessonDraft.save`) that only leads read, published with `nexus.lesson.publishChanges` and discarded with the new *Restore document* node (`collab.restore`); `collabservice.RestoreDoc` now restores any document kind, and `nexus.lessonEdit` tells a page whether the caller may edit and whether there are changes ([Nexus.md](../Nexus.md) › *Changed in forge 170j-7*). Later parts: change a lesson's article only through its room and `nexus.lesson.publishChanges`, never by writing `body` while leads may have unpublished changes; put a whole document back into an open room of any kind with `RestoreDoc` or *Restore document*.

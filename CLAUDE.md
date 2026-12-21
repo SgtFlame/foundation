@@ -376,3 +376,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 **Guided lessons** (forge 170k-7, `documentation/Guides.md` › *Changed in forge 170k-7*): a lesson's readers, guests too, reach its guide only through the lesson (`guide.lesson {lesson}`, `guide.clip {lesson, …}`), never by `guide.read`; draw it with the `guide.lesson` primitive, which offers *Start in Axiom* only where a guide player is mounted (`usePlayerHost`).
 
 **A learner's own things** (forge 170k-8, `documentation/Guides.md` › *Changed in forge 170k-8*): a guide points at a graph or node the learner makes with `graph:*` and `node:~<node type>`, never by an id it cannot know; a global guide's app commands are checked against the default tenant.
+
+
+**Lesson articles** (forge 170j-7, `documentation/Nexus.md` › *Changed in forge 170j-7*): a lesson's article is written only in its `nexusDoc` `{lesson}` room, whose working copy (`nexusLessonDraft`) only its leads read, and reaches readers only by `nexus.lesson.publishChanges` (or `publish` for a draft); put a whole document back into any kind's open room with `collabservice.RestoreDoc` or *Restore document* (`collab.restore`).
