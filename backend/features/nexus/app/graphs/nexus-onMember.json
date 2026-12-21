@@ -1,7 +1,7 @@
 {
   "id": "nexus-onMember",
   "name": "A membership changed",
-  "description": "Keeps channels' access in step with their memberships, as the app: a new member of a private channel gets the member role on it when whoever added them is its owner or holds that role there; a member who leaves loses it. An agent added to a channel (forge 28m), private or not, gets the Channel agent role on it when whoever added it made the agent and is the channel's owner or a member of it (holding the member role, for a private one); an agent taken out loses it.",
+  "description": "Keeps channels' access in step with their memberships, as the app: a new member of a private channel gets the member role on it when whoever added them is its owner or holds that role there; a member who leaves loses it. An agent added to a channel (forge 28m), private or not, gets the Channel agent role on it when whoever added it may run the agent (made it, or holds agent.use on it; any agent, such as a workflow's, since 099-021) and is the channel's owner or a member of it (holding the member role, for a private one); an agent taken out loses it.",
   "kind": "app.trigger",
   "version": 1,
   "owner": "app:nexus",
@@ -77,15 +77,24 @@
       }
     },
     {
-      "id": "agentRec",
-      "type": "records.get",
-      "title": "The agent added",
+      "id": "may",
+      "type": "authz.mayUseAgent",
+      "title": "Whether whoever added it may run the agent",
       "position": {
         "x": 1020,
         "y": 400
+      }
+    },
+    {
+      "id": "creator",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 400
       },
       "config": {
-        "entity": "nexusAgent"
+        "type": "string",
+        "expr": "string(rec._createdBy ?? \"\")"
       }
     },
     {
@@ -121,7 +130,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let creator = string(rec._createdBy ?? \"\");\nlet user = string(rec.user ?? \"\");\nlet agent = string(rec.agent ?? \"\");\nlet priv = rec.private ?? false;\nlet holders = map(filter(grants ?? [], #.role == \"member\"), string(#.user ?? \"\"));\nlet agents = map(filter(grants ?? [], #.role == \"channelAgent\"), string(#.agent ?? \"\"));\nlet owner = chan != nil \u0026\u0026 creator == string(chan.owner ?? \"\");\nlet mayAdd = agentRec != nil \u0026\u0026 creator != \"\" \u0026\u0026 string(agentRec._createdBy ?? \"\") == creator \u0026\u0026 (owner || (priv ? creator in holders : adder != nil));\n{grant: kind == \"created\" \u0026\u0026 priv \u0026\u0026 chan != nil \u0026\u0026 user != \"\" \u0026\u0026 (owner || creator in holders),\n revoke: kind == \"deleted\" \u0026\u0026 priv \u0026\u0026 user != \"\" \u0026\u0026 user in holders, user: user,\n grantAgent: kind == \"created\" \u0026\u0026 chan != nil \u0026\u0026 agent != \"\" \u0026\u0026 !(agent in agents) \u0026\u0026 mayAdd,\n revokeAgent: kind == \"deleted\" \u0026\u0026 agent != \"\" \u0026\u0026 agent in agents, agent: agent}"
+        "expr": "let creator = string(rec._createdBy ?? \"\");\nlet user = string(rec.user ?? \"\");\nlet agent = string(rec.agent ?? \"\");\nlet priv = rec.private ?? false;\nlet holders = map(filter(grants ?? [], #.role == \"member\"), string(#.user ?? \"\"));\nlet agents = map(filter(grants ?? [], #.role == \"channelAgent\"), string(#.agent ?? \"\"));\nlet owner = chan != nil \u0026\u0026 creator == string(chan.owner ?? \"\");\nlet mayAdd = mayUse \u0026\u0026 creator != \"\" \u0026\u0026 (owner || (priv ? creator in holders : adder != nil));\n{grant: kind == \"created\" \u0026\u0026 priv \u0026\u0026 chan != nil \u0026\u0026 user != \"\" \u0026\u0026 (owner || creator in holders),\n revoke: kind == \"deleted\" \u0026\u0026 priv \u0026\u0026 user != \"\" \u0026\u0026 user in holders, user: user,\n grantAgent: kind == \"created\" \u0026\u0026 chan != nil \u0026\u0026 agent != \"\" \u0026\u0026 !(agent in agents) \u0026\u0026 mayAdd,\n revokeAgent: kind == \"deleted\" \u0026\u0026 agent != \"\" \u0026\u0026 agent in agents, agent: agent}"
       }
     },
     {
@@ -374,8 +383,28 @@
         "pin": "value"
       },
       "to": {
-        "node": "agentRec",
-        "pin": "id"
+        "node": "may",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "rec",
+        "pin": "value"
+      },
+      "to": {
+        "node": "creator",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "creator",
+        "pin": "value"
+      },
+      "to": {
+        "node": "may",
+        "pin": "user"
       }
     },
     {
@@ -440,12 +469,12 @@
     },
     {
       "from": {
-        "node": "agentRec",
-        "pin": "record"
+        "node": "may",
+        "pin": "allowed"
       },
       "to": {
         "node": "plan",
-        "pin": "agentRec"
+        "pin": "mayUse"
       }
     },
     {

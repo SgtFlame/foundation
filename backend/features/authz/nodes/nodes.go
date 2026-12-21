@@ -81,23 +81,42 @@ func Contribute(reg *extensions.Registry) {
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: MayUseAgentID, Source: source, Order: 976}, Title: "May use agent", Category: "Access",
-		Description: "Whether the run's principal may run an agent, as Enqueue job's and Call graph's As agent decide it (forge 49a-2): its creator, an app whose records define it, or whoever holds agent.use on its record. For a command to refuse with its own words before it enqueues work as the agent.",
+		Description: "Whether the run's principal may run an agent, as Enqueue job's and Call graph's As agent decide it (forge 49a-2): its creator, an app whose records define it, or whoever holds agent.use on its record. For a command to refuse with its own words before it enqueues work as the agent. Gives the agent's name when it may, for whatever lists it, such as a channel's members (forge 099-021). Another person's (the user input) only for an app's own principal or the service, as a trigger checking who made a change.",
 		Example:     "May use agent with the assignment's agent, before Enqueue job runs its turn as it",
 		Tags:        []string{"rbac", "permission", "access", "agent"},
 		Pins: cognition.Pins{
-			In:  []cognition.Pin{cognition.DataPin("agent", "Agent", "string", "The agent's id (its record's id), or agent:<id>")},
-			Out: []cognition.Pin{cognition.DataPin("allowed", "Allowed", "bool", "Whether the principal may run it"), cognition.DataPin("reason", "Reason", "string", "Why not, when it may not; empty when it may")},
+			In: []cognition.Pin{
+				cognition.DataPin("agent", "Agent", "string", "The agent's id (its record's id), or agent:<id>"),
+				{ID: "user", Name: "User", Type: "string", Optional: true, Description: "Another person's user id, to decide for them; the run's principal when empty"},
+			},
+			Out: []cognition.Pin{
+				cognition.DataPin("allowed", "Allowed", "bool", "Whether the principal may run it"),
+				cognition.DataPin("reason", "Reason", "string", "Why not, when it may not; empty when it may"),
+				cognition.DataPin("name", "Name", "string", "The agent's name (its record's title) when it may; empty when it may not"),
+			},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
 			s, _ := cognition.Get[string](in, "agent")
+			no := func(why string) (cognition.Values, string, error) {
+				return cognition.Values{"allowed": false, "reason": why, "name": ""}, "", nil
+			}
 			id, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimSpace(s), "agent:"), 10, 64)
 			if err != nil || id == 0 {
-				return cognition.Values{"allowed": false, "reason": "there is no agent " + strconv.Quote(s)}, "", nil
+				return no("there is no agent " + strconv.Quote(s))
 			}
-			if _, err := authz.MayUseAgent(x.Context(), x.Principal, id); err != nil {
-				return cognition.Values{"allowed": false, "reason": "you may not run agent " + s}, "", nil
+			p := x.Principal
+			if u, _ := cognition.Get[string](in, "user"); strings.TrimSpace(u) != "" && strings.TrimSpace(u) != strconv.FormatUint(p.UserID, 10) {
+				uid, err := strconv.ParseUint(strings.TrimSpace(u), 10, 64)
+				if err != nil || uid == 0 || (p.Kind != features.PrincipalApp && p.Kind != features.PrincipalService) {
+					return no("you may not ask for " + strconv.Quote(u))
+				}
+				p = authz.MarkGuest(x.Context(), features.Principal{Kind: features.PrincipalUser, UserID: uid, TenantID: p.TenantID})
 			}
-			return cognition.Values{"allowed": true, "reason": ""}, "", nil
+			a, err := authz.MayUseAgent(x.Context(), p, id)
+			if err != nil {
+				return no("you may not run agent " + s)
+			}
+			return cognition.Values{"allowed": true, "reason": "", "name": a.Name}, "", nil
 		},
 	})
 	cognition.Nodes.Register(reg, cognition.NodeType{

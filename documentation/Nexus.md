@@ -608,3 +608,7 @@ Guests' `channelGuest` role holds `entity:nexusMember.update`, so a guest's `nex
 ## Changed in forge 170j-5: the academy template
 
 `nexus.space.create` has a built-in `academy` template: a `lessons` channel of the Lessons style, a `questions` forum (tags lesson, how-to, setup, idea) and a `webinars` announcements channel, with a welcome document of its own that points to the first lesson, the questions and the Library. A template's channels may now be of the `lessons` style too (the check allows chat, posts, forum or lessons), a tenant's own templates included. Forge seeds its *Learn Axiom* global space from it. In the browser, `AppHost` puts a tab of another tenant's page (an `AppEditorObject` with `tenant`, such as a global space's channel) under `LiveTenant`, so a renderer's own queries and commands there (`guide.lesson`, for a guided lesson in a global space) name that tenant rather than the member's own. Tested by `TestAcademySpace` (`templates_test.go`).
+
+## Changed in forge 099-021
+
+- `channel.addAgent {agent}` adds **any agent**, not only a `nexusAgent`: a workflow's (`wfWorkflow`) or any record with a `principal` field. Whoever may run the agent adds it (*May use agent*: its creator, or whoever holds `agent.use` on its record), and the membership's `name` is the agent's (its record's title). `onMember` checks the same of whoever made the membership (*May use agent* with `user`, which only an app or the service may pass) before it grants *Channel agent*. *May use agent* (`authz.mayUseAgent`) gained the `user` input and the `name` output.
