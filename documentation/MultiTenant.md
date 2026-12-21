@@ -152,7 +152,7 @@ A **guest** is a person a tenant adds by email who never signs in there, yet hol
 
 A person with a guest membership somewhere signs in on a **guest host** with a code mailed by the deployment, into a **guest session** that has no tenant (`features/identity/guest`, wired by `wiring/guest.go`).
 
-- **Settings** (app scope only): `identity.mail` is the deployment's mail sender: `connection`, a `mail.transport@1` connection in the root tenant, plus `from`, `fromName` and `replyTo`. Mail goes out as the root tenant's service principal over the connector bus. `identity.guest` holds `hosts`, the guest hosts (the default is `chat.tryaxiomai.com`; the first is where links point) and `brand` (`name`, `logo`).
+- **Settings** (app scope only): `identity.mail` is the deployment's mail sender: `connection`, a `mail.transport@1` connection in the root tenant, plus `from`, `fromName` and `replyTo`. Mail goes out as the root tenant's service principal over the connector bus. `identity.guest` holds `hosts`, the guest hosts (the default is `chat.trafnoai.com`; the first is where links point) and `brand` (`name`, `logo`).
 - **Hosts**: `identity.OnGuestHost(r)` reads `X-Forwarded-Host`, else `Host`, without the port. Guest routes answer 403 `wrong_host` anywhere but a guest host. `identity/login` and `identity/setup` answer 403 `wrong_host` on a guest host, so each host has one kind of session.
 - **Routes** (`/api/v1/guest/`, outside the member session's groups):
   - `GET status`: whether this is a guest host, the brand, whether mail is set up, and the signed-in guest's `account`.
