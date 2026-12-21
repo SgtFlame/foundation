@@ -43,6 +43,17 @@ const (
 //go:embed app
 var appFiles embed.FS
 
+// Files are the app's definitions laid out as a sample app is (app.json,
+// entities/, graphs/), for Forge's starter, which seeds it before the Go to
+// market app, whose booking keeper role reads its profiles and away periods.
+func Files() fs.FS {
+	sub, err := fs.Sub(appFiles, "app")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
 // Document is the People app as an export document, which SeedApp imports.
 // calendarTypes are the calendar's entity types availability reads.
 var calendarTypes = []string{calendarapp.EntityCalendar, calendarapp.EntityEvent, calendarapp.EntityOccurrence, calendarapp.EntityAvailability}
