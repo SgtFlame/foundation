@@ -127,8 +127,8 @@ func TestAgents(t *testing.T) {
 		t.Fatalf("no agent id in %+v", res)
 	}
 
-	// Only its creator adds it, and only where they are a member
-	s.refused(bo, "channel.addAgent", "plans", map[string]any{"agent": agentID}, "only the agent's creator")
+	// Only who may run it adds it, and only where they are a member
+	s.refused(bo, "channel.addAgent", "plans", map[string]any{"agent": agentID}, "only someone who may run agent")
 	s.refused(ana, "channel.addAgent", "nowhere", map[string]any{"agent": agentID}, "there is no channel")
 	if s.agentReads(agent, "plans") {
 		t.Fatal("the agent reads #plans before it was added")
@@ -217,6 +217,58 @@ func TestAgents(t *testing.T) {
 	// Mentioning an agent notifies no one about it
 	if len(s.model.seen()) != 1 {
 		t.Errorf("the model was asked %d times", len(s.model.seen()))
+	}
+}
+
+// Any agent, not only a Nexus agent (099-021): an agent of another entity
+// type, such as a workflow, is added by whoever may run it, gets the
+// Channel agent role on that channel and posts there; someone else's is
+// refused.
+func TestOtherAgentsInChannels(t *testing.T) {
+	s := newStack(t)
+	// Ana may make agents of the tenant's types; Bo may not run hers
+	if _, err := s.pol.Grant(context.Background(), nil, authz.GrantArgs{UserID: ana, RoleID: authz.RoleEditor, Resource: "tenant:1"}); err != nil {
+		t.Fatal(err)
+	}
+	if res := s.record(features.LocalUserID, "entity.create", "flow", map[string]any{"name": "Flow", "titleField": "name", "fields": []map[string]any{
+		{"name": "name", "type": "text"}, {"name": "principal", "type": "principal", "kind": "agent"}}}); res.Common.Code >= 300 {
+		t.Fatalf("the agent type: %s %+v", res.Common.Message, res.Problems)
+	}
+	if res := s.record(features.LocalUserID, "entity.publish", "flow", map[string]any{"rev": 1}); res.Common.Code >= 300 {
+		t.Fatalf("publishing the agent type: %s %+v", res.Common.Message, res.Problems)
+	}
+	made := func(as uint64, name string) (string, uint64) {
+		var res bus.Result
+		until(t, "the agent record", func() bool {
+			res = s.record(as, "record.create", "", map[string]any{"entity": "flow", "values": map[string]any{"name": name}})
+			return res.Common.Code < 300
+		})
+		var id uint64
+		fmt.Sscan(res.Target, &id)
+		until(t, "the agent "+name, func() bool { _, ok, _ := authz.FindAgent(context.Background(), features.LocalTenantID, id); return ok })
+		return res.Target, id
+	}
+	wfID, wf := made(ana, "Celebrate a won deal")
+
+	s.ok(ana, "channel.create", "sales", map[string]any{"name": "sales"})
+	s.ok(ana, "channel.create", "deals", map[string]any{"name": "deals", "private": true})
+	s.ok(bo, "channel.join", "sales", nil)
+	s.refused(bo, "channel.addAgent", "sales", map[string]any{"agent": wfID}, "only someone who may run agent")
+	s.refused(bo, "channel.addAgent", "deals", map[string]any{"agent": wfID}, "there is no channel")
+	s.ok(ana, "channel.addAgent", "sales", map[string]any{"agent": wfID})
+	s.ok(ana, "channel.addAgent", "deals", map[string]any{"agent": wfID})
+	if m := s.get(ana, nexus.EntityMember, "sales-"+wfID); m == nil || str(m, "name") != "Celebrate a won deal" || str(m, "agent") != wfID {
+		t.Fatalf("the workflow's membership: %v", m)
+	}
+	until(t, "the workflow's role on #sales", func() bool { return s.agentReads(wf, "sales") })
+	until(t, "the workflow's role on #deals", func() bool { return s.agentReads(wf, "deals") })
+
+	raw, _ := json.Marshal(map[string]any{"channel": "deals", "text": "**Acme** is won"})
+	if res := s.bus.Execute(bus.Request{ServiceArgs: asAgent(wf, ana, ""), ID: "won1", Type: "nexus.message.post", Target: "won1", Args: raw}); res.Common.Code >= 300 {
+		t.Fatalf("the workflow could not post in #deals: %s %+v", res.Common.Message, res.Problems)
+	}
+	if m := s.get(ana, nexus.EntityMessage, "won1"); m == nil || str(m, "agent") != wfID {
+		t.Errorf("the workflow's post: %v", m)
 	}
 }
 

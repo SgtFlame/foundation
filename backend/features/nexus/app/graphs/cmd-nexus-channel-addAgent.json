@@ -1,20 +1,20 @@
 {
   "id": "cmd-nexus-channel-addAgent",
   "name": "nexus.channel.addAgent",
-  "description": "Adds an agent (args.agent, its nexusAgent record's id) to the target channel as a member (forge 28m): only the agent's creator adds it, and only to a channel they are a member of (or own); never to a direct conversation or an archived channel. The app then gives the agent the Channel agent role on this channel alone. Adding it again changes nothing.",
+  "description": "Adds an agent (args.agent, its record's id: a nexusAgent's, a workflow's or any other agent's) to the target channel as a member (forge 28m; any agent since 099-021): only someone who may run the agent (its creator, or whoever holds agent.use on its record) adds it, and only to a channel they are a member of (or own); never to a direct conversation or an archived channel. The app then gives the agent the Channel agent role on this channel alone. Adding it again changes nothing.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "channel.addAgent",
     "title": "Add an agent to a channel",
-    "description": "Adds an agent (args.agent, its nexusAgent record's id) to the target channel as a member: only the agent's creator adds it, and only to a channel they are a member of or own; never to a direct conversation or an archived channel. Adding it again changes nothing.",
+    "description": "Adds an agent (args.agent, its record's id: a Nexus agent's, a workflow's or any other agent's) to the target channel as a member: only someone who may run the agent adds it, and only to a channel they are a member of or own; never to a direct conversation or an archived channel. Adding it again changes nothing.",
     "args": {
       "type": "object",
       "properties": {
         "agent": {
           "type": "string",
-          "description": "The id of the agent's nexusAgent record"
+          "description": "The agent's id (its record's id, such as a nexusAgent's or a wfWorkflow's)"
         }
       },
       "required": [
@@ -99,15 +99,12 @@
       }
     },
     {
-      "id": "agentRec",
-      "type": "records.get",
-      "title": "The agent as the caller may see it",
+      "id": "may",
+      "type": "authz.mayUseAgent",
+      "title": "Whether the caller may run the agent, and its name",
       "position": {
         "x": 680,
         "y": 200
-      },
-      "config": {
-        "entity": "nexusAgent"
       }
     },
     {
@@ -142,7 +139,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = string(args.agent ?? \"\");\n{problem: state == nil || seen == nil ? \"there is no channel \" + target : a == \"\" ? \"name the agent to add\" : agentRec == nil ? \"there is no agent \" + a : string(agentRec._createdBy ?? \"\") != me ? \"only the agent's creator adds it to a channel\" : state.kind == \"direct\" ? \"a direct conversation stays between its two people\" : state.archived ?? false ? \"the channel is archived\" : mine == nil \u0026\u0026 string(state.owner ?? \"\") != me ? \"only a member of the channel adds an agent to it\" : \"\",\n members: theirs != nil || state == nil ? [] : [{id: target + \"-\" + a, values: {channel: target, agent: a, name: string(agentRec?.name ?? \"\"), role: \"member\", private: state?.private ?? false, owner: state?.owner, seen: 0}}]}"
+        "expr": "let a = string(args.agent ?? \"\");\n{problem: state == nil || seen == nil ? \"there is no channel \" + target : a == \"\" ? \"name the agent to add\" : !mayUse ? \"only someone who may run agent \" + a + \" adds it to a channel\" : state.kind == \"direct\" ? \"a direct conversation stays between its two people\" : state.archived ?? false ? \"the channel is archived\" : mine == nil \u0026\u0026 string(state.owner ?? \"\") != me ? \"only a member of the channel adds an agent to it\" : \"\",\n members: theirs != nil || state == nil ? [] : [{id: target + \"-\" + a, values: {channel: target, agent: a, name: agentName, role: \"member\", private: state?.private ?? false, owner: state?.owner, seen: 0}}]}"
       }
     },
     {
@@ -359,18 +356,28 @@
         "pin": "value"
       },
       "to": {
-        "node": "agentRec",
-        "pin": "id"
+        "node": "may",
+        "pin": "agent"
       }
     },
     {
       "from": {
-        "node": "agentRec",
-        "pin": "record"
+        "node": "may",
+        "pin": "allowed"
       },
       "to": {
         "node": "plan",
-        "pin": "agentRec"
+        "pin": "mayUse"
+      }
+    },
+    {
+      "from": {
+        "node": "may",
+        "pin": "name"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "agentName"
       }
     },
     {

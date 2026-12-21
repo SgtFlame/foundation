@@ -1,0 +1,3 @@
+### Forge 099-021: any agent in a channel, workflows joining theirs (2026-12-21)
+
+`nexus.channel.addAgent` adds any agent whoever adds it may run (a workflow's, not only a `nexusAgent`), and `onMember` grants it *Channel agent* on the same check; *May use agent* gained `user` (for an app's trigger) and `name`. Publishing a workflow adds it to the channels its *Post a message* steps name, as the publisher ([Nexus.md](../Nexus.md), [Workflows.md](../Workflows.md) › *Changed in forge 099-021*). Later parts: to put an agent in a channel, send `nexus.channel.addAgent` as a person who may run it, never a hand-made `nexusMember`.

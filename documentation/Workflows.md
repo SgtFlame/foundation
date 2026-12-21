@@ -115,7 +115,7 @@ The primitive `mui.variableInput` (`ServerUI.md` › *Changed in forge 50b-1*) i
 - The query `workflows.templates` (`qry-workflows-templates`): each template with `steps` (how many) and `missing`, the tool steps the viewer cannot run.
 - The tool `workflows.fromTemplate {template, name?}` (`fn-workflows-fromTemplate`), as the caller: `workflows.workflow.create` with the template's trigger, `record.update` of the trigger's name, params and sample, then `workflows.step.insert` for each step (ids `<workflow>-1`, `-2`, …). Gives `{workflow, error}`.
 - The deal trigger (`workflows-onDeal`) now reads the deal's stage (`crmStage`, through *Workflow trigger reader*) and adds `stage {id, name, category}`, `moved` (this change moved it to another stage; `old` holds only the fields a change replaced) and `won` (it sits in a won stage, just made or moved there) to `$trigger`.
-- Known gap: a workflow posting with `nexus.post` must be a member of the channel, and nothing adds it yet (forge plan 099-021).
+- A workflow posting with `nexus.post` must be a member of the channel: publishing adds it (below, *Changed in forge 099-021*).
 - The icon map (`ui/renderers/mui/iconMap.ts`) gains `auto_awesome`, `check_circle`, `pending`, `publish`, `remove_circle_outline` and `tune`.
 
 
@@ -126,3 +126,7 @@ The primitive `mui.variableInput` (`ServerUI.md` › *Changed in forge 50b-1*) i
 - **`trigger.revenue`** (`workflows.TriggerRevenue`, forge 62i-2, `GTM.md` › *Built in forge 62i-2*): "Subscription revenue moves", params `{on}` (a movement kind, `pastDue`, or `any`); `workflows-onRevenue` fires it on each gtm `gtmMrrMovement`, `workflows-onPastDue` on a `billingSubscription` turning `pastDue`; the templates `failed-payment` and `win-back` start from it.
 - **`workflows-onSequenceRunEnded`** (trigger `onSequenceRunEnded`, on `wfExecution` updated, with `ownChanges`): when a run whose trigger data names an enrollment leaves `running`, and that enrollment is still active with this `run`, marks it finished (`why` finished, or the run's status and error) with `expect`, so an exit decided first is kept.
 - **Role** *Sequence keeper* (`sequenceKeeper`, the app's own): `gtmEnrollment` read and update. The app lists `gtmEnrollment` in its entities and `gtm` in `optionalApps`.
+
+## Changed in forge 099-021
+
+- `workflows.publish` (`fn-workflows-publish`), after the roles, adds the workflow's agent to each channel its *Post a message* (`nexus.post`) steps name, by `nexus.channel.addAgent` as the publisher, who must be a member of the channel (or own it). A channel it cannot join, and a step whose channel is an expression (chosen when it runs, so joined nowhere), are named in `problems`. Taking a step out or changing its channel leaves the old membership; a person removes it in the channel.
