@@ -46,8 +46,13 @@ func TestSpaceRoutes(t *testing.T) {
 	router := gin.New()
 	public.Register(router, func() public.Deps {
 		return public.Deps{Records: *f.deps, JetStream: func(context.Context, uint64) (jetstream.JetStream, error) { return f.js, nil },
-			Now:  func() time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f.now },
-			Send: func(_ context.Context, l public.Link, to, code string) error { f.mu.Lock(); f.codes = append(f.codes, code); f.mu.Unlock(); return nil },
+			Now: func() time.Time { f.mu.Lock(); defer f.mu.Unlock(); return f.now },
+			Send: func(_ context.Context, l public.Link, to, code string) error {
+				f.mu.Lock()
+				f.codes = append(f.codes, code)
+				f.mu.Unlock()
+				return nil
+			},
 			SignIn: func(_ context.Context, tenant uint64, connection, returnTo, nonce string) (string, error) {
 				f.mu.Lock()
 				defer f.mu.Unlock()

@@ -1,7 +1,7 @@
 {
   "id": "cmd-approvals-request-ask",
   "name": "approvals.request.ask",
-  "description": "Asks the approvers to approve a subject as it is now (forge 66b): reads the content item, social post or Docs page, and makes an apprRequest at the target with its version (_seq), shown (the text the approvers see and the gate compares: an item's title and body, a post's network and text, a page's content hash), the asker, approvers, rule, due and group, waiting, and (forge 66g-2) enqueues approvals-postCard once per group (job apcard-\u003cgroup\u003e, run as the asker) to post the group's card in its space. Refused for a subject that is missing or of another type, or without approvers.",
+  "description": "Asks the approvers to approve a subject as it is now (forge 66b): reads the content item, social post or Docs page, and makes an apprRequest at the target with its version (_seq), shown (the text the approvers see and the gate compares: an item's title and body, a post's network and text, a page's content hash), posts (forge 66c-4: the item's social posts, or the post itself, each network's text and images as social.postsShown gives them; not one published already), the asker, approvers, rule, due and group, waiting, and (forge 66g-2) enqueues approvals-postCard once per group (job apcard-\u003cgroup\u003e, run as the asker) to post the group's card in its space. Refused for a subject that is missing or of another type, without approvers, or with an image the asker cannot read.",
   "kind": "command",
   "version": 1,
   "owner": "app:approvals",
@@ -103,7 +103,31 @@
       }
     },
     {
-      "id": "decide",
+      "id": "pq",
+      "type": "data.expression",
+      "title": "Its posts (a content item's, or the post itself)",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let e = string(args.entity ?? \"\"); let i = string(args.id ?? \"\") == \"\" ? \"-\" : string(args.id); e == \"gtmContentItem\" ? {entity: \"gtmSocialPost\", where: {item: i}, limit: 20} : e == \"gtmSocialPost\" ? {entity: \"gtmSocialPost\", where: {_id: i}, limit: 1} : {entity: \"apprRequest\", where: {_id: \"-\"}, limit: 1}"
+      }
+    },
+    {
+      "id": "posts",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "unpublished",
       "type": "data.expression",
       "position": {
         "x": 1020,
@@ -111,14 +135,47 @@
       },
       "config": {
         "type": "json",
-        "expr": "let ent = string(args.entity ?? \"\"); let id = string(args.id ?? \"\");\nlet r = len(rows ?? []) \u003e 0 ? rows[0] : nil;\nlet apps = filter(map(args.approvers ?? [], trim(string(#))), # != \"\");\nlet rule = string(args.rule ?? \"\") == \"\" ? \"any\" : string(args.rule);\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\n{problem: state != nil ? \"this request exists already\"\n   : !(ent in [\"gtmContentItem\", \"gtmSocialPost\", \"docsPage\"]) ? \"approvals are for gtmContentItem, gtmSocialPost and docsPage records, not \" + ent\n   : r == nil ? \"there is no \" + ent + \" \" + id\n   : len(apps) == 0 ? \"name who approves\"\n   : !(rule in [\"any\", \"all\"]) ? \"the rule is any or all, not \" + rule : \"\",\n values: {entity: ent, record: id, version: int(r?._seq ?? 0), shown: shown,\n   title: string(args.title ?? \"\") != \"\" ? string(args.title) : string(r?.title ?? \"\") != \"\" ? string(r?.title) : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \" post\" : id,\n   requestedBy: user, approvers: apps, rule: rule, due: string(args.due ?? \"\") == \"\" ? nil : args.due,\n   group: string(args.group ?? \"\") == \"\" ? target : string(args.group), status: \"waiting\", approvedBy: []}}"
+        "expr": "filter(sortBy(rows ?? [], string(#.network ?? \"\")), string(#.status ?? \"\") != \"published\" || string(entity ?? \"\") == \"gtmSocialPost\")"
+      }
+    },
+    {
+      "id": "shownPosts",
+      "type": "social.postsShown",
+      "title": "What the approver sees of them",
+      "position": {
+        "x": 1360,
+        "y": 0
+      }
+    },
+    {
+      "id": "entityOf",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.entity ?? \"\")"
+      }
+    },
+    {
+      "id": "decide",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ent = string(args.entity ?? \"\"); let id = string(args.id ?? \"\");\nlet r = len(rows ?? []) \u003e 0 ? rows[0] : nil;\nlet apps = filter(map(args.approvers ?? [], trim(string(#))), # != \"\");\nlet rule = string(args.rule ?? \"\") == \"\" ? \"any\" : string(args.rule);\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\n{problem: state != nil ? \"this request exists already\"\n   : !(ent in [\"gtmContentItem\", \"gtmSocialPost\", \"docsPage\"]) ? \"approvals are for gtmContentItem, gtmSocialPost and docsPage records, not \" + ent\n   : r == nil ? \"there is no \" + ent + \" \" + id\n   : len(apps) == 0 ? \"name who approves\"\n   : !(rule in [\"any\", \"all\"]) ? \"the rule is any or all, not \" + rule\n   : string(unread ?? \"\") != \"\" ? \"a post's \" + string(unread) + \", so an approver could not see it\" : \"\",\n values: {entity: ent, record: id, version: int(r?._seq ?? 0), shown: shown, posts: ent == \"docsPage\" ? nil : (posts ?? []),\n   title: string(args.title ?? \"\") != \"\" ? string(args.title) : string(r?.title ?? \"\") != \"\" ? string(r?.title) : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \" post\" : id,\n   requestedBy: user, approvers: apps, rule: rule, due: string(args.due ?? \"\") == \"\" ? nil : args.due,\n   group: string(args.group ?? \"\") == \"\" ? target : string(args.group), status: \"waiting\", approvedBy: []}}"
       }
     },
     {
       "id": "refused",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 0
       },
       "config": {
@@ -130,7 +187,7 @@
       "id": "if",
       "type": "flow.branch",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 0
       }
     },
@@ -138,7 +195,7 @@
       "id": "why",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 200
       },
       "config": {
@@ -150,7 +207,7 @@
       "id": "no",
       "type": "live.reject",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       }
     },
@@ -158,7 +215,7 @@
       "id": "values",
       "type": "data.expression",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 400
       },
       "config": {
@@ -171,7 +228,7 @@
       "type": "records.create",
       "title": "The request",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -183,7 +240,7 @@
       "type": "data.expression",
       "title": "One card per group (forge 66g-2)",
       "position": {
-        "x": 1360,
+        "x": 2040,
         "y": 600
       },
       "config": {
@@ -195,7 +252,7 @@
       "id": "cardId",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -207,7 +264,7 @@
       "id": "cardIn",
       "type": "data.expression",
       "position": {
-        "x": 1700,
+        "x": 2380,
         "y": 400
       },
       "config": {
@@ -232,7 +289,7 @@
       "type": "jobs.enqueue",
       "title": "Post the group's card in its space, as the asker, once",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 0
       },
       "config": {
@@ -241,6 +298,86 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "entityOf",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "posts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "unpublished",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "entityOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "unpublished",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "unpublished",
+        "pin": "value"
+      },
+      "to": {
+        "node": "shownPosts",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "shownPosts",
+        "pin": "shown"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "shownPosts",
+        "pin": "problem"
+      },
+      "to": {
+        "node": "decide",
+        "pin": "unread"
+      }
+    },
     {
       "from": {
         "node": "event",

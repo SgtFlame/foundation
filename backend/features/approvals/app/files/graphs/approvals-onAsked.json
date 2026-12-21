@@ -1,0 +1,447 @@
+{
+  "id": "approvals-onAsked",
+  "name": "Approval was asked",
+  "description": "When approval is asked (forge 66c-4), writes what the group's card says on a bridged Slack, Discord or Teams channel (nexusCardOut, at the card message's id appr-\u003cgroup\u003e), as the app and before approvals-postCard posts the card: each draft's posts per network, or its text, quoted. Buttons come with it only when all of what was asked is there to read: one request gets Approve and Ask for changes; up to four get Approve all and Ask for changes to each. A Docs page, a post with images or drafts too long for a chat message get no buttons, and the text says to open the request instead: nobody approves what they were not shown. A later request of the group writes it again with all of them.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:approvals",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "apprRequest",
+        "events": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "gq",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let g = string(record?.group ?? \"\"); {entity: \"apprRequest\", where: g == \"\" ? {_id: string(record?._id ?? \"none\")} : {group: g}, limit: 100}"
+      }
+    },
+    {
+      "id": "grp",
+      "type": "records.query",
+      "title": "Its group",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let g = string(record?.group ?? \"\"); \"appr-\" + (g == \"\" ? string(record?._id ?? \"\") : g)"
+      }
+    },
+    {
+      "id": "had",
+      "type": "records.get",
+      "title": "What was written for it before",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusCardOut"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let names = {bluesky: \"Bluesky\", mastodon: \"Mastodon\", linkedin: \"LinkedIn\", x: \"X\", facebook: \"Facebook\", instagram: \"Instagram\"};\nlet g = sortBy(rows ?? [], string(#._createdAt ?? \"\"));\nlet n = len(g);\nlet drafts = map(g, let r = #; let i = #index;\n  \"**\" + (n \u003e 1 ? string(i + 1) + \". \" : \"\") + string(r.title ?? \"\") + \"**\\n\" +\n  (string(r.entity ?? \"\") == \"docsPage\" ? \"A Docs page.\" :\n   len(r.posts ?? []) == 0 ? \"\u003e \" + replace(trim(string(r.shown ?? \"\")), \"\\n\", \"\\n\u003e \") :\n   join(map(r.posts, \"_\" + (names[string(#.network ?? \"\")] ?? string(#.network ?? \"\")) + \"_\\n\u003e \" + replace(trim(string(#.text ?? \"\")), \"\\n\", \"\\n\u003e \") + (len(#.images ?? []) == 0 ? \"\" : \"\\n\" + (len(#.images) == 1 ? \"With 1 image.\" : \"With \" + string(len(#.images)) + \" images.\"))), \"\\n\\n\")));\nlet body = join(drafts, \"\\n\\n\");\nlet whole = n \u003e 0 \u0026\u0026 n \u003c= 4 \u0026\u0026 len(body) \u003c= 1500 \u0026\u0026 all(g, string(#.entity ?? \"\") != \"docsPage\" \u0026\u0026 all(#.posts ?? [], len(#.images ?? []) == 0));\nlet due = n == 0 || g[0].due == nil || string(g[0].due) == \"\" ? \"\" : \"\\nWanted by \" + string(g[0].due) + \".\";\nlet head = n == 1 ? \"**Approval asked**\" : \"**Approval asked for \" + string(n) + \" drafts**\";\nlet shown = len(body) \u003c= 1500 ? body : body[:1500] + \"…\";\nlet label = map(g, let t = string(#.title ?? \"\"); let s = n == 1 ? \"Ask for changes\" : \"Changes to \" + string(#index + 1) + \": \" + t; len(s) \u003e 40 ? s[:39] + \"…\" : s);\nlet actions = !whole ? [] : concat([n == 1 ? {id: \"card:approvals:approve:\" + string(g[0]._id), label: \"Approve\", style: \"primary\"} : {id: \"card:approvals:all:\" + string(g[0].group), label: \"Approve all\", style: \"primary\"}],\n  map(g, ({id: \"card:approvals:changes:\" + string(#._id), label: label[#index]})));\n{skip: n == 0 || int(had?.count ?? 0) \u003e= n, create: had == nil,\n values: {count: n, actions: actions, text: head + \"\\n\\n\" + shown + \"\\n\" + due + \"\\n\" + (whole ? \"Only the people asked can decide.\" : \"There is more to see than fits here: open the request in Axiom, or your review page, to decide.\")}}"
+      }
+    },
+    {
+      "id": "skip",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.skip"
+      }
+    },
+    {
+      "id": "ifSkip",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "create",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.create"
+      }
+    },
+    {
+      "id": "ifCreate",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "createArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusCardOut\", values: plan.values}"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "title": "Write the card for outside",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "updateArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"nexusCardOut\", set: plan.values}"
+      }
+    },
+    {
+      "id": "update",
+      "type": "live.sendCommand",
+      "title": "Write it again with all of them",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"the card for outside could not be written: \" + string(m1 ?? m2 ?? \"\")"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "gq",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "gq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "grp",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "target",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "had",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "grp",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "had",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "had"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skip",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skip",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifSkip",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifSkip",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifCreate",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "create",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifCreate",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "createArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCreate",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "createArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updateArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifCreate",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "updateArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "m1"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "message"
+      },
+      "to": {
+        "node": "why",
+        "pin": "m2"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    }
+  ]
+}

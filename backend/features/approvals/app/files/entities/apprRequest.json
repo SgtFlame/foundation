@@ -32,6 +32,12 @@
       "description": "The subject's text as asked, which the approvers see and the gate compares (a Docs page's content hash)"
     },
     {
+      "id": "posts",
+      "name": "Posts",
+      "type": "json",
+      "description": "The social posts as asked (forge 66c-4), a content item's or the post itself: [{post, network, text, images: [{volumeId, path, name, alt, hash}]}]. The approvers see each as it will look on its network, and the gate and the change triggers compare them; empty on requests asked before they were kept, and on a Docs page's"
+    },
+    {
       "id": "title",
       "name": "Title",
       "type": "text",

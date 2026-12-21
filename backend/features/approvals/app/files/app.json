@@ -11,7 +11,9 @@
     "apprShare",
     "gtmContentItem",
     "gtmSocialPost",
-    "docsPage"
+    "docsPage",
+    "nexusCardOut",
+    "nexusCardPress"
   ],
   "commands": [
     {
@@ -19,7 +21,7 @@
       "graph": "cmd-approvals-request-ask",
       "action": "entity:apprRequest.create",
       "title": "Ask for approval",
-      "description": "Asks the approvers to approve the subject as it is now: target the new request's id, args {entity, id, approvers: [user ids], rule?: any|all, due?, group?, title?}; refused for a subject that is missing or of a type approvals does not know, or without approvers; since forge 66g-2 it posts the group's card once (approvals-postCard, as the asker) in the subject's client's approvals channel, or the gtm app's approvalsChannel for a subject of no client"
+      "description": "Asks the approvers to approve the subject as it is now: target the new request's id, args {entity, id, approvers: [user ids], rule?: any|all, due?, group?, title?}; it keeps the subject's posts per network with their images as they are now (forge 66c-4); refused for a subject that is missing or of a type approvals does not know, without approvers, or with an image that cannot be read; since forge 66g-2 it posts the group's card once (approvals-postCard, as the asker) in the subject's client's approvals channel, or the gtm app's approvalsChannel for a subject of no client"
     },
     {
       "type": "request.decide",
@@ -62,7 +64,7 @@
       "id": "manager",
       "title": "Approvals manager",
       "installer": true,
-      "description": "Reads and changes every request and decision, and reads the content items, social posts and Docs pages asked about (so the app's change triggers see them)",
+      "description": "Reads and changes every request and decision, and reads the content items, social posts and Docs pages asked about (so the app's change triggers see them), and writes the cards' text and buttons for bridged channels and answers presses of them (forge 66c-4)",
       "actions": [
         "entity:apprRequest.*",
         "entity:apprDecision.*",
@@ -71,7 +73,10 @@
         "entity:apprShare.*",
         "entity:gtmContentItem.read",
         "entity:gtmSocialPost.read",
-        "entity:docsPage.read"
+        "entity:docsPage.read",
+        "entity:nexusCardOut.*",
+        "entity:nexusCardPress.read",
+        "entity:nexusCardPress.update"
       ]
     },
     {
@@ -122,7 +127,7 @@
       "graph": "fn-approvals-gate",
       "title": "Approval gate",
       "effect": "read",
-      "description": "Whether a subject ({entity, id}) passes the approval gate now: approved only when its latest request is approved and the subject's text is still the version approved; gives why not"
+      "description": "Whether a subject ({entity, id}) passes the approval gate now: approved only when its latest request is approved and the subject's text and posts, images included, are still what was approved; a social post asked about with its item is held alone when it changed or was added after asking (forge 66c-4); gives why not"
     },
     {
       "name": "link",
@@ -170,13 +175,31 @@
       "id": "onSocialPost",
       "graph": "approvals-onSocialPost",
       "title": "A social post changed",
-      "description": "Marks the post's waiting or approved requests stale when its text changed since they were asked"
+      "description": "Marks the waiting or approved requests of the post, and of the content item it belongs to, stale when what they showed of it (its text, its images) changed since they were asked"
     },
     {
       "id": "onPage",
       "graph": "approvals-onPage",
       "title": "A Docs page changed",
       "description": "Marks the page's waiting or approved requests stale when its saved content changed since they were asked"
+    },
+    {
+      "id": "onAsked",
+      "graph": "approvals-onAsked",
+      "title": "Approval was asked",
+      "description": "Writes what the group's card says in a bridged Slack, Discord or Teams channel (forge 66c-4): the drafts per network, with Approve and Ask for changes when all of what was asked fits there",
+      "needs": [
+        "nexus"
+      ]
+    },
+    {
+      "id": "onCardPress",
+      "graph": "approvals-onCardPress",
+      "title": "A chat button was pressed",
+      "description": "Decides for the linked person who pressed Approve, Approve all or Ask for changes on a request's card in an outside chat channel (forge 66c-4), as approvals.request.decide would: only an approver, only while it waits; and says in the thread what happened",
+      "needs": [
+        "nexus"
+      ]
     }
   ],
   "requires": {
@@ -186,7 +209,8 @@
     ],
     "optionalApps": [
       "gtm",
-      "docs"
+      "docs",
+      "nexus"
     ]
   },
   "queries": [

@@ -102,6 +102,11 @@ func (s *Server) document(c *gin.Context) {
 		notFound(c)
 		return
 	}
+	renderDocument(c, documentView{Title: sv.Title, Token: c.Param("token"), ID: sv.ID, Note: sv.Note, SharedAt: sv.SharedAt}, doc)
+}
+
+// renderDocument draws doc as the view's body.
+func renderDocument(c *gin.Context, v documentView, doc prosemirror.Node) {
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.Header("Cache-Control", "no-store")
 	c.Header("Referrer-Policy", "no-referrer")
@@ -109,9 +114,9 @@ func (s *Server) document(c *gin.Context) {
 	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'")
 	c.Status(http.StatusOK)
 	// prosemirror.HTML escapes every text and keeps only safe links
-	v := documentView{Title: sv.Title, Token: c.Param("token"), ID: sv.ID, Note: sv.Note, SharedAt: sv.SharedAt, Body: template.HTML(prosemirror.HTML(doc))}
+	v.Body = template.HTML(prosemirror.HTML(doc))
 	if err := pages.ExecuteTemplate(c.Writer, "document.html", v); err != nil {
-		log.Error(c.Request.Context(), log.Wrap(err), "cannot render a shared document")
+		log.Error(c.Request.Context(), log.Wrap(err), "cannot render a document")
 	}
 }
 

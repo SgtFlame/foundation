@@ -1,7 +1,7 @@
 {
   "id": "fn-approvals-gate",
   "name": "Approval gate",
-  "description": "Whether a subject passes the approval gate now (forge 66b): approved only when its latest request is approved and the subject's text is still what was approved, so an edit after approval holds it; gives the latest request's status and id and why not. A publish checks it at the moment it publishes. A social post nobody asked about on its own passes or fails by its content item (forge 66f), since a client approves the item.",
+  "description": "Whether a subject passes the approval gate now (forge 66b): approved only when its latest request is approved and the subject's text is still what was approved, so an edit after approval holds it; gives the latest request's status and id and why not. A publish checks it at the moment it publishes. A social post nobody asked about on its own passes or fails by its content item (forge 66f), since a client approves the item; since forge 66c-4 a request also covers the posts it showed (each network's text and images), so a post changed, or added to its item, after asking is held.",
   "kind": "function",
   "version": 1,
   "owner": "app:approvals",
@@ -120,22 +120,80 @@
       }
     },
     {
-      "id": "judge",
+      "id": "pq",
       "type": "data.expression",
+      "title": "The posts now (a content item's, or the post itself)",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let e = string(entity ?? \"\"); let i = string(id ?? \"\") == \"\" ? \"-\" : string(id); e == \"gtmContentItem\" ? {entity: \"gtmSocialPost\", where: {item: i}, limit: 20} : e == \"gtmSocialPost\" ? {entity: \"gtmSocialPost\", where: {_id: i}, limit: 1} : {entity: \"apprRequest\", where: {_id: \"-\"}, limit: 1}"
+      }
+    },
+    {
+      "id": "posts",
+      "type": "records.query",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "quiet": true
+      }
+    },
+    {
+      "id": "live",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "filter(rows ?? [], string(#.status ?? \"\") != \"published\" || string(entity ?? \"\") == \"gtmSocialPost\")"
+      }
+    },
+    {
+      "id": "latestOf",
+      "type": "data.expression",
+      "title": "The request that judges it",
       "position": {
         "x": 1700,
         "y": 0
       },
       "config": {
         "type": "json",
-        "expr": "let byItem = string(entity ?? \"\") == \"gtmSocialPost\" \u0026\u0026 len(reqs ?? []) == 0 \u0026\u0026 len(ireqs ?? []) \u003e 0 \u0026\u0026 len(isubj ?? []) \u003e 0;\nlet ent = byItem ? \"gtmContentItem\" : string(entity ?? \"\"); let r = byItem ? isubj[0] : len(subj ?? []) \u003e 0 ? subj[0] : nil;\nlet mine = byItem ? ireqs : reqs;\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\nlet latest = len(mine ?? []) \u003e 0 ? mine[0] : nil;\nlet same = latest != nil \u0026\u0026 string(latest.shown ?? \"\") == shown;\n{approved: r != nil \u0026\u0026 latest != nil \u0026\u0026 latest.status == \"approved\" \u0026\u0026 same,\n status: latest == nil ? \"none\" : !same \u0026\u0026 latest.status in [\"waiting\", \"approved\"] ? \"stale\" : string(latest.status),\n request: latest == nil ? \"\" : string(latest._id),\n reason: r == nil ? \"there is no \" + ent + \" \" + string(id ?? \"\")\n   : latest == nil ? \"approval was never asked\"\n   : byItem \u0026\u0026 !same ? \"its content item changed after approval was asked\"\n   : !same ? \"it changed after approval was asked\"\n   : latest.status == \"approved\" ? \"\"\n   : latest.status == \"waiting\" ? \"approval is still waiting\"\n   : latest.status == \"changes\" ? \"changes were asked for\"\n   : \"the last request was \" + string(latest.status)}"
+        "expr": "[len(reqs ?? []) \u003e 0 ? reqs[0] : len(ireqs ?? []) \u003e 0 ? ireqs[0] : nil] | filter(# != nil)"
+      }
+    },
+    {
+      "id": "compare",
+      "type": "social.postsShown",
+      "title": "How the posts differ from what it showed",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "judge",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let byItem = string(entity ?? \"\") == \"gtmSocialPost\" \u0026\u0026 len(reqs ?? []) == 0 \u0026\u0026 len(ireqs ?? []) \u003e 0 \u0026\u0026 len(isubj ?? []) \u003e 0;\nlet ent = byItem ? \"gtmContentItem\" : string(entity ?? \"\"); let r = byItem ? isubj[0] : len(subj ?? []) \u003e 0 ? subj[0] : nil;\nlet mine = byItem ? ireqs : reqs;\nlet shown = ent == \"docsPage\" ? string(r?.hash ?? \"\") : ent == \"gtmSocialPost\" ? string(r?.network ?? \"\") + \": \" + string(r?.text ?? \"\") : string(r?.title ?? \"\") + \"\\n\\n\" + string(r?.body ?? \"\");\nlet latest = len(mine ?? []) \u003e 0 ? mine[0] : nil;\nlet diff = latest == nil ? nil : differs[string(latest._id)];\nlet edited = len(diff?.changed ?? []) \u003e 0;\nlet added = ent != \"docsPage\" \u0026\u0026 len(diff?.added ?? []) \u003e 0;\nlet text = latest != nil \u0026\u0026 string(latest.shown ?? \"\") == shown;\nlet same = text \u0026\u0026 !edited \u0026\u0026 !added;\n{approved: r != nil \u0026\u0026 latest != nil \u0026\u0026 latest.status == \"approved\" \u0026\u0026 same,\n status: latest == nil ? \"none\" : !same \u0026\u0026 latest.status in [\"waiting\", \"approved\"] ? \"stale\" : string(latest.status),\n request: latest == nil ? \"\" : string(latest._id),\n reason: r == nil ? \"there is no \" + ent + \" \" + string(id ?? \"\")\n   : latest == nil ? \"approval was never asked\"\n   : byItem \u0026\u0026 !text ? \"its content item changed after approval was asked\"\n   : byItem \u0026\u0026 added ? \"it was written after approval was asked\"\n   : !byItem \u0026\u0026 added ? \"a post was added after approval was asked\"\n   : !same ? \"it changed after approval was asked\"\n   : latest.status == \"approved\" ? \"\"\n   : latest.status == \"waiting\" ? \"approval is still waiting\"\n   : latest.status == \"changes\" ? \"changes were asked for\"\n   : \"the last request was \" + string(latest.status)}"
       }
     },
     {
       "id": "approved",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -147,7 +205,7 @@
       "id": "status",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -159,7 +217,7 @@
       "id": "request",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 400
       },
       "config": {
@@ -171,7 +229,7 @@
       "id": "reason",
       "type": "data.expression",
       "position": {
-        "x": 2040,
+        "x": 2720,
         "y": 600
       },
       "config": {
@@ -183,7 +241,7 @@
       "id": "done",
       "type": "flow.return",
       "position": {
-        "x": 2380,
+        "x": 3060,
         "y": 0
       },
       "config": {
@@ -213,6 +271,106 @@
     }
   ],
   "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "id"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "posts",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "posts",
+        "pin": "records"
+      },
+      "to": {
+        "node": "live",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "entity"
+      },
+      "to": {
+        "node": "live",
+        "pin": "entity"
+      }
+    },
+    {
+      "from": {
+        "node": "reqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "latestOf",
+        "pin": "reqs"
+      }
+    },
+    {
+      "from": {
+        "node": "ireqs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "latestOf",
+        "pin": "ireqs"
+      }
+    },
+    {
+      "from": {
+        "node": "live",
+        "pin": "value"
+      },
+      "to": {
+        "node": "compare",
+        "pin": "posts"
+      }
+    },
+    {
+      "from": {
+        "node": "latestOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "compare",
+        "pin": "requests"
+      }
+    },
+    {
+      "from": {
+        "node": "compare",
+        "pin": "differs"
+      },
+      "to": {
+        "node": "judge",
+        "pin": "differs"
+      }
+    },
     {
       "from": {
         "node": "rq",

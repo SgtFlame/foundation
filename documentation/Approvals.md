@@ -86,3 +86,18 @@ A client approves a content item (the Clients app asks for its drafts as items),
 - **`approvals.card`'s items** also carry `version` (the latest request's version, which a decision names, so a card's *Approve* sends `approvals.request.decide` with it) and each decision's `byName`, and the card `requestedByName` (the people's names, expanded as the reader may read them).
 - Forge's Messaging draws the cards (`msgApprovalCard`, `msgShareCard`, `msgConnectCard`) and the overview (`msgClientOverview`) for members and guests alike (forge `MessagingApp.md` › *Changed in forge 66g-4*).
 
+
+## Changed in forge 66c-4: posts as they will go out, and buttons in chat
+
+**What was asked is kept per network.** `approvals.request.ask` keeps, beside `shown`, the request's `posts`: each network post of the content item (or the social post itself) with its text and its images (`{post, network, text, images: [{volumeId, path, name, alt, hash}]}`), read as the asker by *Posts as shown* (`social.postsShown`). The version is of all of it, so a changed text, image, image description or picture under the same name makes the request stale (`onSocialPost`, `approvals.recheck`), and `approvals.gate` compares the same before a publish.
+
+**Where they show**
+- The review page (`/r/<token>`) draws each post with its account, network, text and images, the long draft folded below. A Docs page asked about opens read-only at `/r/<token>/p/<request>`, with suggestions left out.
+- `approvals.card`'s items carry `posts` without where the files are; Forge draws them with *Post preview*.
+- Images are served only to someone the request concerns, and only while the file's hash is the one shown: `/r/<token>/i/<request>/<post>/<n>` (the link's browser session), `/api/v1/guest/approvals/<tenant>/i/<request>/<post>/<n>` (a guest's session) and `/api/v1/approvals/<request>/i/<post>/<n>` (a member's). An image replaced since is a 404, so an approver never sees a picture other than the one asked about.
+
+**In a bridged channel** a request's card goes out with its drafts and buttons (`Nexus.md` › *Changed in forge 66c-4*). The `onAsked` trigger writes the card's words outside (`nexusCardOut`): each draft per network, quoted, with *Approve* and *Ask for changes* for one draft, or *Approve all* and *Changes to n* for a group. The card has buttons only when the chat shows everything asked: at most 4 drafts and 1500 characters, no Docs page and no images. Any other card says to open the request in Axiom or on the review page. A press reaches `onCardPress` as the linked person: it decides for them when they were asked and the request still waits, as `approvals.request.decide` would, once per person and version, and answers in the card's thread; anyone else is told that nothing was decided. *Ask for changes* asks them to reply in the thread. The apps stay apart: without Nexus the two triggers do not run (`needs`).
+
+**Not done**: images are not sent to the chat; a decision made in Axiom or on the review page is not announced in the outside thread; two people pressing at the same instant on a request that any one approver settles may both be told their verdict counted, though only the first settled it.
+
+Tested by `TestPostsShown` (`features/social/nodes`), `TestPostsPerNetwork`, `TestAskedDocsPage` and `TestCardImages` (`features/approvals/public`), and forge's crm `TestApprovalsKeepPosts` and `TestApprovalsInChat`.

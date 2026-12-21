@@ -26,6 +26,7 @@ const SpacePath = "/api/v1/guest/approvals/"
 // registerSpace adds the guest routes of the space's cards.
 func registerSpace(router gin.IRouter, s *Server) {
 	router.GET(SpacePath+":tenant/s/:share/docx", s.spaceWord)
+	router.GET(SpacePath+":tenant/i/:request/:post/:image", s.spaceImage)
 	router.GET(SpacePath+":tenant/connect/:request", s.spaceConnect)
 	router.GET(SpacePath+":tenant/connected/:request", s.spaceConnected)
 }

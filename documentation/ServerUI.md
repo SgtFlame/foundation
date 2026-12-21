@@ -684,3 +684,7 @@ In the browser, a tab of a guest's or another tenant's channel names its tenant 
 ## Changed in forge 23e-4b: code editor
 
 `doc.code` (`components/code.go`; browser `renderers/doc/code/DocCode.tsx`, its pure part `codeMarkers.ts`, tested by `yarn test`) is a record's `text` (or `markdown`) field as code in Monaco, edited together: given `entity`, `id` and `field` it joins the field's record room as `doc.markdown` does and binds it with `y-monaco`, as the Markdown editor's Source view does, so everyone's cursors show in their colour and the room's writer saves the field. `language` is Monaco's (`shell` when left out). `markers` `[{line, column, endLine, endColumn, severity, message, code}]` are drawn as Monaco markers (squiggles, the margin, the problems hover), such as a linter's findings; bind them to a query rather than storing them. Given `diffWith`, it shows a read-only side-by-side diff of that text (left) against the field's (right) in place of the editor. `replace {text, n}` replaces the room's whole text once each time `n` changes, as one change (a *Reset to built-in*); bind it to view state a handler sets, so only the window that asked does it. Record rooms now take `text` fields too ([MarkdownEditor.md](MarkdownEditor.md#changed-in-forge-23e-4b)).
+
+## Changed in forge 66c-4: text that keeps its lines
+
+`mui.text` takes `lines`: line breaks in the text are kept (and long words wrapped), for a post or a note shown as its author typed it.

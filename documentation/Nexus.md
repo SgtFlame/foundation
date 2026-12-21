@@ -626,3 +626,12 @@ Tested by `TestLessonArticles` (`lessonarticles_test.go`: two leads, a reader an
 ## Changed in forge 099-021
 
 - `channel.addAgent {agent}` adds **any agent**, not only a `nexusAgent`: a workflow's (`wfWorkflow`) or any record with a `principal` field. Whoever may run the agent adds it (*May use agent*: its creator, or whoever holds `agent.use` on its record), and the membership's `name` is the agent's (its record's title). `onMember` checks the same of whoever made the membership (*May use agent* with `user`, which only an app or the service may pass) before it grants *Channel agent*. *May use agent* (`authz.mayUseAgent`) gained the `user` input and the `name` output.
+
+## Changed in forge 66c-4: record cards in bridged channels
+
+A record card (66g-2) in a bridged channel goes out as what its app wrote for people who cannot open it.
+- **`nexusCardOut`** (id the message's) holds the `text` and up to a few `actions` (`{id, label, style}`) sent outside in place of the message's own text. Only an app or a service writes one, before it posts the card; without one the card goes out as its message's text, as before. `nexus-bridgePush` sends it; the message here keeps its own text.
+- **`nexusCardPress`**: a press outside whose action id is `card:<app>:…` becomes one record per event (`connection`, `thread`, `action`, the linked person as `user`, `name`, `status` `pending`). The app that owns the prefix handles it from its own trigger, acts as itself for `user` after checking what they may do, and sets `status: done` with a `reply`, which the bot posts in the card's thread once.
+- An account nobody linked decides nothing: the bot says once per card and person how to link it (*link me*, 26j-3a).
+
+An app that wants buttons outside declares Nexus in `requires.optionalApps`, lists the two types in `entities`, and gives its triggers `needs: ["nexus"]`; the approvals app is the model (`Approvals.md`). Tested by `TestCardsOutside`.

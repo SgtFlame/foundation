@@ -37,7 +37,9 @@
     "nexusChange",
     "nexusLessonSection",
     "nexusLessonDone",
-    "nexusLessonDraft"
+    "nexusLessonDraft",
+    "nexusCardOut",
+    "nexusCardPress"
   ],
   "commands": [
     {
@@ -705,7 +707,9 @@
         "entity:nexusChange.*",
         "entity:nexusLessonSection.*",
         "entity:nexusLessonDone.*",
-        "entity:nexusLessonDraft.*"
+        "entity:nexusLessonDraft.*",
+        "entity:nexusCardOut.*",
+        "entity:nexusCardPress.*"
       ]
     },
     {
@@ -1144,6 +1148,18 @@
       "title": "Someone pressed a bot button",
       "description": "Takes a press of a bot plan's Confirm or Cancel button on an outside chat service (forge 26j-3b): enqueues nexus-botConfirm once per press, which runs the plan as the asker's personal agent only when they pressed Confirm on the newest plan within a day.",
       "graph": "nexus-onBotAction"
+    },
+    {
+      "id": "onCardAction",
+      "title": "Someone pressed a card's button",
+      "description": "Takes a press of a record card's button (card:<app>:…) on an outside chat service (forge 66c-4): a linked person's press becomes a nexusCardPress for the card's app to act on, once per press; anyone else is told in the thread to link their account first.",
+      "graph": "nexus-onCardAction"
+    },
+    {
+      "id": "onCardPressed",
+      "title": "A card's press was acted on",
+      "description": "Posts the app's reply to a nexusCardPress in the outside thread of the card (forge 66c-4), once.",
+      "graph": "nexus-onCardPressed"
     },
     {
       "id": "onMessageShape",

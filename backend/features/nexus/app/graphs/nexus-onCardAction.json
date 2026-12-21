@@ -1,0 +1,619 @@
+{
+  "id": "nexus-onCardAction",
+  "name": "Someone pressed a card's button",
+  "description": "Takes a press of a record card's button on an outside chat service (forge 66c-4), an action id card:\u003capp\u003e:…, which only the card's app could have put there (nexusCardOut). A linked person's press becomes a nexusCardPress, once per press, which the card's app acts on as their word; anyone else is told in the card's thread, once per card, how to link their account.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "on",
+      "type": "connector.on",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "contract": "chat.messaging@1",
+        "event": "actionChosen",
+        "outputs": [
+          {
+            "id": "id",
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "id": "channel",
+            "name": "channel",
+            "type": "string"
+          },
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string"
+          },
+          {
+            "id": "action",
+            "name": "action",
+            "type": "string"
+          },
+          {
+            "id": "user",
+            "name": "user",
+            "type": "string"
+          },
+          {
+            "id": "thread",
+            "name": "thread",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ours",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "hasPrefix(string(action ?? \"\"), \"card:\")"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "idId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let id = connection + \"-\" + string(user ?? \"\"); id matches \"^[A-Za-z0-9_-]+-[A-Za-z0-9_-]+$\" ? id : \"none\""
+      }
+    },
+    {
+      "id": "idq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let i = indexOf(id, \"-\"); i \u003c 1 ? {where: {connection: \"none\"}, limit: 1} : {where: {connection: id[:i], outsideId: id[i+1:]}, expand: [\"user\"], limit: 5}"
+      }
+    },
+    {
+      "id": "idRecs",
+      "type": "records.query",
+      "title": "Who pressed it, in Axiom",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusIdentity"
+      }
+    },
+    {
+      "id": "pressId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"cp-\" + connection + \"-\" + join(filter(split(string(id ?? \"\"), \"\"), # matches \"[A-Za-z0-9_-]\"), \"\")"
+      }
+    },
+    {
+      "id": "had",
+      "type": "records.get",
+      "title": "The press, when it was delivered before",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusCardPress"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let who = first(filter(records ?? [], string(#._id ?? \"\") == ident \u0026\u0026 #._expanded?.user != nil));\nlet root = string(thread ?? \"\") != \"\" ? string(thread) : string(message ?? \"\");\n{mode: had != nil ? \"done\" : who == nil ? \"unlinked\" : \"press\",\n args: {entity: \"nexusCardPress\", values: {connection: connection, channel: string(channel ?? \"\"), thread: root, action: string(action ?? \"\"),\n   user: string(who?.user ?? \"\"), name: string(who?._expanded?.user?._title ?? who?.nickname ?? \"Someone\"), status: \"pending\"}},\n hint: {connection: connection, post: {channel: string(channel ?? \"\"), thread: root, key: \"card-link-\" + connection + \"-\" + string(message ?? \"\") + \"-\" + string(user ?? \"\"),\n   text: \"I do not know whose account pressed that button, so nothing was decided. Link your Axiom account by mentioning me with: link me. Or ask an Axiom administrator to link it for you, then press it again.\"}}}"
+      }
+    },
+    {
+      "id": "isPress",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.mode == \"press\""
+      }
+    },
+    {
+      "id": "ifPress",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.args"
+      }
+    },
+    {
+      "id": "make",
+      "type": "live.sendCommand",
+      "title": "Hand the press to the card's app",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "record.create"
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "isHint",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.mode == \"unlinked\""
+      }
+    },
+    {
+      "id": "ifHint",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "hintIn",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.hint"
+      }
+    },
+    {
+      "id": "hintId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"card-link-\" + press"
+      }
+    },
+    {
+      "id": "hint",
+      "type": "jobs.enqueue",
+      "title": "Tell them to link their account",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "graph": "nexus-botPost"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "on",
+        "pin": "action"
+      },
+      "to": {
+        "node": "ours",
+        "pin": "action"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ours",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "user"
+      },
+      "to": {
+        "node": "idId",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "idId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "idq",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "idq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "idRecs",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "pressId",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "id"
+      },
+      "to": {
+        "node": "pressId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "pressId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "had",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "idRecs",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "idId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "ident"
+      }
+    },
+    {
+      "from": {
+        "node": "had",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "had"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "connection"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "connection"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "channel"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "channel"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "thread"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "thread"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "message"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "action"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "action"
+      }
+    },
+    {
+      "from": {
+        "node": "on",
+        "pin": "user"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isPress",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "ifPress",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isPress",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifPress",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPress",
+        "pin": "true"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pressId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "message"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isHint",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifPress",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ifHint",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isHint",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifHint",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifHint",
+        "pin": "true"
+      },
+      "to": {
+        "node": "hint",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hintIn",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "hintIn",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hint",
+        "pin": "inputs"
+      }
+    },
+    {
+      "from": {
+        "node": "pressId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hintId",
+        "pin": "press"
+      }
+    },
+    {
+      "from": {
+        "node": "hintId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hint",
+        "pin": "id"
+      }
+    }
+  ]
+}

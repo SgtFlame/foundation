@@ -27,6 +27,7 @@ const routes = [
   'apps',
   'collab',
   'connectors',
+  'approvals',
 ]
 
 // The Vite configuration every app built on common needs; an app with
