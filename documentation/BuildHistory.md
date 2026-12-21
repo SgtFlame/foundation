@@ -2294,3 +2294,7 @@ Two primitives for forge's run view: `mui.busDiagram` (a machine with its contai
 ### Forge 23e-5c: role holders (2026-12-20)
 
 *Role holders* (`authz.roleHolders`): the people holding some roles on the tenant (built-in ids, `<app>:<role>` or the running app's own role), for a trigger that notifies them, such as forge's Infrastructure app telling the administrators that a run failed or a weekly check found upgrades ([RBAC.md](../RBAC.md) › *Changed in forge 23e-5c*). Later parts: to tell the holders of a role something, list them with this node at the moment of telling, never by copying people into records.
+
+### Forge 099-021: any agent in a channel, workflows joining theirs (2026-12-21)
+
+`nexus.channel.addAgent` adds any agent whoever adds it may run (a workflow's, not only a `nexusAgent`), and `onMember` grants it *Channel agent* on the same check; *May use agent* gained `user` (for an app's trigger) and `name`. Publishing a workflow adds it to the channels its *Post a message* steps name, as the publisher ([Nexus.md](../Nexus.md), [Workflows.md](../Workflows.md) › *Changed in forge 099-021*). Later parts: to put an agent in a channel, send `nexus.channel.addAgent` as a person who may run it, never a hand-made `nexusMember`.
