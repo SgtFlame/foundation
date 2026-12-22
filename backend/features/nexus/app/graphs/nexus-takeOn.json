@@ -164,7 +164,7 @@
       },
       "config": {
         "type": "bool",
-        "expr": "string(refusal ?? \"\") contains \"denied\" \u0026\u0026 int(attempt ?? 1) \u003c 8"
+        "expr": "any(problems ?? [], (.code ?? \"\") == \"forbidden\") \u0026\u0026 int(attempt ?? 1) \u003c 8"
       }
     },
     {
@@ -544,11 +544,11 @@
     {
       "from": {
         "node": "create",
-        "pin": "message"
+        "pin": "problems"
       },
       "to": {
         "node": "retry?",
-        "pin": "refusal"
+        "pin": "problems"
       }
     },
     {

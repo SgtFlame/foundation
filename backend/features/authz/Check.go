@@ -78,7 +78,20 @@ func (d Decision) Err(action, resource string) error {
 		return nil
 	}
 	return log.Code("access_denied").With("action", action, "resource", resource).
-		Public(fmt.Sprintf("You may not %s here", action)).Errorf("%s on %s denied: %s", action, resource, d.Reason)
+		Public(Refusal(action)).Errorf("%s on %s denied: %s", action, resource, d.Reason)
+}
+
+// Refusal is what a person reads when an action is refused: it names no
+// resource, and an action on records as what it does rather than its id,
+// since pages show it as it is. The error's own text, for the log, has both.
+func Refusal(action string) string {
+	switch action {
+	case "record.read":
+		return "You may not see this here"
+	case "record.create", "record.update", "record.delete":
+		return "You may not do that here"
+	}
+	return fmt.Sprintf("You may not %s here", action)
 }
 
 // Status is the HTTP status of a denied check.

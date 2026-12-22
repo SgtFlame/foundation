@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,9 +46,16 @@ func TestNotify(t *testing.T) {
 	// Bob mentions Alice (and himself, which is never told)
 	cid := fmt.Sprintf("%d", time.Now().UnixNano()+1)
 	f.okOn(bob, "record.create", "taskComment", cid, map[string]any{"entity": "taskComment", "values": map[string]any{
-		"task": task, "project": web, "body": "Alice, can you check the crop?", "mentions": []string{"2", "4"}}})
+		"task": task, "project": web, "body": "Alice, can **you** check [the crop](https://example.com) [1]?", "mentions": []string{"2", "4"}}})
 	want := "You were mentioned in a comment | " + link
 	eventually(t, "the mention", 20*time.Second, func() bool { return slices.Contains(f.notified(alice), want) })
+
+	// in plain text, the comment's Markdown taken out (forge 68w-1)
+	raw, _ := json.Marshal(map[string]any{})
+	v, _, _ := f.subs.Once(user(alice), notifications.MineQuery, raw)
+	if b, _ := json.Marshal(v); !strings.Contains(string(b), `"body":"Alice, can you check the crop?"`) {
+		t.Errorf("the mention's body: %s", b)
+	}
 
 	// Bob assigns Alice and himself
 	f.okOn(bob, "tasks.task.update", tasks.EntityTask, task, map[string]any{"assignees": []string{"2", "4"}})

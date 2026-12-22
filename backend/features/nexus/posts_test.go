@@ -52,7 +52,7 @@ func TestPosts(t *testing.T) {
 	}
 
 	// A reply needs no subject, and moves its post to the top
-	s.ok(bo, "message.post", "r1", map[string]any{"channel": "news", "parent": "p1", "text": "Lovely, thanks"})
+	s.ok(bo, "message.post", "r1", map[string]any{"channel": "news", "parent": "p1", "text": "**Lovely**, `thanks` [1]"})
 	until(t, "p1 back on top", func() bool { return top() == "p1" })
 	if r := s.get(ana, nexus.EntityMessage, "r1"); str(r, "subject") != "<nil>" && str(r, "subject") != "" {
 		t.Fatalf("a reply got a subject: %s", r)
@@ -63,7 +63,7 @@ func TestPosts(t *testing.T) {
 		raw, _ := json.Marshal(map[string]any{})
 		v, _, _ := s.subs.Once(user(ana), notifications.MineQuery, raw)
 		b, _ := json.Marshal(v)
-		return strings.Contains(string(b), "New reply to Spring catalogue")
+		return strings.Contains(string(b), "New reply to Spring catalogue") && strings.Contains(string(b), `"body":"Lovely, thanks"`)
 	})
 
 	// Editing a post keeps it as it was

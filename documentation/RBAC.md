@@ -343,3 +343,7 @@ Being added to a group changes no record, so an open page used to keep what it h
 ## Changed in forge 099-022
 
 A person passes an app role they hold on to an agent they made, without `grant.write`: `Policy.MayGrantAgent(ctx, p, role, resource, agent)` allows a user to grant (or revoke) an app role of their own tenant to the agent whose record they created (`AgentInfo.CreatedBy`) when they hold every permission of the role on that resource themselves; otherwise it is `MayGrant`. *Grant role* and *Revoke role* decide with it, so a Marketer publishing a workflow (`fn-workflows-publish`) gives its agent `gtm:marketer` and, when she is a Tasks user, `tasks:user`, and the publisher's own roles bound what the workflow may do. Tenant roles, a role only a Super Administrator gives, another person's agent and granting a person still need `MayGrant`.
+
+## Changed in forge 68w-1: a refusal reads as a sentence
+
+`authz.Refusal(action)` is what a person is told when a check refuses them: *You may not see this here* for `record.read`, *You may not do that here* for `record.create`, `record.update` and `record.delete`, else *You may not `<action>` here*. `Decision.Err` gives it as its public text and a refused record write as its problem's `message`; the action a model needs is in the problem's `fix` (*it needs a role holding record.create on nexusPin records*), and the resource only in the log. Test: `TestARefusedWriteReadsAsASentence`.

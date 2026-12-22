@@ -61,6 +61,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
+	textnodes "github.com/SgtFlame/foundation/backend/features/text/nodes"
 	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui"
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
@@ -140,6 +141,7 @@ func newStack(t *testing.T) *stack {
 	reg := extensions.NewRegistry()
 	reg.Declare(livenodes.TriggerEvents, connectors.Contracts, connectors.Types)
 	cognitionnodes.Contribute(reg)
+	textnodes.Contribute(reg) // Plain text, which the notifying graphs use (forge 68w-1)
 	uinodes.Contribute(reg)
 	authznodes.Contribute(reg)
 	kbBase := t.TempDir() // the knowledge base (forge 68s-2)

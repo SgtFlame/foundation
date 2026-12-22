@@ -52,7 +52,7 @@ func TestPushes(t *testing.T) {
 		return s.get(bo, "nexusMember", "beta-talk-8") != nil && s.get(cy, "nexusMember", "beta-talk-9") != nil
 	})
 
-	s.ok(bo, "message.post", "p1", map[string]any{"channel": "beta-talk", "text": "hi @ana, the build is out", "mentions": []string{"7"}})
+	s.ok(bo, "message.post", "p1", map[string]any{"channel": "beta-talk", "text": "hi @ana, the **build** is [out](https://example.com)", "mentions": []string{"7"}})
 	var msg, men *notifications.Push
 	until(t, "the message's pushes", func() bool {
 		msg, men = find("message", "nexus:p1:push"), find("mention", "nexus:p1:mention")
@@ -61,6 +61,10 @@ func TestPushes(t *testing.T) {
 	// the title names the author by their name (the stack names people "User <id>")
 	if msg.Scope != "nexusSpace:beta" || msg.Title != "User 8 in #talk" || msg.Tenant != 1 {
 		t.Fatalf("the message's push: %+v", *msg)
+	}
+	// Markdown is not drawn in a push or the bell (forge 68w-1)
+	if msg.Body != "hi @ana, the build is out" || men.Body != msg.Body {
+		t.Fatalf("the pushes' text: %q and %q", msg.Body, men.Body)
 	}
 	if to := users(msg); len(to) != 1 || to["9"] != "" {
 		t.Fatalf("the message pushes to Cy alone (Bo wrote it, Ana gets the mention): %v", to)
@@ -72,7 +76,7 @@ func TestPushes(t *testing.T) {
 	// a direct message
 	s.ok(ana, "dm.open", "dm-7-8", map[string]any{"user": "8"})
 	until(t, "Bo's direct conversation", func() bool { return s.get(bo, nexus.EntityChannel, "dm-7-8") != nil })
-	s.ok(ana, "message.post", "d1", map[string]any{"channel": "dm-7-8", "text": "a word in private"})
+	s.ok(ana, "message.post", "d1", map[string]any{"channel": "dm-7-8", "text": "a **word** in [private](https://example.com) [1]"})
 	var dm *notifications.Push
 	for i := 0; i < 100 && dm == nil; i++ {
 		time.Sleep(100 * time.Millisecond)
