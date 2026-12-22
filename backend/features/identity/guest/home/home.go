@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -479,6 +480,15 @@ func (h *home) followGlobals() {
 	})
 }
 
+// roleOf is a person's role in a space as they read it: a built-in's name,
+// or the tenant's name for a custom one (forge 68x-2).
+func roleOf(space map[string]any) string {
+	if role := text(space["role"]); !strings.HasPrefix(role, "role:") {
+		return role
+	}
+	return text(space["roleName"])
+}
+
 // offered is the global spaces open to every Axiom member (a members
 // audience, viewer or writer) that the member is not in; h.mu is held.
 func (h *home) offered() []Space {
@@ -563,7 +573,7 @@ func spacesOf(v any) []Space {
 	for _, m := range r.Spaces {
 		if id := text(m["id"]); id != "" {
 			lib, _ := m["library"].(bool)
-			out = append(out, Space{ID: id, Name: text(m["name"]), Icon: text(m["icon"]), Role: text(m["role"]), Library: lib, Community: text(m["community"])})
+			out = append(out, Space{ID: id, Name: text(m["name"]), Icon: text(m["icon"]), Role: roleOf(m), Library: lib, Community: text(m["community"])})
 		}
 	}
 	return out

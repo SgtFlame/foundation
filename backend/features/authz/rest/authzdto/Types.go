@@ -11,6 +11,9 @@ type Action struct {
 	Title string `json:"title"`
 	Class string `json:"class"`
 	On    string `json:"on"`
+	// Named tells a permission only roles that name it hold, whoever defines
+	// roles may give (what a person does in a Nexus space, forge 68x-1)
+	Named bool `json:"named,omitempty"`
 }
 
 type ResourceType struct {
@@ -26,7 +29,7 @@ type ResourceType struct {
 func ResourceTypeFrom(t authz.ResourceType) ResourceType {
 	out := ResourceType{ID: t.ID, Title: t.Title, Source: t.Source, Parent: t.Parent, Owned: t.Owned, Fence: t.Fence, Actions: make([]Action, len(t.Actions))}
 	for i, a := range t.Actions {
-		out.Actions[i] = Action{Name: a.Name, Title: a.Title, Class: string(a.Class), On: a.On}
+		out.Actions[i] = Action{Name: a.Name, Title: a.Title, Class: string(a.Class), On: a.On, Named: a.Named}
 	}
 	return out
 }
