@@ -412,7 +412,8 @@ func keepNotice(ctx context.Context, d Deps, e ctl.Event) error {
 	return maintenance.Keep(ctx, d.Projections.JetStream(), n, e.At)
 }
 
-// watchFacts copies ctl_facts into the records' facts.
+// watchFacts copies ctl_facts into the records' facts, and a host's
+// backups into their records (foldBackups).
 func watchFacts(ctx context.Context, deps func() Deps) {
 	for ctx.Err() == nil {
 		kv, err := deps().Control.KV(ctx, ctl.FactsBucket)
@@ -429,6 +430,15 @@ func watchFacts(ctx context.Context, deps func() Deps) {
 					}
 					var facts map[string]any
 					_ = json.Unmarshal(e.Value(), &facts)
+					// forge 23d-7c: a host's backups become records of their own
+					var backup *BackupReport
+					if b, ok := facts["backup"]; ok && t.Kind == ctl.KindHost {
+						raw, _ := json.Marshal(b)
+						if err := json.Unmarshal(raw, &backup); err != nil {
+							log.Warn(ctx, "controlplane: %s reports its backups wrongly: %v", t.Key(), err)
+						}
+						delete(facts, "backup")
+					}
 					set := map[string]any{"facts": facts}
 					if c, ok := facts["capabilities"]; ok && t.Kind == ctl.KindHost {
 						set["capabilities"] = c // a host's, from its facts (forge 20c-2)
@@ -437,6 +447,16 @@ func watchFacts(ctx context.Context, deps func() Deps) {
 					for try := 0; try < 10; try++ {
 						if err := update(ctx, deps(), t, id, set); err == nil {
 							break
+						}
+						time.Sleep(time.Second)
+					}
+					for try := 0; backup != nil && try < 10; try++ {
+						err := foldBackups(ctx, deps(), t, *backup, time.Now())
+						if err == nil {
+							break
+						}
+						if try == 9 {
+							log.Error(ctx, err, "controlplane: cannot keep a host's backups")
 						}
 						time.Sleep(time.Second)
 					}

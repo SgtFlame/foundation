@@ -1,0 +1,24 @@
+{
+  "type": "function",
+  "function": {
+    "name": "infra_compute_storage_setCopies",
+    "description": "Turns the copy of a storage account in a second, distant region on or off, such as the account the deployment's backups go to. Setting what it already is changes nothing. notSupported from providers that keep no storage accounts.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "account": {
+          "type": "string",
+          "description": "The storage account's name"
+        },
+        "secondRegion": {
+          "type": "boolean",
+          "description": "Whether a copy is kept in a second region"
+        }
+      },
+      "required": [
+        "account",
+        "secondRegion"
+      ]
+    }
+  }
+}

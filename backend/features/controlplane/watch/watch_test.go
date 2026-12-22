@@ -302,6 +302,10 @@ func TestChecks(t *testing.T) {
 	want(b, false, "")
 	kept(`{"ok":false,"error":"no space","lastGoodAt":"` + h.now.Add(-20*time.Hour).Format(time.RFC3339) + `"}`)
 	want(b, false, "20 hours old; the last one failed: no space")
+	kept(`{"ok":true,"warnHours":36,"lastGoodAt":"` + h.now.Add(-20*time.Hour).Format(time.RFC3339) + `"}`)
+	want(b, false, "") // nightly backups (forge 23d-7c)
+	kept(`{"ok":true,"warnHours":6,"lastGoodAt":"` + h.now.Add(-8*time.Hour).Format(time.RFC3339) + `"}`)
+	want(b, false, "8 hours old")
 
 	file := filepath.Join(dir, "conf.json")
 	for conf, ok := range map[string]bool{

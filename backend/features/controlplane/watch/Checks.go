@@ -53,7 +53,8 @@ type Check struct {
 	Disk string  `json:"disk,omitempty"`
 	Over float64 `json:"over,omitempty"`
 	// Backup is the file saying how the last backup went; the last good
-	// one is under Hours old. No such file is no backups set up.
+	// one is under Hours old, or the file's own warnHours, which follows how
+	// often backups are taken (forge 23d-7c). No such file is no backups.
 	Backup string  `json:"backup,omitempty"`
 	Hours  float64 `json:"hours,omitempty"`
 }
@@ -243,12 +244,16 @@ func (w *Watcher) backup(k Check) error {
 	var b struct {
 		LastGoodAt time.Time `json:"lastGoodAt"`
 		Error      string    `json:"error"`
+		WarnHours  float64   `json:"warnHours"`
 	}
 	if err != nil || json.Unmarshal(raw, &b) != nil {
 		return fmt.Errorf("%s cannot be read", filepath.Base(k.Backup))
 	}
 	if b.LastGoodAt.IsZero() {
 		return fmt.Errorf("no backup has succeeded yet: %s", line(b.Error))
+	}
+	if b.WarnHours > 0 {
+		k.Hours = b.WarnHours
 	}
 	if age := w.Now().Sub(b.LastGoodAt); age > time.Duration(k.Hours*float64(time.Hour)) {
 		why := ""

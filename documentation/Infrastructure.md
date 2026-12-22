@@ -134,6 +134,9 @@ A host pool takes `inboundPorts` (`infra.HostPool.InboundPorts`: port/protocol s
 
 `cli infra put` (`infracli.PutCommand`, forge's `infra-put`) changes fields of one item (`--kind`, `--id`, `--set field=value` with JSON or text values, `--unset field`) and commits, plans and with `--apply` applies, as `infra deploy` does: both now go through `infracli.Change`, which lays the fields given over the draft's item, so a later deploy keeps a pool's ports.
 
+## Built in forge 23d-7c: copies in a second region
+`infra.compute@1` has `storage.setCopies {account, secondRegion}`: whether a storage account is kept in one region or copied to a second one, changed in place, answering what holds now. Azure sets the account's `Standard_LRS` or `Standard_GRS`; providers without it answer `notSupported`. Forge's Backups page is its one caller.
+
 ## Not built yet
 
 Parts 22g to 22q (the HTTP request node and LXD, cluster formation, service units and credentials, stacks, tenant overrides, the Azure, DigitalOcean and Fly types, the seed, the topology view, the chat), the drift job on a schedule, *Run script*, *Mint join token* and *Ensure NATS account*, the Infrastructure app's pages for configurations, plans and applies, the test server's page and `forge infratest`, and comparing an instance's profile with what is applied (an existing instance is taken as matching). See the part plans in Forge.

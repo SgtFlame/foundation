@@ -21,6 +21,7 @@ import (
 type fakeARM struct {
 	mu   sync.Mutex
 	puts map[string]map[string]any
+	sku  string // the storage account's
 }
 
 func (f *fakeARM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -47,6 +48,8 @@ func (f *fakeARM) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.puts["patch"] = body
 		f.mu.Unlock()
 		_ = json.NewEncoder(w).Encode(body)
+	case strings.HasSuffix(r.URL.Path, "/resourceGroups/axiom-core-westus2/providers/Microsoft.Storage/storageAccounts/axiombackup1"):
+		_, _ = io.WriteString(w, `{"name":"axiombackup1","sku":{"name":"`+f.sku+`"}}`)
 	case strings.Contains(r.URL.Path, "/networkInterfaces/"):
 		_, _ = io.WriteString(w, `{"name":"web-1-nic","location":"westus2","properties":{"ipConfigurations":[{"name":"ipconfig1","properties":{"privateIPAddress":"10.0.0.4"}}]}}`)
 	case strings.Contains(r.URL.Path, "/virtualMachines/"):
@@ -181,5 +184,40 @@ func TestHostPorts(t *testing.T) {
 	}
 	if _, err := b.SetPorts(context.Background(), "web-1", ""); connectors.AsError(err).Code != connectors.CodeInvalid {
 		t.Errorf("no ports = %v", err)
+	}
+}
+
+// TestStorageCopies (forge 23d-7c): the backup storage's copy in the
+// paired region is turned on and off, and left alone when it already is
+// as asked.
+func TestStorageCopies(t *testing.T) {
+	b, f := deployBackend(t, azure.Settings{ResourceGroupPrefix: "axiom", Location: "westus2"})
+	for _, c := range []struct {
+		have   string
+		second bool
+		want   string
+		sent   bool
+	}{
+		{"Standard_GRS", false, "Standard_LRS", true}, {"Standard_LRS", true, "Standard_GRS", true}, {"Standard_GRS", true, "Standard_GRS", false},
+		{"Standard_RAGRS", true, "Standard_RAGRS", false}, {"Standard_RAGRS", false, "Standard_LRS", true}, {"Standard_ZRS", true, "Standard_GZRS", true},
+	} {
+		f.sku, f.puts = c.have, map[string]map[string]any{}
+		got, err := b.SetCopies(context.Background(), "axiombackup1", c.second)
+		if err != nil || got.Copies != c.want || got.SecondRegion != c.second {
+			t.Errorf("%s, second region %v = %+v %v, want %s", c.have, c.second, got, err, c.want)
+		}
+		if sent := dig(f.puts["patch"], "sku", "name"); (sent != nil) != c.sent || c.sent && sent != c.want {
+			t.Errorf("%s, second region %v sent %v", c.have, c.second, sent)
+		}
+	}
+	f.sku = "Premium_LRS"
+	if _, err := b.SetCopies(context.Background(), "axiombackup1", true); connectors.AsError(err).Code != connectors.CodeNotSupported {
+		t.Errorf("premium storage = %v", err)
+	}
+	if _, err := b.SetCopies(context.Background(), "nobody", true); connectors.AsError(err).Code != connectors.CodeNotFound {
+		t.Errorf("a missing account = %v", err)
+	}
+	if _, err := b.SetCopies(context.Background(), "../x", true); connectors.AsError(err).Code != connectors.CodeInvalid {
+		t.Errorf("a bad name = %v", err)
 	}
 }

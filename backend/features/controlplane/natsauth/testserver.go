@@ -2,6 +2,7 @@ package natsauth
 
 import (
 	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,6 +19,7 @@ import (
 type TestServer struct {
 	t   testing.TB
 	ns  *server.Server
+	cfg string // its configuration file
 	URL string
 	D   *Deployment
 }
@@ -36,21 +38,42 @@ func StartTestSecure(t testing.TB) *TestServer {
 	if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	opts, err := server.ProcessConfigFile(path)
+	s := &TestServer{t: t, D: d, cfg: path}
+	s.start(0)
+	t.Cleanup(func() { s.ns.Shutdown(); s.ns.WaitForShutdown() })
+	return s
+}
+
+func (s *TestServer) start(port int) {
+	s.t.Helper()
+	opts, err := server.ProcessConfigFile(s.cfg)
 	if err != nil {
-		t.Fatal(err)
+		s.t.Fatal(err)
 	}
 	opts.NoLog, opts.NoSigs = true, true
+	if port != 0 {
+		opts.Port = port
+	}
 	ns, err := server.NewServer(opts)
 	if err != nil {
-		t.Fatal(err)
+		s.t.Fatal(err)
 	}
 	go ns.Start()
 	if !ns.ReadyForConnections(10 * time.Second) {
-		t.Fatal("the secure test server did not start")
+		s.t.Fatal("the secure test server did not start")
 	}
-	t.Cleanup(func() { ns.Shutdown(); ns.WaitForShutdown() })
-	return &TestServer{t: t, ns: ns, URL: ns.ClientURL(), D: d}
+	s.ns, s.URL = ns, ns.ClientURL()
+}
+
+// While stops the server, runs fn and starts it again on the same port and
+// store, as a backup does.
+func (s *TestServer) While(fn func()) {
+	s.t.Helper()
+	port := s.ns.Addr().(*net.TCPAddr).Port
+	s.ns.Shutdown()
+	s.ns.WaitForShutdown()
+	fn()
+	s.start(port)
 }
 
 // Stop stops the server before the test ends.
