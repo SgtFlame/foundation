@@ -38,7 +38,7 @@ import (
 type Streams interface {
 	live.Store
 	Stream(ctx context.Context, tenant uint64, area live.Area) (jetstream.Stream, error)
-	Follow(ctx context.Context, tenant uint64, area live.Area, name string, subjects []string, fn func(live.Event) error) error
+	Follow(ctx context.Context, tenant uint64, area live.Area, name, about string, subjects []string, fn func(live.Event) error) error
 }
 
 // Tables keeps the entity types' tables in one database. Make one per
@@ -87,7 +87,7 @@ func recSubject(tenant uint64, entity string) string {
 func (t *Tables) Follow(args features.ServiceArgs) error {
 	tenant := args.Principal.TenantID
 	subject := live.Target{Area: live.AreaDefinitions, Type: entities.TargetType, ID: "*"}.Subject(tenant, entities.EventPublished)
-	err := t.streams.Follow(args.Context(), tenant, live.AreaDefinitions, t.defsFollower(), []string{subject}, func(e live.Event) error {
+	err := t.streams.Follow(args.Context(), tenant, live.AreaDefinitions, t.defsFollower(), "Migrates large types' SQL tables when they are published.", []string{subject}, func(e live.Event) error {
 		return t.published(e)
 	})
 	if err != nil {
@@ -106,7 +106,7 @@ func (t *Tables) Follow(args features.ServiceArgs) error {
 }
 
 func (t *Tables) follow(ctx context.Context, tenant uint64, entity string) error {
-	return t.streams.Follow(ctx, tenant, live.AreaRecords, t.follower(entity), []string{recSubject(tenant, entity)}, func(e live.Event) error {
+	return t.streams.Follow(ctx, tenant, live.AreaRecords, t.follower(entity), "Copies one large entity type's records into its SQL table.", []string{recSubject(tenant, entity)}, func(e live.Event) error {
 		return t.apply(tenant, entity, e)
 	})
 }

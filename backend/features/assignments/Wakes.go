@@ -170,7 +170,7 @@ func StartWakes(ctx context.Context, deps func() WakeDeps, tenants func() ([]uin
 
 func followWakes(ctx context.Context, deps func() WakeDeps, cache *watchers, tenant uint64) error {
 	d := deps()
-	err := d.Projections.FollowNew(ctx, tenant, live.AreaRecords, WakeFollower,
+	err := d.Projections.FollowNew(ctx, tenant, live.AreaRecords, WakeFollower, "Wakes standing assignments when records they watch change.",
 		[]string{fmt.Sprintf("evt.%d.rec.>", tenant)}, func(e live.Event) error {
 			wakeOnRecord(ctx, deps(), cache, tenant, e)
 			return nil
@@ -187,7 +187,7 @@ func followWakes(ctx context.Context, deps func() WakeDeps, cache *watchers, ten
 		return err
 	}
 	cons, err := stream.CreateOrUpdateConsumer(ctx, jetstream.ConsumerConfig{
-		Durable: wakeConsumer, FilterSubject: fmt.Sprintf("cx.event.%d.>", tenant),
+		Durable: wakeConsumer, Description: "Wakes standing assignments when a connector event they watch arrives.", FilterSubject: fmt.Sprintf("cx.event.%d.>", tenant),
 		AckPolicy: jetstream.AckExplicitPolicy, DeliverPolicy: jetstream.DeliverNewPolicy, AckWait: 30 * time.Second,
 	})
 	if err != nil {

@@ -196,7 +196,7 @@ func (r *Runner) Serve(id uint64) error {
 		return nil
 	}
 	subject := fmt.Sprintf("evt.%d.%s.%s.*.*", id, Area, TargetType)
-	if err := r.d.Projections.Follow(r.ctx, id, Area, "jobs.dispatch", []string{subject}, func(e live.Event) error { return r.dispatch(t, e) }); err != nil {
+	if err := r.d.Projections.Follow(r.ctx, id, Area, "jobs.dispatch", "Puts queued jobs on their queue.", []string{subject}, func(e live.Event) error { return r.dispatch(t, e) }); err != nil {
 		return fail(err)
 	}
 	r.discover(t)
@@ -221,7 +221,7 @@ func (r *Runner) stream(tenant uint64) (jetstream.Stream, error) {
 		return nil, log.Wrap(err)
 	}
 	s, err := js.CreateOrUpdateStream(r.ctx, natsd.Stream(jetstream.StreamConfig{
-		Name: StreamName(tenant), Subjects: []string{Subjects(tenant)}, Storage: jetstream.FileStorage,
+		Name: StreamName(tenant), Description: "Jobs waiting to run, and schedules", Subjects: []string{Subjects(tenant)}, Storage: jetstream.FileStorage,
 		Retention: jetstream.WorkQueuePolicy, Duplicates: project.Duplicates, AllowDirect: true,
 		AllowMsgSchedules: true, AllowRollup: true,
 	}))
@@ -387,7 +387,7 @@ func (r *Runner) serveQueue(t *tenant, queue string) error {
 		return nil
 	}
 	cons, err := t.stream.CreateOrUpdateConsumer(r.ctx, jetstream.ConsumerConfig{
-		Durable: ConsumerName(queue), FilterSubjects: []string{fmt.Sprintf("jobs.%d.run.%s.>", t.id, queue)},
+		Durable: ConsumerName(queue), Description: "Runs the jobs of the queue " + queue + ".", FilterSubjects: []string{fmt.Sprintf("jobs.%d.run.%s.>", t.id, queue)},
 		AckPolicy: jetstream.AckExplicitPolicy, AckWait: r.o.AckWait, MaxDeliver: -1, MaxAckPending: 10000,
 	})
 	if err != nil {

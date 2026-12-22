@@ -27,9 +27,11 @@ import (
 // beforehand: never a user, a record, a trace, a file's name, an address
 // or an error's text.
 var Labels = []string{
-	"machine", // set by the gate, never by who sends
+	"machine",  // set by the gate, never by who sends
+	"instance", // which process, set by the process as it sends
 	"container", "mount", "device", "unit", "site", "database", "table",
 	"tenant", "route", "command", "query", "projector", "queue", "type", "model", "status", "outcome",
+	"server", "account", "consumer", "service", "operation",
 }
 
 // Kinds of metric.
@@ -73,7 +75,7 @@ func Check(d Desc) error {
 		return fmt.Errorf("the metric %s needs a description, a sentence", d.Name)
 	}
 	for i, l := range d.Labels {
-		if !slices.Contains(Labels, l) || l == "machine" {
+		if !slices.Contains(Labels, l) || l == "machine" || l == "instance" {
 			return fmt.Errorf("the metric %s: the label %q is not one of metrics.Labels a metric may set", d.Name, l)
 		}
 		if slices.Contains(d.Labels[:i], l) {

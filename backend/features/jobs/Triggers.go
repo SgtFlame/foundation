@@ -332,7 +332,7 @@ func (r *Runner) consume(t *tenant, in apps.Install, d desired) error {
 			}
 		}
 		cons, err = stream.CreateConsumer(r.ctx, jetstream.ConsumerConfig{
-			Durable: name, FilterSubjects: d.subjects, DeliverPolicy: jetstream.DeliverByStartTimePolicy, OptStartTime: &start,
+			Durable: name, Description: "Starts the trigger " + d.trigger.ID + " of the app " + in.App + ".", FilterSubjects: d.subjects, DeliverPolicy: jetstream.DeliverByStartTimePolicy, OptStartTime: &start,
 			AckPolicy: jetstream.AckExplicitPolicy, MaxAckPending: 1, AckWait: 30 * time.Second, MaxDeliver: -1,
 			Metadata: map[string]string{"app": in.App, "trigger": d.trigger.ID},
 		})
@@ -508,7 +508,7 @@ func (r *Runner) Outbox(args features.ServiceArgs, area live.Area) error {
 	if t == nil {
 		// Not served by this process: make the follower so a runner that
 		// serves the tenant finds it
-		return r.d.Projections.FollowNew(r.ctx, args.Principal.TenantID, area, outboxName(area), []string{live.StreamSubjects(args.Principal.TenantID, area)}, func(e live.Event) error {
+		return r.d.Projections.FollowNew(r.ctx, args.Principal.TenantID, area, outboxName(area), "Enqueues the jobs a commit carried with it.", []string{live.StreamSubjects(args.Principal.TenantID, area)}, func(e live.Event) error {
 			return r.enqueueOutbox(args.Principal.TenantID, e)
 		})
 	}
@@ -522,7 +522,7 @@ func (r *Runner) followOutbox(t *tenant, area live.Area) error {
 	if followed {
 		return nil
 	}
-	err := r.d.Projections.FollowNew(r.ctx, t.id, area, outboxName(area), []string{live.StreamSubjects(t.id, area)}, func(e live.Event) error {
+	err := r.d.Projections.FollowNew(r.ctx, t.id, area, outboxName(area), "Enqueues the jobs a commit carried with it.", []string{live.StreamSubjects(t.id, area)}, func(e live.Event) error {
 		return r.enqueueOutbox(t.id, e)
 	})
 	if err != nil {
