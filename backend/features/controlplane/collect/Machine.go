@@ -179,3 +179,9 @@ var (
 	space = statfs
 	clock = func() (offset time.Duration, synced, ok bool) { return adjtime() }
 )
+
+// Space is a file system's size and what is free of it, in bytes.
+func Space(path string) (total, free uint64, err error) {
+	s, err := statfs(path)
+	return uint64(s.size), uint64(s.free), err
+}

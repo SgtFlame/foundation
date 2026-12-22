@@ -15,6 +15,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/daemon"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/lxd/lxdtest"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/natsauth"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/watch"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -139,6 +140,55 @@ func (e *env) send(t *testing.T, id, verb string, args any) {
 	if err != nil || !rep.Accepted {
 		t.Errorf("%s: %+v %v", verb, rep, err)
 	}
+}
+
+// TestWatch (forge 72d-2): the host mails the contacts its desired state
+// last gave it when NATS itself is gone, and its facts say who was tested.
+func TestWatch(t *testing.T) {
+	e := setup(t)
+	mails := make(chan string, 10)
+	w := &watch.Watcher{File: filepath.Join(t.TempDir(), "watch.json"), Every: 50 * time.Millisecond, After: 200 * time.Millisecond,
+		Config: watch.Config{Name: "x", Checks: []watch.Check{{ID: "nats", Title: "NATS", Nats: strings.TrimPrefix(e.s.URL, "nats://")}}},
+		Up:     func() time.Duration { return time.Hour },
+		Send: func(_ context.Context, to, subject, _ string, _ time.Time) error {
+			mails <- to + " " + subject
+			return nil
+		}}
+	h := &Host{LXD: e.lxd.Client(), KVM: func() bool { return false }, Watch: w}
+	d := h.Daemon(e.cfg)
+	d.Beat = 100 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	raw, _ := json.Marshal(map[string]any{"contacts": []watch.Contact{{ID: "main", Email: "one@example.com", Enabled: true, TestAsked: "now"}}})
+	if _, err := e.ctl.PutDesired(ctx, e.host, raw); err != nil {
+		t.Fatal(err)
+	}
+	var running sync.WaitGroup
+	running.Go(func() { w.Run(ctx) })
+	running.Go(func() { _ = d.Run(ctx) })
+	defer running.Wait() // the watcher keeps its file until it ends
+	defer cancel()
+	next := func(want string) {
+		t.Helper()
+		select {
+		case got := <-mails:
+			if got != want {
+				t.Fatalf("%q, not %q", got, want)
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatalf("no mail %q", want)
+		}
+	}
+	next("one@example.com [x] Test")
+	until(t, "the test is in the host's facts", func() bool {
+		kv, err := e.ctl.KV(ctx, ctl.FactsBucket)
+		if err != nil {
+			return false
+		}
+		v, err := kv.Get(ctx, e.host.Key())
+		return err == nil && strings.Contains(string(v.Value()), `"tests":{"main":{"asked":"now","sentAt"`)
+	})
+	e.s.Stop()
+	next("one@example.com [x] Down: NATS")
 }
 
 // TestCreatedOnce: a desired instance is made once though reconcile is

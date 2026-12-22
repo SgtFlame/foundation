@@ -28,6 +28,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/hostd"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/packages"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ship"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/watch"
 	"github.com/SgtFlame/foundation/backend/features/maintenance"
 	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
@@ -74,7 +75,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `usage:
   axiomd enroll --token <t> --url <nats urls> [--enroll-creds f] [--ca f] [--mode host|agent] [--config f] [--state dir]
   axiomd enroll --from /etc/axiomd/enroll.json [--config f] [--state dir]
-  axiomd host [--config f] [--lxd-socket path]
+  axiomd host [--config f] [--lxd-socket path] [--watch f]
   axiomd agent [--config f]
   axiomd unit-credentials <unit>
   axiomd notice --reason backup|deploy|upgrade [--in 5m] [--for 1m] [--message text] [--config f]
@@ -120,6 +121,7 @@ func run(mode string, args []string) error {
 	fs := flag.NewFlagSet(mode, flag.ExitOnError)
 	config := fs.String("config", defaultConfig, "the config file")
 	socket := fs.String("lxd-socket", "", "LXD's socket (host mode; found when left out)")
+	watched := fs.String("watch", "/etc/axiomd/watch.json", "what a host mails about when it is down (host mode; none when there is no such file)")
 	_ = fs.Parse(args)
 	c, err := daemon.LoadConfig(*config)
 	if err != nil {
@@ -135,18 +137,34 @@ func run(mode string, args []string) error {
 		if err != nil {
 			return err
 		}
-		wait, err := monitor(ctx, c, &collect.Machine{Host: true, Containers: h.LXD.Metrics})
+		w, err := watcher(c, h, *watched) // forge 72d-2
 		if err != nil {
 			return err
 		}
-		defer func() { stop(); wait() }()
-		return d.Run(ctx)
+		m := &collect.Machine{Host: true, Containers: h.LXD.Metrics}
+		figures := m.Collect
+		if w != nil {
+			go w.Run(ctx)
+			figures = func(ctx context.Context, b *metrics.Batch) { m.Collect(ctx, b); w.Collect(b) }
+		}
+		// The watcher goes on while NATS is away, so not reaching it is no
+		// reason to end.
+		return insist(ctx, func() error {
+			ctx, stop := context.WithCancel(ctx)
+			wait, err := monitor(ctx, c, figures)
+			if err != nil {
+				stop()
+				return err
+			}
+			defer func() { stop(); wait() }()
+			return d.Run(ctx)
+		})
 	}
 	d, a := agent.New(c)                          // forge 20d-1: packages, files, units, health
 	if err := a.ServeLocal(ctx, ""); err != nil { // forge 20d-2: serve units' credentials
 		return err
 	}
-	wait, err := monitor(ctx, c, &collect.Machine{Health: a.Health})
+	wait, err := monitor(ctx, c, (&collect.Machine{Health: a.Health}).Collect)
 	if err != nil {
 		return err
 	}
@@ -154,11 +172,43 @@ func run(mode string, args []string) error {
 	return d.Run(ctx)
 }
 
+// watcher is the host's own (forge 72d-2), nil without a config file.
+func watcher(c daemon.Config, h *hostd.Host, config string) (*watch.Watcher, error) {
+	conf, err := watch.LoadConfig(config)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	h.Watch = &watch.Watcher{Config: conf, File: filepath.Join(c.State, "watch.json"), Running: func(ctx context.Context, name string) (bool, error) {
+		i, err := h.LXD.Instance(ctx, name)
+		return i.Running(), err
+	}}
+	return h.Watch, nil
+}
+
+// insist runs work again a while after it fails, until ctx ends.
+func insist(ctx context.Context, work func() error) error {
+	for {
+		err := work()
+		if ctx.Err() != nil {
+			return nil
+		}
+		fmt.Fprintln(os.Stderr, "axiomd: trying again in 5 seconds:", err)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(5 * time.Second):
+		}
+	}
+}
+
 // monitor sends the machine's journal (forge 72a-1) and figures (forge
 // 72a-2) to the monitoring gate until ctx ends, on a connection of their
 // own, as far as the config asks for them. wait returns once what could
 // not be sent is on disk.
-func monitor(ctx context.Context, c daemon.Config, m *collect.Machine) (wait func(), err error) {
+func monitor(ctx context.Context, c daemon.Config, figures func(context.Context, *metrics.Batch)) (wait func(), err error) {
 	if !c.ShipLogs && !c.ShipMetrics {
 		return func() {}, nil
 	}
@@ -177,7 +227,7 @@ func monitor(ctx context.Context, c daemon.Config, m *collect.Machine) (wait fun
 	}
 	var wg sync.WaitGroup
 	if c.ShipMetrics {
-		p := &metrics.Pusher{Dir: filepath.Join(c.State, "metrics"), Send: put(ctl.MonitorMetrics), Collect: m.Collect}
+		p := &metrics.Pusher{Dir: filepath.Join(c.State, "metrics"), Send: put(ctl.MonitorMetrics), Collect: figures}
 		wg.Go(func() { p.Run(ctx) })
 	}
 	return wg.Wait, nil
