@@ -343,3 +343,12 @@ Being added to a group changes no record, so an open page used to keep what it h
 ## Changed in forge 099-022
 
 A person passes an app role they hold on to an agent they made, without `grant.write`: `Policy.MayGrantAgent(ctx, p, role, resource, agent)` allows a user to grant (or revoke) an app role of their own tenant to the agent whose record they created (`AgentInfo.CreatedBy`) when they hold every permission of the role on that resource themselves; otherwise it is `MayGrant`. *Grant role* and *Revoke role* decide with it, so a Marketer publishing a workflow (`fn-workflows-publish`) gives its agent `gtm:marketer` and, when she is a Tasks user, `tasks:user`, and the publisher's own roles bound what the workflow may do. Tenant roles, a role only a Super Administrator gives, another person's agent and granting a person still need `MayGrant`.
+
+## Changed in forge 68x: roles that come from the resource
+
+For Nexus spaces (`Nexus.md` › *Changed in forge 68x*), usable by any feature whose resources say who holds what on them.
+- **`authz.DeriveRoles(type, deriver)`**: a feature answers which roles a principal holds on one of its resources, from the resource's own records. `Check` asks it when no grant allows, `Explain` names the role and the resource. Nothing is copied into grants, so taking a membership away ends its permissions at the next check. A deriver must not check the same resource. It answers for users and agents, in their own tenant.
+- **`Action.Named`**: only a role that names the action holds it; the built-in tenant roles, which take actions by class, do not, so a tenant's *Editor* does not moderate every space. Whoever may write roles may put a Named action in a custom role without holding it, since no tenant role would.
+- **`ResourceType.Under`** says where a type's resources live below the tenant (`app:nexus`), `authz.ResourceOf(p, type, id)` builds the path, and **`principal.may('<type>.<action>', id)`** asks it in a row rule (`authz.May`).
+- **`authz.HeldWith`** lists every action of a type held on a resource through the grants and roles the caller found itself, for a command that must decide on the records it read.
+- A role of Named permissions alone (*Space moderator*) is not offered as an audience: holding it on the tenant says nothing about who someone is there.
