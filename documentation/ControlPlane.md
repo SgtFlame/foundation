@@ -209,3 +209,7 @@ Before a planned pause of the whole server (a backup, a deploy, an upgrade), eve
 - **Everyone reads it** with the live query `maintenance.notice` (`Guests`, `Tenantless`): `{now, notice}`, `now` being the server's time, so a browser whose clock is wrong counts down right.
 - **The browser** (`frontend/common/src/maintenance/MaintenanceNotice.tsx`, mounted by the workbench and the guest client): a banner with the time in the viewer's zone, which can be closed and comes back for the last minute's countdown. From the start of the pause it asks the server for a sign of life every second (`live.probe`, `live.lastHeard`); after four silent seconds it shows *Down for maintenance, back shortly* over the page, and takes it away when the server answers. The page is never reloaded, so half-written text stays.
 - **A page opened meanwhile**: `SealedGate` shows the same while the front door answers 502 or 504 for the server.
+
+## Changed in forge 72a-1: the monitoring gate
+
+`axiomd gate` and the daemons' shipping of their machine's journal, both over the control account's `ctl.mon.>`, are in [Monitoring.md](Monitoring.md). A daemon's user may publish on `ctl.mon.put.<its key>.logs` and `.metrics`; one enrolled earlier may not until it is enrolled again. `axiomd.json` and an enrollment file may say `shipLogs`; `axiomd-gate.service` is in the `axiomd` package, not enabled, and runs as the user `axiomd-gate` with `/etc/axiomd/gate.creds` and `gate.env`.

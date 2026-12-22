@@ -125,7 +125,8 @@ func (r *Runner) Close() {
 	r.wg.Wait()
 }
 
-// Start serves every tenant tenants lists, now and as it lists more.
+// Start serves every tenant tenants lists, now and, within Discover, as it
+// lists more: a new tenant's triggers and jobs wait on it (forge 099-025).
 func (r *Runner) Start(tenants func() ([]uint64, error)) {
 	serveAll := func() {
 		ids, err := tenants()
@@ -140,7 +141,7 @@ func (r *Runner) Start(tenants func() ([]uint64, error)) {
 		}
 	}
 	serveAll()
-	r.loop(r.o.Discover*12, serveAll)
+	r.loop(r.o.Discover, serveAll)
 }
 
 // loop runs fn every period until the runner closes.

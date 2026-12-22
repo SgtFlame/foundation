@@ -2314,3 +2314,15 @@ A lesson's article is edited by its leads in a rich-text room (`nexusDoc` `{less
 ### Forge 66c-4: posts per network and approval buttons in chat (2026-12-21)
 
 A request to approve keeps each network's post with its images and their hashes (*Posts as shown*, `social.postsShown`), drawn on the review page, in Messaging's cards and on Docs pages opened read-only, and stale when any of it changes ([Approvals.md](../Approvals.md) › *Changed in forge 66c-4*). A record card in a bridged channel goes out as its app's `nexusCardOut` with buttons, whose presses reach the app as `nexusCardPress` from the linked person ([Nexus.md](../Nexus.md) › *Changed in forge 66c-4*). Later parts: write a card's words outside before posting the card, give buttons only when the chat shows everything they decide on, and check the person's rights in the app before acting for them; `mui.text` has `lines`.
+
+### Forge 099-019: the review page reads decisions back (2026-12-22)
+
+The review page (`/r/<token>`) waits until the decisions a guest just sent can be read before it shows itself again, so *Approve all* no longer leaves them listed as waiting ([Approvals.md](../Approvals.md) › *Changed in forge 099-019*). Later parts: a page drawn on the server right after its own command reads that command's effect back first.
+
+### Forge 099-025: a new tenant's jobs run within seconds (2026-12-22)
+
+`jobs.Runner.Start` looks for new tenants every `Options.Discover` (5 s), as `Discover` always said, instead of every twelfth of it (a minute). A tenant made after the runner first listed them, such as the global tenant on a server's first start, had no triggers for up to a minute, so roles that apps grant by trigger came that late ([Jobs.md](../Jobs.md)). Later parts: anything that makes a tenant and then relies on its apps' triggers waits for what the trigger does, never for a fixed time.
+
+### Forge 72a-1: logs from every machine (2026-12-22)
+
+`features/controlplane/gate` (`axiomd gate`, the only way into VictoriaLogs and VictoriaMetrics, over NATS), `features/controlplane/ship` (each daemon ships its machine's journal), `serve --monitor`, `logging.Target.Via`, slow and failed queries logged without their values (`db.queryLog`), `machine` in the Log Explorer, `scripts/victoriametrics.sh` ([Monitoring.md](../Monitoring.md)). No new dependency. Later parts: services on different machines or containers talk over NATS, never HTTP to each other's address.

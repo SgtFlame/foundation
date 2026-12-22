@@ -189,7 +189,7 @@ An editor, `LogsObject` (`src/editors/logs/`), opened from the **Administration*
   - **Live tail** prepends new records, keeping up to 2000, with Pause (which buffers: "Resume (n new)") and Auto-scroll. VictoriaLogs refuses to tail some queries, such as `stats`, and the Explorer shows its reason.
   - **Deep links**: every run puts the query and range in the URL (`/workbench?logs=<query>&range=1h`, or `&start=…&end=…`), and opening such a URL opens the Explorer on it. Other views open it through `openLogs(view)` (`editors/logs/openLogs.ts`); DevTools' Log tab does this for a record with a trace (*Show in Log Explorer*). A query and range opened again focus their existing tab.
   - When storage is off the Explorer says how to turn it on, and when storing is failing it shows the last error and the queue.
-- **Running it**: `backend/scripts/victorialogs.sh [--data-dir dir] [victoria-logs flags]` downloads VictoriaLogs v1.53.0 (checksum-verified) into `backend/third_party/victorialogs/` once, and runs it on `:9428` with data in `<data-dir>/victorialogs`.
+- **Running it**: `backend/scripts/victorialogs.sh [--data-dir dir] [victoria-logs flags]` downloads VictoriaLogs v1.56.0 (checksum-verified) into `backend/third_party/victorialogs/` once, and runs it on `:9428` with data in `<data-dir>/victorialogs`.
 - **Known limits of what was built**:
   - The histogram counts only the filters before the query's first `|`, so it ignores pipes (a `stats` query has no histogram), and a `|` inside a quoted string cuts the query short for the histogram.
   - The builder writes only the five pipes it shows (`stats … count()`, `uniq by`, `sort by`, `limit`, `fields`); other pipes need LogsQL mode, as the plan intends.
@@ -220,3 +220,9 @@ An editor, `LogsObject` (`src/editors/logs/`), opened from the **Administration*
 
 ## Built in slice 11
 - With roles (see [RBAC.md › Built in slice 11](RBAC.md#built-in-slice-11)), `logs.read` is an `admin`-class action: a tenant's logs are for its *Owner* and *Administrator*, and the Log Explorer command shows only to them. `logs.readAll` and `logs.setUserLevel` are held on the application (*Super Administrator*). `logs.ingest` needs no grant.
+
+## Changed in forge 72a-1
+
+- A deployment stores its logs in its `monitor` container, reached over NATS (`serve --monitor`, [Monitoring.md](Monitoring.md)): `logging.Target.Via` carries what `logging.Victoria` and `logsservice` send. `--vlogs-url` is for a VictoriaLogs reached directly, as in development.
+- Every machine's journal is stored beside the server's records, with `source=machine` and the stream field `machine`, and no tenant.
+- Slow and failed database queries are records of the `db` domain, without their values.

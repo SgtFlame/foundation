@@ -25,6 +25,7 @@ import (
 	"html/template"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -652,11 +653,15 @@ func (s *Server) decide(c *gin.Context) {
 	}
 	if c.PostForm("all") != "" {
 		waiting, _ := requests(ctx, d, l, p)
+		sent := map[string]int64{}
 		for _, r := range waiting {
 			if res := send(r.ID, r.Version, "approve", ""); res.Common.Code >= 300 {
 				log.With("request", r.ID).Info(ctx, "a review's approve-all left one: %s", res.Common.Message)
+				continue
 			}
+			sent[r.ID] = r.Version
 		}
+		readBack(ctx, d, l, p, sent)
 		c.Redirect(http.StatusSeeOther, Path+l.Token+"?done=all")
 		return
 	}
@@ -685,5 +690,37 @@ func (s *Server) decide(c *gin.Context) {
 		s.page(c, d, l, p, http.StatusConflict, msg, "")
 		return
 	}
+	readBack(ctx, d, l, p, map[string]int64{id: version})
 	c.Redirect(http.StatusSeeOther, Path+l.Token+"?done="+verdict)
+}
+
+// readBackFor is how long a decision waits to be read back before the page
+// is shown anyway.
+const readBackFor = 3 * time.Second
+
+// readBack waits until the guest's requests no longer wait on the decisions
+// just sent (request id → version), so the page the browser goes to next
+// does not list them again: a decision is committed before the records'
+// projection shows it (forge 099-019). It gives up after readBackFor; the
+// decisions stand either way.
+func readBack(ctx context.Context, d Deps, l Link, p features.Principal, sent map[string]int64) {
+	if len(sent) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, readBackFor)
+	defer cancel()
+	for pause := 20 * time.Millisecond; ; pause = min(2*pause, 250*time.Millisecond) {
+		waiting, _ := requests(ctx, d, l, p)
+		if ctx.Err() != nil {
+			log.With("linkId", l.ID).Info(ctx, "a review's decisions were not read back in %s", readBackFor)
+			return
+		}
+		if !slices.ContainsFunc(waiting, func(r requestView) bool { v, ok := sent[r.ID]; return ok && v == r.Version }) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(pause):
+		}
+	}
 }

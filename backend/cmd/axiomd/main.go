@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -20,9 +21,12 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/agent"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/daemon"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/gate"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/hostd"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/packages"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/ship"
 	"github.com/SgtFlame/foundation/backend/features/maintenance"
+	"github.com/nats-io/nats.go"
 )
 
 const defaultConfig = "/etc/axiomd/axiomd.json"
@@ -38,6 +42,8 @@ func main() {
 		err = enroll(os.Args[2:])
 	case "host", "agent":
 		err = run(os.Args[1], os.Args[2:])
+	case "gate":
+		err = serveGate(os.Args[2:])
 	case "repo-serve":
 		err = repoServe(os.Args[2:])
 	case "unit-credentials":
@@ -70,6 +76,7 @@ func usage() {
   axiomd notice --reason backup|deploy|upgrade [--in 5m] [--for 1m] [--message text] [--config f]
   axiomd notice --clear [--config f]
   axiomd repo-serve [--config f] [--listen addr]
+  axiomd gate [--nats-url url] [--creds f] [--nats-ca f] [--logs url] [--metrics url]
   axiomd version`)
 }
 
@@ -119,6 +126,16 @@ func run(mode string, args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if c.ShipLogs { // forge 72a-1: this machine's journal to the monitoring gate
+		d := &daemon.Daemon{Config: c}
+		if err := d.Connect(nil); err != nil {
+			return err
+		}
+		t, _ := c.TargetOf()
+		go (&ship.Shipper{State: c.State, Send: func(ctx context.Context, zipped []byte) (int, string, error) {
+			return gate.Put(ctx, d.Control().NC, t, ctl.MonitorLogs, zipped)
+		}}).Run(ctx)
+	}
 	if mode == "host" {
 		d, _, err := hostd.New(c, *socket) // forge 20c-2: LXD instances
 		if err != nil {
@@ -131,6 +148,48 @@ func run(mode string, args []string) error {
 		return err
 	}
 	return d.Run(ctx)
+}
+
+// serveGate is the only way into the log and metric databases on this
+// machine (forge 72a-1), over NATS as a user of its own (gate.Permissions).
+func serveGate(args []string) error {
+	fs := flag.NewFlagSet("gate", flag.ExitOnError)
+	natsURL := fs.String("nats-url", os.Getenv("NATS_URL"), "the deployment's NATS (default $NATS_URL)")
+	creds := fs.String("creds", "/etc/axiomd/gate.creds", "the gate's own user")
+	ca := fs.String("nats-ca", "", "the deployment's CA certificate")
+	logs := fs.String("logs", "http://127.0.0.1:9428", "VictoriaLogs")
+	metrics := fs.String("metrics", "http://127.0.0.1:8428", "VictoriaMetrics")
+	_ = fs.Parse(args)
+	if *natsURL == "" {
+		return fmt.Errorf("--nats-url is needed")
+	}
+	g := &gate.Gate{}
+	for _, x := range []struct {
+		raw string
+		to  **url.URL
+	}{{*logs, &g.Logs}, {*metrics, &g.Metrics}} {
+		if x.raw == "" {
+			continue
+		}
+		u, err := url.Parse(x.raw)
+		if err != nil || u.Host == "" {
+			return fmt.Errorf("%q is not a URL", x.raw)
+		}
+		*x.to = u
+	}
+	opts := []nats.Option{nats.Name("axiomd-gate"), nats.UserCredentials(*creds), nats.RetryOnFailedConnect(true),
+		nats.MaxReconnects(-1), nats.ReconnectWait(2 * time.Second), nats.IgnoreAuthErrorAbort()}
+	if *ca != "" {
+		opts = append(opts, nats.RootCAs(*ca))
+	}
+	nc, err := nats.Connect(*natsURL, opts...)
+	if err != nil {
+		return err
+	}
+	defer nc.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return g.Serve(ctx, nc)
 }
 
 // repoServe serves the first-party apt repository from the control
