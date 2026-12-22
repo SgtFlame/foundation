@@ -41,6 +41,7 @@ func TestSpacePermissionMatrix(t *testing.T) {
 		from    int // 1 viewer, 2 writer, 3 moderator, 4 owner
 	}{
 		{"message.post", map[string]any{"channel": "%s-general", "text": "hi"}, 2},
+		{"message.pin", map[string]any{}, 3},
 		{"channel.create", map[string]any{"name": "more", "space": "%s"}, 3},
 		{"space.addMember", map[string]any{"user": "77", "role": "viewer"}, 3},
 		{"space.setDoc", map[string]any{"title": "Read me"}, 3},
@@ -68,6 +69,7 @@ func TestSpacePermissionMatrix(t *testing.T) {
 			until(t, "in general of "+sp, func() bool {
 				return s.get(ana, nexus.EntityMember, fmt.Sprint(sp, "-general-", who)) != nil
 			})
+			s.ok(ana, "message.post", sp+"-first", map[string]any{"channel": sp + "-general", "text": "Read me first"})
 			for _, c := range commands {
 				n++
 				raw, _ := json.Marshal(c.args)
@@ -77,6 +79,9 @@ func TestSpacePermissionMatrix(t *testing.T) {
 				switch c.command {
 				case "message.post", "badge.make":
 					target = fmt.Sprint("mx", n)
+				}
+				if c.command == "message.pin" {
+					target = sp + "-first"
 				}
 				if c.command == "channel.create" {
 					target = sp + "-more"

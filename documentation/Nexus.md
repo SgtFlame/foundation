@@ -642,9 +642,9 @@ What a person may do in a space was a comparison of four ranks in some 35 comman
 
 | Role | Holds, with what the roles before it hold |
 |---|---|
-| Space viewer (130) | `react`, `reply` (in threads), `directMessage`, `openFiles`, `pin` |
+| Space viewer (130) | `react`, `reply` (in threads), `directMessage`, `openFiles` |
 | Space writer (131) | `post` (messages, posts, topics), `attach` |
-| Space moderator (132) | `announce` (where only moderators post), `moderatorChannels`, `invite`, `approve`, `manageMembers`, `block`, `makeChannels`, `editDocument`, `manageBoards`, `manageTopics`, `removePosts`, `resolveReports`, `manageLessons`, `manageChangelog`, `manageBadges`, `manageDirectMessages` |
+| Space moderator (132) | `pin` (since forge 68w-3; every role held it before), `announce` (where only moderators post), `moderatorChannels`, `invite`, `approve`, `manageMembers`, `block`, `makeChannels`, `editDocument`, `manageBoards`, `manageTopics`, `removePosts`, `resolveReports`, `manageLessons`, `manageChangelog`, `manageBadges`, `manageDirectMessages` |
 | Space owner (133) | `manageRoles`, `manageAudiences`, `manageLibrary`; never a guest's, whatever their role |
 
 - **A command asks `can.<permission>`** from the pure *Space permissions* node (`nexus.spacePermissions`), given the space and membership it read itself, so it decides on what it read. A row rule asks `principal.may('space.invite', record.space)`, Go `authz.Check` at `tenant:<t>/app:nexus/space:<id>`. A new thing to do in a space is a new row in `spaceaccess.permissions`, never a comparison of roles. A channel's owner and admins and a tenant administrator keep the ways in they had.
@@ -652,6 +652,12 @@ What a person may do in a space was a comparison of four ranks in some 35 comman
 - **Changes in one space**: `nexus.space.setPermissions {role, permissions: {post: false}, reset?}` (`manageRoles`) keeps what a role gains or loses there in `nexusSpace.rolePermissions`, for permissions the caller holds; the owner's role never changes. The `onSpacePermissions` trigger then gives or takes *Space moderator* and the moderators' channels for the members it touches.
 - **`nexus.access {space}`** gives the caller's `can`, `roleName`, the `spaceRoles` that may be given and, for the Roles table, every permission with who holds it; **`nexus.channels`** gives `can` per space. A client shows what `can` says, never what a role is called.
 - **What changed for people**: a *Super Administrator* and, in the global tenant, a *Global spaces administrator* hold every space permission. Someone who moderates through an audience now counts as a moderator for badges, communities and an invite's extra spaces too. Moving a person between cohorts also takes the right to take away their old role. Everyone else may do what they could before (`TestSpacePermissionMatrix`, each command by each role through a membership and an audience).
+
+## Changed in forge 68w-3: pinning, and guests who moderate
+
+- **`nexus.message.pin` asks `space.pin`**, which moderators and owners hold; a space's owner may give it to writers again in the Roles table. A channel's owner and its admins pin there too, and in a channel of no space and a direct conversation anyone in it does. An agent still pins its own message.
+- **Guests who moderate a space can**: the `channelGuest` role gained the records the moderating commands write (`nexusPin`, `nexusBoard`, `nexusTopicMark`, `nexusModAction`, and updating a `nexusReport` that names them among its `mods`). Before, a guest moderator's pin, board, topic mark, removal and resolved report were all refused. Guests still send only the app's commands, which ask the space's permissions; `record.*` is closed to them (`TestGuestModerates`). A space's documents stay a member's to edit.
+- **`records.get` with an empty `id`** reads as null rather than failing, so a page may bind the id to a selection that starts empty (`Records.md`).
 
 ## Changed in forge 68v-1: files in messages
 
