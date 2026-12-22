@@ -1,0 +1,471 @@
+{
+  "id": "support-onDelivery",
+  "name": "A reply could not be sent",
+  "description": "Notifies, as the app, the person whose reply on a ticket could not be sent, once per try (key support:\u003cdelivery\u003e:\u003ctries\u003e:failed).",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:support",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "supDelivery",
+        "events": [
+          "created",
+          "updated"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(r?.entry ?? \"\") == \"\" ? \"none\" : string(r.entry)"
+      }
+    },
+    {
+      "id": "entry",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "supEntry"
+      }
+    },
+    {
+      "id": "ticketId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(r?.ticket ?? \"\") == \"\" ? \"none\" : string(r.ticket)"
+      }
+    },
+    {
+      "id": "ticket",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "supTicket"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = record ?? {};\nlet bad = r.status == \"failed\" \u0026\u0026 r.direction == \"out\" \u0026\u0026 (kind == \"created\" || \"status\" in keys(old ?? {}));\n{recipients: !bad || t == nil ? [] : filter([string(e?.user ?? \"\")], # != \"\"),\n title: \"Your reply on ticket #\" + string(int(t?.number ?? 0)) + \" was not sent\", body: string(r.error ?? \"\"),\n link: \"workbench:supTicket/\" + string(r.ticket ?? \"\"), key: \"support:\" + string(id) + \":\" + string(int(r.tries ?? 0)) + \":failed\", subject: {entity: \"supTicket\", id: string(r.ticket ?? \"\")}}"
+      }
+    },
+    {
+      "id": "any",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(plan.recipients) \u003e 0"
+      }
+    },
+    {
+      "id": "anyIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "recipients",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.recipients"
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.title"
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.body"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.link"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "subject",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.subject"
+      }
+    },
+    {
+      "id": "plain",
+      "type": "text.plain",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "max": 140
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "kind": "failed",
+        "app": "support"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "entryId",
+        "pin": "r"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entry",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ticketId",
+        "pin": "r"
+      }
+    },
+    {
+      "from": {
+        "node": "ticketId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ticket",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "event"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ticket",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "entry",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "any",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "any",
+        "pin": "value"
+      },
+      "to": {
+        "node": "anyIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "recipients",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "title",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "body",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "subject",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "recipients",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "subject",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "plain",
+        "pin": "text"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "anyIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "anyIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    }
+  ]
+}

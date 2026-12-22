@@ -1,14 +1,14 @@
 {
   "id": "cmd-support-ticket-receive",
   "name": "support.ticket.receive",
-  "description": "Adds what the customer wrote next to the target ticket: args {body, name?, email?}, the ticket's requester when neither is given. A ticket waiting on the customer, on hold or solved opens again. A closed one refuses it with ticket_closed: open a new ticket that follows it.",
+  "description": "Adds what the customer wrote next to the target ticket: args {body, name?, email?, files?, delivery?}, the ticket's requester when neither is given. A ticket waiting on the customer, on hold or solved opens again. A closed one refuses it with ticket_closed: open a new ticket that follows it.",
   "kind": "command",
   "version": 1,
   "owner": "app:support",
   "spec": {
     "command": "ticket.receive",
     "title": "Add a customer's message",
-    "description": "Adds what the customer wrote next to the target ticket: args {body, name?, email?}, the ticket's requester when neither is given. A ticket waiting on the customer, on hold or solved opens again. A closed one refuses it with ticket_closed: open a new ticket that follows it.",
+    "description": "Adds what the customer wrote next to the target ticket: args {body, name?, email?, files?, delivery?}, the ticket's requester when neither is given. A ticket waiting on the customer, on hold or solved opens again. A closed one refuses it with ticket_closed: open a new ticket that follows it.",
     "args": {
       "type": "object",
       "properties": {
@@ -23,6 +23,53 @@
         "email": {
           "type": "string",
           "description": "The writer's email address, when it is not the requester"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "The files that came with it, uploaded by the caller: [{id, name, size, contentType}]"
+        },
+        "delivery": {
+          "type": "object",
+          "description": "Given by the app that brings the message from outside: {key, channel?, thread?, ref?, address?, to?, cc?}. A key taken in before is refused with already_received",
+          "properties": {
+            "key": {
+              "type": "string",
+              "description": "What names the message outside for good, such as its Message-ID in base64url: letters, digits, - and _"
+            },
+            "channel": {
+              "type": "string",
+              "description": "email (the default), chat, form or portal"
+            },
+            "thread": {
+              "type": "string",
+              "description": "The conversation it belongs to outside"
+            },
+            "ref": {
+              "type": "string",
+              "description": "The message, as the app names it"
+            },
+            "address": {
+              "type": "string",
+              "description": "The address of ours it was written to"
+            },
+            "to": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The addresses an answer goes to"
+            },
+            "cc": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The addresses an answer is copied to"
+            }
+          }
         }
       },
       "required": [
@@ -90,6 +137,30 @@
       }
     },
     {
+      "id": "takenId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let k = string(args.delivery?.key ?? \"\"); k matches \"^[A-Za-z0-9_-]{1,500}$\" ? \"msg-\" + k : \"none\""
+      }
+    },
+    {
+      "id": "taken",
+      "type": "records.get",
+      "title": "Taken in before?",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "supDelivery"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -98,11 +169,11 @@
       },
       "config": {
         "type": "json",
-        "expr": "let a = args;\nlet t = state;\nlet was = string(t?.status ?? \"\");\nlet status = was in [\"pending\", \"hold\", \"solved\"] ? \"open\" : was;\nlet n = int(t?.messages ?? 0);\nlet other = trim(string(a.name ?? \"\")) != \"\" || trim(string(a.email ?? \"\")) != \"\";\nlet name = other ? trim(string(a.name ?? \"\")) : string(t?.requesterName ?? \"\");\nlet email = other ? lower(trim(string(a.email ?? \"\"))) : string(t?.requesterEmail ?? \"\");\nlet changes = filter([{field: \"status\", from: was, to: status}], toJSON(#.to ?? \"\") != toJSON(#.from ?? \"\"));\n{problem: t == nil ? \"there is no ticket \" + string(target)\n   : !(len(reach ?? []) == 0 || any(reach, #.entity == \"supTicket\" \u0026\u0026 string(#.id) == string(target))) ? \"this run may change only the tickets it is about\"\n   : was == \"closed\" ? \"this ticket is closed and takes no message\"\n   : trim(string(a.body ?? \"\")) == \"\" ? \"give the message its text\"\n   : len(string(a.body)) \u003e 100000 ? \"a message holds at most 100000 characters\" : \"\",\n closed: was == \"closed\",\n entryId: string(target) + \"-m\" + string(n + 1),\n set: {status: status, messages: n + 1, snippet: snippet, lastMessageAt: clock, lastFrom: \"customer\", waitingSince: t?.waitingSince ?? clock, solvedAt: nil, reopened: int(t?.reopened ?? 0) + (was == \"solved\" ? 1 : 0)},\n entry: fromPairs(filter(toPairs({ticket: string(target), kind: \"message\", at: clock, author: name != \"\" ? name : email, email: email, body: string(a.body ?? \"\"), changes: changes}), #[1] != nil \u0026\u0026 #[1] != \"\" \u0026\u0026 toJSON(#[1]) != \"[]\"))}"
+        "expr": "let a = args;\nlet t = state;\nlet dl = a.delivery;\nlet was = string(t?.status ?? \"\");\nlet status = was in [\"pending\", \"hold\", \"solved\"] ? \"open\" : was;\nlet n = int(t?.messages ?? 0);\nlet other = trim(string(a.name ?? \"\")) != \"\" || trim(string(a.email ?? \"\")) != \"\";\nlet name = other ? trim(string(a.name ?? \"\")) : string(t?.requesterName ?? \"\");\nlet email = other ? lower(trim(string(a.email ?? \"\"))) : string(t?.requesterEmail ?? \"\");\nlet changes = filter([{field: \"status\", from: was, to: status}], toJSON(#.to ?? \"\") != toJSON(#.from ?? \"\"));\n{problem: taken != nil ? \"this message is on ticket \" + string(taken.ticket) + \" already\"\n   : t == nil ? \"there is no ticket \" + string(target)\n   : !(len(reach ?? []) == 0 || any(reach, #.entity == \"supTicket\" \u0026\u0026 string(#.id) == string(target))) ? \"this run may change only the tickets it is about\"\n   : was == \"closed\" ? \"this ticket is closed and takes no message\"\n   : dl != nil \u0026\u0026 kind != \"app\" ? \"only the app that carries a message says how it came\"\n   : dl != nil \u0026\u0026 !(string(dl.key ?? \"\") matches \"^[A-Za-z0-9_-]{1,500}$\") ? \"a message from outside needs its key: letters, digits, - and _\"\n   : trim(string(a.body ?? \"\")) == \"\" ? \"give the message its text\"\n   : len(string(a.body)) \u003e 100000 ? \"a message holds at most 100000 characters\" : \"\",\n delivery: dl == nil ? nil : fromPairs(filter(toPairs({ticket: string(target), entry: string(target) + \"-m\" + string(n + 1), direction: \"in\", channel: string(dl.channel ?? \"email\"), status: \"received\", thread: string(dl.thread ?? \"\"), ref: string(dl.ref ?? \"\"), address: lower(string(dl.address ?? \"\")), to: map(dl.to ?? [], lower(string(#))), cc: map(dl.cc ?? [], lower(string(#))), at: clock}), #[1] != nil \u0026\u0026 #[1] != \"\" \u0026\u0026 toJSON(#[1]) != \"[]\")),\n again: taken != nil,\n closed: was == \"closed\",\n entryId: string(target) + \"-m\" + string(n + 1),\n set: {status: status, messages: n + 1, snippet: snippet, lastMessageAt: clock, lastFrom: \"customer\", waitingSince: t?.waitingSince ?? clock, solvedAt: nil, reopened: int(t?.reopened ?? 0) + (was == \"solved\" ? 1 : 0)},\n entry: fromPairs(filter(toPairs({ticket: string(target), kind: \"message\", at: clock, author: name != \"\" ? name : email, email: email, body: string(a.body ?? \"\"), files: a.files, changes: changes}), #[1] != nil \u0026\u0026 #[1] != \"\" \u0026\u0026 toJSON(#[1]) != \"[]\"))}"
       }
     },
     {
-      "id": "closedIs",
+      "id": "againIs",
       "type": "data.expression",
       "position": {
         "x": 1360,
@@ -110,11 +181,11 @@
       },
       "config": {
         "type": "bool",
-        "expr": "plan.problem != \"\" \u0026\u0026 plan.closed"
+        "expr": "plan.again"
       }
     },
     {
-      "id": "closedIf",
+      "id": "againIf",
       "type": "flow.branch",
       "position": {
         "x": 1700,
@@ -122,7 +193,7 @@
       }
     },
     {
-      "id": "closedWhy",
+      "id": "againWhy",
       "type": "data.expression",
       "position": {
         "x": 1360,
@@ -134,10 +205,54 @@
       }
     },
     {
-      "id": "closedNo",
+      "id": "againNo",
       "type": "live.reject",
       "position": {
         "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "code": "already_received",
+        "fix": "Nothing to do: it is on a ticket already"
+      }
+    },
+    {
+      "id": "closedIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\" \u0026\u0026 plan.closed"
+      }
+    },
+    {
+      "id": "closedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "closedWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(plan.problem)"
+      }
+    },
+    {
+      "id": "closedNo",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -150,7 +265,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 400
+        "y": 800
       },
       "config": {
         "type": "bool",
@@ -161,7 +276,7 @@
       "id": "badIf",
       "type": "flow.branch",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 200
       }
     },
@@ -170,7 +285,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 600
+        "y": 1000
       },
       "config": {
         "type": "string",
@@ -181,8 +296,53 @@
       "id": "badNo",
       "type": "live.reject",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
+      }
+    },
+    {
+      "id": "carriedIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.delivery != nil"
+      }
+    },
+    {
+      "id": "carriedIf",
+      "type": "flow.branch",
+      "title": "From outside?",
+      "position": {
+        "x": 3400,
+        "y": 0
+      }
+    },
+    {
+      "id": "deliveryValues",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.delivery"
+      }
+    },
+    {
+      "id": "keep",
+      "type": "records.create",
+      "title": "So it is taken in once",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "entity": "supDelivery"
       }
     },
     {
@@ -190,7 +350,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 800
+        "y": 1600
       },
       "config": {
         "type": "json",
@@ -202,7 +362,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 1000
+        "y": 1800
       },
       "config": {
         "type": "string",
@@ -214,7 +374,7 @@
       "type": "data.expression",
       "position": {
         "x": 1360,
-        "y": 1200
+        "y": 2000
       },
       "config": {
         "type": "json",
@@ -226,7 +386,7 @@
       "type": "records.update",
       "title": "The ticket",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -238,7 +398,7 @@
       "type": "records.create",
       "title": "Its conversation",
       "position": {
-        "x": 2720,
+        "x": 3060,
         "y": 0
       },
       "config": {
@@ -265,6 +425,46 @@
       "to": {
         "node": "snip",
         "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "takenId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "takenId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "taken",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "taken",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "taken"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
       }
     },
     {
@@ -333,6 +533,66 @@
         "pin": "value"
       },
       "to": {
+        "node": "againIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "againIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "againIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "againWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "againWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "againNo",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "againIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "againIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "againNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
         "node": "closedIs",
         "pin": "plan"
       }
@@ -369,8 +629,8 @@
     },
     {
       "from": {
-        "node": "event",
-        "pin": "then"
+        "node": "againIf",
+        "pin": "false"
       },
       "to": {
         "node": "closedIf",
@@ -444,6 +704,76 @@
       },
       "to": {
         "node": "badNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "carriedIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "carriedIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "carriedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "deliveryValues",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "takenId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "deliveryValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "log",
+        "pin": "then"
+      },
+      "to": {
+        "node": "carriedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "carriedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keep",
         "pin": "then"
       }
     },

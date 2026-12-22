@@ -93,6 +93,14 @@ export function valueText(field: Field, value: unknown, expanded?: unknown): str
   return typeof value === 'object' ? JSON.stringify(value) : str(value)
 }
 
+function JsonText({ value }: { value: unknown }) {
+  return (
+    <Box component="pre" sx={{ m: 0, typography: 'body2', fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
+      {JSON.stringify(value, null, 2)}
+    </Box>
+  )
+}
+
 export function FieldDisplay({ field, value, expanded, entity, record }: FieldDisplayProps) {
   const f = shownAs(field)
   if (value === undefined || value === null || (Array.isArray(value) && value.length === 0)) {
@@ -126,15 +134,22 @@ export function FieldDisplay({ field, value, expanded, entity, record }: FieldDi
     case 'user':
       if (!expanded) return <UserName id={str(value)} />
       break
-    case 'json':
     case 'list':
+      // A list of files, such as a message's attachments: each its own link
+      if (Array.isArray(value) && f.items?.type === 'file') {
+        return (
+          <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            {(value as FileRef[]).map((file) => (
+              <FieldDisplay key={file.id} field={{ ...field, type: 'file' }} value={file} entity={entity} record={record} />
+            ))}
+          </Stack>
+        )
+      }
+      return <JsonText value={value} />
+    case 'json':
     case 'object':
     case 'volumeFile':
-      return (
-        <Box component="pre" sx={{ m: 0, typography: 'body2', fontFamily: 'monospace', whiteSpace: 'pre-wrap' }}>
-          {JSON.stringify(value, null, 2)}
-        </Box>
-      )
+      return <JsonText value={value} />
   }
   return <Typography variant="body2">{valueText(field, value, expanded)}</Typography>
 }
