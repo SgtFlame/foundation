@@ -244,7 +244,7 @@ func compile(e records.EntityType, f Filter) (node, error) {
 			}
 			return v, nil
 		}
-		return records.CheckValue(f, v)
+		return records.CheckValue(records.ValueField(f), v) // a computed field's values are compared, not set
 	}
 	switch c.op {
 	case "eq", "ne":

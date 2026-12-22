@@ -1,0 +1,701 @@
+{
+  "id": "cmd-support-ticket-reply",
+  "name": "support.ticket.reply",
+  "description": "Writes the team's reply to the customer on the target ticket, as the person sending it: args {body, status?, seen?, force?}. The ticket then waits on the customer (status pending) unless another status is given (open, hold or solved), and the person takes a ticket nobody has. Given seen, how many messages the writer had read, it is refused with newer_message when another has come since, so nobody answers twice; force sends it anyway. People only: an agent leaves a note.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:support",
+  "spec": {
+    "command": "ticket.reply",
+    "title": "Reply on a ticket",
+    "description": "Writes the team's reply to the customer on the target ticket, as the person sending it: args {body, status?, seen?, force?}. The ticket then waits on the customer (status pending) unless another status is given (open, hold or solved), and the person takes a ticket nobody has. Given seen, how many messages the writer had read, it is refused with newer_message when another has come since, so nobody answers twice; force sends it anyway. People only: an agent leaves a note.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "description": "The reply, in Markdown"
+        },
+        "status": {
+          "type": "string",
+          "description": "What the ticket is then: pending (waiting on the customer, the default), open, hold or solved"
+        },
+        "seen": {
+          "type": "integer",
+          "description": "The ticket's messages when the writer last read it; left out, nothing is checked"
+        },
+        "force": {
+          "type": "boolean",
+          "description": "Send it although a newer message has come"
+        }
+      },
+      "required": [
+        "body"
+      ]
+    },
+    "area": "rec",
+    "targetType": "supTicket",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "who",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{user: kind == \"user\" ? user : \"\", agent: agent ?? \"\", author: kind == \"user\" ? \"\" : kind == \"agent\" ? string(rec?.name ?? \"An agent\") : \"Support\"}"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "bodyText",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.body ?? \"\")"
+      }
+    },
+    {
+      "id": "snip",
+      "type": "text.plain",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "max": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args;\nlet t = state;\nlet was = string(t?.status ?? \"\");\nlet status = trim(string(a.status ?? \"\")) == \"\" ? \"pending\" : trim(string(a.status));\nlet n = int(t?.messages ?? 0);\nlet assignee = string(t?.assignee ?? \"\") != \"\" ? string(t.assignee) : string(who.user);\nlet newer = a.seen != nil \u0026\u0026 n \u003e int(a.seen) \u0026\u0026 !(a.force ?? false);\nlet changes = filter([{field: \"status\", from: was, to: status}, {field: \"assignee\", from: t?.assignee, to: assignee}], toJSON(#.to ?? \"\") != toJSON(#.from ?? \"\"));\n{problem: t == nil ? \"there is no ticket \" + string(target)\n   : who.user == \"\" ? \"only a person may reply to a customer: leave a note instead\"\n   : was == \"closed\" ? \"this ticket is closed and takes no reply\"\n   : trim(string(a.body ?? \"\")) == \"\" ? \"write the reply\"\n   : len(string(a.body)) \u003e 100000 ? \"a message holds at most 100000 characters\"\n   : !(status in [\"open\", \"pending\", \"hold\", \"solved\"]) ? \"after a reply a ticket is pending, open, hold or solved\"\n   : newer ? (t.lastFrom == \"customer\" ? \"the customer wrote again\" : \"someone else has replied\") + \" since you last read this ticket\" : \"\",\n closed: was == \"closed\", newer: newer,\n entryId: string(target) + \"-m\" + string(n + 1),\n set: fromPairs(concat(map(changes, [#.field, #.to]), toPairs({messages: n + 1, snippet: snippet, lastMessageAt: clock, lastFrom: \"team\", waitingSince: nil, firstReplyAt: t?.firstReplyAt ?? clock,\n   solvedAt: status != \"solved\" ? nil : was == \"solved\" ? (t?.solvedAt ?? clock) : clock, reopened: int(t?.reopened ?? 0) + (was == \"solved\" \u0026\u0026 status != \"solved\" ? 1 : 0)}))),\n entry: fromPairs(filter(toPairs({ticket: string(target), kind: \"reply\", at: clock, user: who.user, body: string(a.body ?? \"\"), changes: changes}), #[1] != nil \u0026\u0026 #[1] != \"\" \u0026\u0026 toJSON(#[1]) != \"[]\"))}"
+      }
+    },
+    {
+      "id": "closedIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\" \u0026\u0026 plan.closed"
+      }
+    },
+    {
+      "id": "closedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "closedWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(plan.problem)"
+      }
+    },
+    {
+      "id": "closedNo",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "code": "ticket_closed",
+        "fix": "Open a new ticket that follows it"
+      }
+    },
+    {
+      "id": "badIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\" \u0026\u0026 !plan.newer"
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "badWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(plan.problem)"
+      }
+    },
+    {
+      "id": "badNo",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "newerIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.newer"
+      }
+    },
+    {
+      "id": "newerIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "newerWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(plan.problem)"
+      }
+    },
+    {
+      "id": "newerNo",
+      "type": "live.reject",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "code": "newer_message",
+        "fix": "Read the newest message, then send again, or with force"
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.entryId"
+      }
+    },
+    {
+      "id": "entryValues",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "update",
+      "type": "records.update",
+      "title": "The ticket",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "supTicket"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its conversation",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "supEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "who",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "who",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "who",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "agentRecord"
+      },
+      "to": {
+        "node": "who",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "bodyText",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "bodyText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "snip",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "who",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "who"
+      }
+    },
+    {
+      "from": {
+        "node": "snip",
+        "pin": "text"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "snippet"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closedIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "closedIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closedWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "closedWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closedNo",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "closedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "closedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "closedNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badNo",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "closedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "badNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "newerIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "newerIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "newerIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "newerWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "newerWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "newerNo",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "newerIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "newerIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "newerNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entryId",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entryValues",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "update",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "entryValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "newerIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    }
+  ]
+}

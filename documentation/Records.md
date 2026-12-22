@@ -674,3 +674,7 @@ A `user` field (and `createdBy`) may be named in a query's `expand`, as a relati
 ## Changed in forge 68v-1: guards on files
 
 `data.GuardFiles(id, FileGuard)` (from a feature's wiring) holds files to a feature's rules wherever they are set or opened: `SetFiles` is asked for each record command that sets files, with those it adds (its refusal is the problem `file_refused`), and `OpenFile` before `recordservice.OpenFile` serves one. Nexus messages are the example. `records/files/kind` tells a file's kind by its first bytes; use it wherever a stranger uploads.
+
+## Changed in forge 60a: filters on computed fields
+
+A filter names a computed field (an autoNumber, a createdAt, a formula or a rollup) as it does any other: `{field: "number", op: "eq", value: 42}`. Its value is checked as the type the field's values have (`records.ValueField`); before, every value was refused with *is computed and cannot be set*. Tested by `TestFindByAutoNumber`.

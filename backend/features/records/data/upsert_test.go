@@ -124,3 +124,23 @@ func TestUpsertFullBatches(t *testing.T) {
 		t.Fatalf("want %d contacts, got %d", 2*data.MaxUpsertRows, len(got))
 	}
 }
+
+// A filter names a computed field as it does any other (forge 60a): a
+// contact by its autoNumber, and those after it.
+func TestFindByAutoNumber(t *testing.T) {
+	f := setup(t)
+	f.contacts()
+	for _, n := range []string{"Ada", "Bob", "Cyd"} {
+		f.ok("record.create", strings.ToLower(n), map[string]any{"entity": "contact", "values": map[string]any{"name": n}})
+	}
+	f.settle()
+	for op, want := range map[string]string{"eq": "bob", "gt": "cyd", "lt": "ada"} {
+		res, err := data.Find(args(), *f.deps, data.Query{Entity: "contact", Filter: &data.Filter{Field: "number", Op: op, Value: json.RawMessage(`2`)}})
+		if err != nil || len(res.Records) != 1 || str(res.Records[0]["_id"]) != fmt.Sprintf("%q", want) {
+			t.Errorf("number %s 2: %v %v, want %s", op, res.Records, err, want)
+		}
+	}
+	if _, err := data.Find(args(), *f.deps, data.Query{Entity: "contact", Filter: &data.Filter{Field: "number", Value: json.RawMessage(`"two"`)}}); err == nil {
+		t.Error("a number compared with text was not refused")
+	}
+}
