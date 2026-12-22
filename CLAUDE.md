@@ -393,3 +393,5 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **Backups as records** (forge 23d-7c, `documentation/ControlPlane.md` › *Backups*): what a host knows and an app shows is reported in the daemon's facts and folded into records by the control plane (`foldBackups` is the model), never read from a run's output; a daemon's events wait on its disk while NATS is stopped (`daemon/outbox.go`), so publish them only through it.
+
+**Permissions in spaces** (forge 68x, `documentation/Nexus.md` and `RBAC.md` › *Changed in forge 68x*): whatever a person does in a Nexus space asks a `space.<action>` permission (*Space permissions*' `can`, `principal.may`, `authz.Check`), never their role's name or rank; a new action is a row in `spaceaccess.permissions`, and a feature whose resources say who holds what answers through `authz.DeriveRoles`, never by copying grants. A message's files (forge 68v-1) go only through `features/nexus/files`, their kind read from their bytes (`records/files/kind`).
