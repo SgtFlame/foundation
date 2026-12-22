@@ -733,18 +733,28 @@ func (p *Projections) Settle(ctx context.Context, tenant uint64, projector strin
 	if err != nil {
 		return log.Wrap(err)
 	}
+	idle := false
 	for {
 		ci, err := cons.Info(ctx)
 		if err != nil {
 			return log.Wrap(err)
 		}
-		if ci.AckFloor.Stream >= last || (ci.NumPending == 0 && ci.NumAckPending == 0) {
+		if ci.AckFloor.Stream >= last {
 			return nil
+		}
+		// Nothing pending below the last event: the rest is not this
+		// projector's. A consumer counts an event as pending a moment after
+		// the stream holds it, so it must say so twice.
+		wait := 20 * time.Millisecond
+		if now := ci.NumPending == 0 && ci.NumAckPending == 0; now && idle {
+			return nil
+		} else if idle = now; now {
+			wait = 5 * time.Millisecond
 		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(20 * time.Millisecond):
+		case <-time.After(wait):
 		}
 	}
 }

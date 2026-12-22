@@ -1,0 +1,37 @@
+{
+  "id": "monAlert",
+  "owner": "app:infrastructure",
+  "name": "Alert",
+  "description": "A rule that was broken by one thing, such as a machine or a tenant, from when it began to when all was well again (forge 72d-1). Opened, closed and told of by the server; a person marks it seen and writes a note.",
+  "titleField": "title",
+  "fields": [
+    {"id": "title", "name": "Title", "type": "text", "description": "The rule's title when it opened", "required": true},
+    {"id": "rule", "name": "Rule", "type": "relation", "description": "The rule that was broken", "required": true, "relation": {"entity": "monRule"}},
+    {"id": "subject", "name": "About", "type": "text", "description": "What it is about, in words; empty when the rule watches one thing"},
+    {"id": "subjectKey", "name": "Subject key", "type": "text", "description": "The figure's labels, which tell one thing watched from another"},
+    {"id": "labels", "name": "Labels", "type": "json", "description": "The figure's labels, {name: value}"},
+    {"id": "number", "name": "Number", "type": "number", "description": "How many times this rule was broken by this thing, this one included"},
+    {"id": "state", "name": "State", "type": "enum", "description": "open until somebody marks it seen, closed once all is well", "options": [
+      {"id": "open", "name": "Open"}, {"id": "seen", "name": "Seen"}, {"id": "closed", "name": "Closed"}], "default": "open"},
+    {"id": "severity", "name": "How urgent", "type": "enum", "description": "The rule's, or urgent once its urgent limit was passed", "options": [
+      {"id": "urgent", "name": "Urgent"}, {"id": "soon", "name": "Soon"}], "default": "soon"},
+    {"id": "value", "name": "Figure", "type": "number", "description": "The figure when it opened, or when it became urgent"},
+    {"id": "valueText", "name": "Figure in words", "type": "text", "description": "That figure as a person reads it"},
+    {"id": "since", "name": "Since", "type": "dateTime", "description": "When the limit was passed"},
+    {"id": "openedAt", "name": "Opened", "type": "dateTime", "description": "When it had lasted long enough to be an alert"},
+    {"id": "seenAt", "name": "Seen", "type": "dateTime", "description": "When somebody marked it seen"},
+    {"id": "seenBy", "name": "Seen by", "type": "relation", "description": "Who marked it seen", "relation": {"entity": "user"}},
+    {"id": "note", "name": "Note", "type": "longText", "description": "What was found and done, by whoever looked into it"},
+    {"id": "closedAt", "name": "Closed", "type": "dateTime", "description": "When all had been well long enough"},
+    {"id": "ending", "name": "How it ended", "type": "enum", "description": "well when the figure came back, noFigures when it is no longer measured, off when its rule was turned off or removed", "options": [
+      {"id": "well", "name": "All well"}, {"id": "noFigures", "name": "No longer measured"}, {"id": "off", "name": "Rule turned off"}]},
+    {"id": "heldBack", "name": "Held back", "type": "text", "description": "Reported: why nobody is told now, such as a planned pause; empty when they are"},
+    {"id": "toldAt", "name": "Told", "type": "dateTime", "description": "Reported: when people were first told"},
+    {"id": "backupAt", "name": "Backup told", "type": "dateTime", "description": "Reported: when the backup contacts were mailed"},
+    {"id": "reminders", "name": "Reminders", "type": "number", "description": "Reported: how many times people were told again", "default": 0},
+    {"id": "remindedAt", "name": "Told again", "type": "dateTime", "description": "Reported: when they last were"},
+    {"id": "endToldAt", "name": "End told", "type": "dateTime", "description": "Reported: when people were told it is over"},
+    {"id": "mailProblem", "name": "Mail problem", "type": "text", "description": "Reported: why a mail about it could not be sent"}
+  ],
+  "indexes": [{"id": "by_state", "fields": ["state"]}]
+}

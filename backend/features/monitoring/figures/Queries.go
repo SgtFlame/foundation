@@ -31,8 +31,12 @@ type Deps struct {
 	// Names gives what people call machines and tenants, by the labels'
 	// values.
 	Names func(ctx context.Context) Names
-	// Runs gives the infrastructure runs that began in a window.
-	Runs func(ctx context.Context, from, to time.Time) []Mark
+	// Happened gives the infrastructure runs and urgent alerts (forge
+	// 72d-1) that began in a window.
+	Happened func(ctx context.Context, from, to time.Time) []Mark
+	// Limits gives the built-in alert rules' limits by name, as they stand
+	// (forge 72d-1).
+	Limits func(ctx context.Context) map[string]float64
 }
 
 // Names are what people call what a label holds.
@@ -41,7 +45,8 @@ type Names struct {
 	Tenants  map[string]string
 }
 
-func (n Names) of(label, value string) string {
+// Of is what a person calls a label's value.
+func (n Names) Of(label, value string) string {
 	switch label {
 	case "machine":
 		if s := n.Machines[value]; s != "" {
@@ -85,7 +90,7 @@ func (d Deps) names(ctx context.Context) Names {
 // Mark is something that happened, drawn on every chart.
 type Mark struct {
 	At    int64  `json:"at"`   // Unix seconds
-	Kind  string `json:"kind"` // start: a server started; run: an infrastructure run
+	Kind  string `json:"kind"` // start: a server started; run: an infrastructure run; alert: an urgent alert opened
 	Label string `json:"label"`
 	Link  string `json:"link,omitempty"`
 }
@@ -126,6 +131,8 @@ type RangeResult struct {
 	Away   string           `json:"away"` // why there are no figures at all, empty when there are
 	Panels map[string]Drawn `json:"panels"`
 	Marks  []Mark           `json:"marks"`
+	// Limits are the built-in alert rules', for a chart to draw its own.
+	Limits map[string]float64 `json:"limits"`
 }
 
 const (
@@ -142,7 +149,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Descriptor: extensions.Descriptor{ID: RangeQuery, Source: "monitoring"},
 		Title:      "Figures over time",
 		Description: "What the deployment measured over a window, for charts: panels [{key, expr, legend}], each a MetricsQL expression over the metrics that forge metrics list names, in which $every is the stretch to take a rate over, $range the whole window and any other $name a value of vars. " +
-			"legend names a line from its labels, such as {machine} {type}. Gives {from, to, step (Unix seconds), live, away, panels: {<key>: {series: [{key, label, points: [[time, value]]}], problem: {message, position}}}, marks: [{at, kind (start, run), label, link}]}, again as figures come in. " +
+			"legend names a line from its labels, such as {machine} {type}. Gives {from, to, step (Unix seconds), live, away, panels: {<key>: {series: [{key, label, points: [[time, value]]}], problem: {message, position}}}, marks: [{at, kind (start, run, alert), label, link}], limits: {<a built-in alert rule>: where it alerts}}, again as figures come in. " +
 			"At most 24 panels, 500 lines each and 1,000 points a line. Root tenant only.",
 		Params:   json.RawMessage(`{"type":"object","properties":{"panels":{"type":"array","description":"The charts' questions","items":{"type":"object","properties":{"key":{"type":"string","description":"What the answer is found under"},"expr":{"type":"string","description":"A MetricsQL expression"},"legend":{"type":"string","description":"A line's name, with its labels as {label}; every label's value when left out"}},"required":["key","expr"]}},` + rng + `,` + vars + `},"required":["panels"]}`),
 		Examples: []json.RawMessage{json.RawMessage(`{"panels":[{"key":"cpu","expr":"sum(rate(axiom_machine_cpu_seconds_total{type!=\"idle\",machine=~\"$machine\"}[$every])) by (machine)","legend":"{machine}"}],"range":"1d"}`)},
@@ -244,7 +251,7 @@ func runRange(f live.Feed, d Deps) error {
 }
 
 func (d Deps) over(ctx context.Context, p RangeParams, w Window) RangeResult {
-	r := RangeResult{From: w.From.Unix(), To: w.To.Unix(), Step: int64(w.Step.Seconds()), Live: w.Live, Panels: map[string]Drawn{}, Marks: []Mark{}}
+	r := RangeResult{From: w.From.Unix(), To: w.To.Unix(), Step: int64(w.Step.Seconds()), Live: w.Live, Panels: map[string]Drawn{}, Marks: []Mark{}, Limits: d.limits(ctx)}
 	for _, one := range p.Panels { // every panel is there, drawn or not
 		r.Panels[one.Key] = Drawn{Series: []Line{}}
 	}
@@ -298,13 +305,13 @@ func linesOf(got []Series, legend string, names Names) []Line {
 		key, words := "", []string{}
 		for _, k := range labels {
 			key += k + "=" + s.Labels[k] + ";"
-			words = append(words, names.of(k, s.Labels[k]))
+			words = append(words, names.Of(k, s.Labels[k]))
 		}
 		label := strings.Join(words, " ")
 		if legend != "" {
 			label = strings.TrimSpace(place.ReplaceAllStringFunc(legend, func(m string) string {
 				k := m[1 : len(m)-1]
-				return names.of(k, s.Labels[k])
+				return names.Of(k, s.Labels[k])
 			}))
 		}
 		points := make([]Point, len(s.Points))
@@ -326,7 +333,7 @@ func short(v float64) float64 {
 	return n
 }
 
-// marks are the servers' starts and the infrastructure runs of a window.
+// marks are the servers' starts, infrastructure runs and urgent alerts of a window.
 func (d Deps) marks(ctx context.Context, w Window) []Mark {
 	out := []Mark{}
 	got, _ := d.Store.Range(ctx, `max(axiom_process_start_seconds) by (instance)`, w.From, w.To, w.Step)
@@ -349,8 +356,8 @@ func (d Deps) marks(ctx context.Context, w Window) []Mark {
 			out = append(out, Mark{At: at, Kind: "start", Label: label})
 		}
 	}
-	if d.Runs != nil {
-		out = append(out, d.Runs(ctx, w.From, w.To)...)
+	if d.Happened != nil {
+		out = append(out, d.Happened(ctx, w.From, w.To)...)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].At < out[j].At })
 	return out[max(0, len(out)-100):]
@@ -471,7 +478,7 @@ func (d Deps) table(ctx context.Context, p TableParams, by []string, w Window) T
 			var id, name []string
 			for _, l := range by {
 				id = append(id, s.Labels[l])
-				name = append(name, names.of(l, s.Labels[l]))
+				name = append(name, names.Of(l, s.Labels[l]))
 			}
 			k := strings.Join(id, "|")
 			row := rows[k]

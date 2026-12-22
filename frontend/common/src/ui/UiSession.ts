@@ -65,8 +65,8 @@ export class UiSession {
   private readonly listeners = new Set<() => void>()
   private readonly offs: (() => void)[] = []
   private onActions?: (actions: UiAction[]) => void
-  // Events sent while the connection was down, sent once the session has
-  // reopened
+  // Events sent while the connection was down or before the session was
+  // open, sent once it has (re)opened
   private queued: Record<string, unknown>[] = []
   // The form factor the page is drawn for (forge 87a-1): the window's,
   // unless the session was opened for one (a phone preview)
@@ -187,7 +187,9 @@ export class UiSession {
       else payload[k] = v
     }
     const frame = { type: 'ui.event', session: this.id, handler: on.handler, path, payload, rev: this.state.rev, trace: newTraceId() }
-    if (!live.send(frame)) this.queued.push(frame)
+    // Before its tree has come the server may not know the session: a deep
+    // link's route would be lost (forge 72d-1)
+    if (!this.state.tree || !live.send(frame)) this.queued.push(frame)
   }
 
   // Ends the session; forget (the tab was closed) drops it on the server

@@ -2,13 +2,16 @@
   "id": "monContact",
   "owner": "app:infrastructure",
   "name": "Alert contact",
-  "description": "A person who is told by email when Axiom is down (forge 72d-2). The host's axiomd gets them with its desired state and keeps the last ones on its disk, so it can mail them while everything else is down",
+  "description": "A person who is told by email when Axiom is down (forge 72d-2) and of urgent alerts (forge 72d-1). The host's axiomd gets them with its desired state and keeps the last ones on its disk, so it can mail them while everything else is down",
   "titleField": "name",
   "fields": [
     {"id": "name", "name": "Name", "type": "text", "description": "Who it is, such as Tony", "required": true},
     {"id": "email", "name": "Email", "type": "text", "description": "Their email address", "required": true},
     {"id": "order", "name": "Order", "type": "enum", "description": "main is told of every alert; backup of an outage at once, and of other alerts when nobody has looked", "options": [
       {"id": "main", "name": "Main"}, {"id": "backup", "name": "Backup"}], "default": "main"},
+    {"id": "alerts", "name": "Mailed for", "type": "enum", "description": "Which alerts they are mailed, an outage always included; notifications go to whoever may operate infrastructure, whatever this says", "options": [
+      {"id": "urgent", "name": "Urgent ones"}, {"id": "all", "name": "Every one"}, {"id": "outages", "name": "Outages only"}], "default": "urgent"},
+    {"id": "after", "name": "Backup after (minutes)", "type": "number", "description": "For a backup: how long an urgent alert may go unseen before they are mailed", "default": 15},
     {"id": "enabled", "name": "Told", "type": "bool", "description": "Whether they are mailed; with nobody left, the host keeps mailing the last who were", "default": true},
     {"id": "testAsked", "name": "Test asked", "type": "dateTime", "description": "When a test mail to them was last asked for: the host sends one per value, and its facts say how it went (alerts.tests)"},
     {"id": "azureEmail", "name": "Azure's address", "type": "text", "description": "The address Azure was last given for them by Forge's scripts/alert-mail.sh --azure; empty when Azure does not mail them"}

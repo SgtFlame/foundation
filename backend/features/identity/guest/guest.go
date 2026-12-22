@@ -86,6 +86,9 @@ func (l Limits) withDefaults() Limits {
 // Message is a mail the deployment's sender sends.
 type Message struct {
 	To, Subject, Body string
+	// ID, when it is given, is the mail's own: sent again with it, the
+	// mail server gets it once.
+	ID string
 }
 
 // Deps are what the routes need.

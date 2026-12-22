@@ -125,8 +125,33 @@ Measured where all work of a kind passes one point, so a feature is measured wit
 - **`range`** is `1h`, `1d`, `1w` or `30d` up to now, or two times in Unix seconds, `from-to`. The step is the window cut in about 300, never below 15 seconds, the interval figures are taken at.
 - **In an expression** `$every` is the stretch to take a rate over (the step, at least a minute), `$range` the whole window, and any other `$name` a value of `vars`, quoted for use in a `=~` match; one left out matches everything. An expression that does not parse is that panel's own `problem {message, position}`; the others are drawn.
 - **Again every 15 seconds** while the window ends now, whole rather than as differences: a window that moves changes every line. People looking at the same thing share one read.
-- **Marks**: every start of `serve`, with the release it started, and every infrastructure run (`Deps.Runs`), with its link.
-- **Health's rules are fixed** (`Health.go`), each part a heartbeat, whether it runs, and limits: down when it does not run, `slow` (shown as *Attention*) past a limit, and **no news** when nothing was heard of it for a minute, which is never fine. A new container or service gets its part there.
+- **Marks**: every start of `serve`, with the release it started, every infrastructure run and, since forge 72d-1, every urgent alert (`Deps.Happened`), with their links.
+- **Health's rules are fixed** (`Health.go`; their limits come from the alert rules since forge 72d-1), each part a heartbeat, whether it runs, and limits: down when it does not run, `slow` (shown as *Attention*) past a limit, and **no news** when nothing was heard of it for a minute, which is never fine. A new container or service gets its part there.
 - **Trying it**: `figures/figurestest.Demo` makes up a deployment with four tenants, a working day's load, a release and one slow spell that passes; Forge's `forge metrics demo` sends it to a development VictoriaMetrics, parts broken by name.
 - **Primitives** (`ServerUI.md` › *Changed in forge 72c-1*): `mui.panel`, `mui.gauge`, `mui.busMap`, `chart.states`, `chart.timeSeries`.
 - **Tests**: `go test ./features/monitoring/figures`, against a real VictoriaMetrics when `VMETRICS_BIN` names one (every expression Health uses is sent to it), else against a stand-in; `yarn test` in `common` for the lines, the words, the states and the map's layout.
+
+## Built in forge 72d-1: alerts
+`features/monitoring/alerts` looks at every rule each 30 seconds, opens and closes alerts, and tells people once.
+
+**Records**, in the `infrastructure` library app of the root tenant:
+
+| Entity type | Holds | Who changes it |
+|---|---|---|
+| `monRule` | `kind` (`metric`: MetricsQL; `log`: LogsQL ending in `stats`; `own`: the watching itself), `expr`, `when` (`above`, `below`), `limit`, `urgentLimit`, `holdSeconds`, `closeSeconds`, `unit`, `severity` (`urgent`, `soon`), `advice`, `logs`, `enabled`, `builtin`, `builtinValues`, `builtinChanged`, `problem` | administrators |
+| `monAlert` | one time that one thing broke one rule: `state` (`open`, `seen`, `closed`), `subject`, `since`, the figure, who saw it, `note`, `heldBack`, `mailProblem`, `ending` | operators mark and note; the rest is the evaluator's |
+| `monQuiet` | nobody is told until `until`, of a `rule`, about a `machine`, or of anything | administrators |
+| `monContact` | (72d-2) now with `alerts` (`urgent`, `all`, `outages`) and `after`, the minutes before a backup is mailed (15) | administrators |
+
+- **One process looks**, whoever holds the lease `monitoring-alerts` (`ctl.NewLease`); another takes over within seconds. It keeps nothing: each look replays the last stretch of figures a rule needs, so a pause or a takeover loses nothing. A single missing figure is ignored; two are as good as well.
+- **A rule** gives one series per thing watched, and each is an alert of its own. It opens after `holdSeconds` past the limit and closes after `closeSeconds` within it, so a figure that wavers opens one. Its id is `<rule>_<hash of the labels>_<number>`, so no two processes open it twice. A thing no longer measured closes its alert (`noFigures`), a rule turned off closes its alerts without a word (`off`).
+- **Built-in rules** are `alerts/rules.json`, seeded as `builtin_<name>` at each start. One changed by a person keeps the change; when a release ships other values it gets `builtinChanged`, and `builtinValues` is what *As shipped* takes. `TestBuiltinsAreWhole` checks each. The rule `newError` finds an error, by `domain` and `error.code`, not logged in the 14 days before.
+- **The watching itself** is the rule `unread`: a rule or a store that cannot be read three looks running opens an alert about it.
+- **Telling** (`Tell.go`): everyone who holds `infra.operate` in the root tenant is notified (and pushed to, as they have it set), one notification per rule and look; urgent alerts are mailed through the deployment's sender (`identity.mail`), one mail per contact and look, with the advice and a link. Main contacts first; a backup when nobody has marked it seen after their minutes, or at once when no mail reached a main contact. An urgent one unseen is told again after 30 minutes, twice at most. Closing tells those who were told. Mails that all fail are tried again for 10 minutes, and `mailProblem` says why.
+- **Quiet**: during a quiet time, a planned pause (`maintenance.Now`) or a run that changes something, alerts still open and show `heldBack`; one still open afterwards is told then. A server started with held work does not look at all.
+- **Limits in one place**: `monitoring.health` and every chart read the built-in rules' limits (`alerts.Limits`, `RangeResult.limits` by rule name), so a page and an alert never disagree. A limit changed in Infrastructure moves the line on the charts.
+- **`monitoring.preview {expr, kind, when, limit, holdSeconds, closeSeconds, unit, range}`** judges a rule as it is being written over the past day (or `range`), by the code that judges it for real: `{series, limit, text, would: [{subject, from, to, lasted, worst}], problem}`.
+- **Kept** 90 days after closing; quiet times a week after they end.
+- **Adding a rule**: an entry in `rules.json` with a title that says what is wrong, advice that says what to do, and an expression over figures that exist. A rule of one's own is made in Infrastructure.
+- **Fixed on the way**: requests' outcomes are `ok`, `4xx` and `5xx`, but 72c-1 asked for `failed`, so failures never showed.
+- **Tests**: `go test ./features/monitoring/alerts`: a breach too short, one that wavers, two processes, a pause, quiet times, the reminder, the backup, refusing addresses; with `VMETRICS_BIN` the built-in rules run on a real VictoriaMetrics over the made-up deployment, whole and broken.

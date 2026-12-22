@@ -104,6 +104,7 @@ var Allow = []Row{
 	{Package: "features/mailbulk/pace", Owner: "mailbulk", Storage: "daily caps and pace per connection (tenant KV)", Imports: []string{jsImp}},
 	{Package: "features/maintenance", Owner: "maintenance", Storage: "the deployment's maintenance notice (services KV maintenance_notice)", Imports: []string{jsImp}},
 	{Package: "features/monitoring", Owner: "monitoring", Storage: "passes the control account's JetStream to natsmon", Imports: []string{jsImp}},
+	{Package: "features/monitoring/alerts", Owner: "monitoring", Storage: "the evaluator's lease (control account)", Imports: []string{jsImp}},
 	{Package: "features/monitoring/natsmon", Owner: "monitoring", Storage: "NATS's own figures (control account KV mon_nats)", Imports: []string{jsImp}},
 	{Package: "features/nexus/files", Owner: "nexus", Storage: "message uploads and guests' file allowances (tenant KV nexus_files_<tenant>)", Imports: []string{jsImp}},
 	{Package: "features/nexus/invites", Owner: "nexus", Storage: "open invites' codes (services KV nexus_invite_codes)", Imports: []string{jsImp}},

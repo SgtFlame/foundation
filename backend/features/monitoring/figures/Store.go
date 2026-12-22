@@ -105,6 +105,12 @@ func (s *Store) Range(ctx context.Context, expr string, from, to time.Time, step
 	return s.read(ctx, "/api/v1/query_range", url.Values{"query": {expr}, "start": {unix(from)}, "end": {unix(to)}, "step": {strconv.Itoa(int(step.Seconds())) + "s"}})
 }
 
+// Logs asks a VictoriaLogs what a LogsQL query ending in stats gives, each
+// group a series of one figure. The query says itself how far it looks back.
+func (s *Store) Logs(ctx context.Context, query string, at time.Time) ([]Series, error) {
+	return s.read(ctx, "/select/logsql/stats_query", url.Values{"query": {query}, "time": {unix(at)}})
+}
+
 func unix(t time.Time) string { return strconv.FormatInt(t.Unix(), 10) }
 
 // read asks the store once for everybody who wants the same: the first asks

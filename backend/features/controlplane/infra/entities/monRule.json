@@ -1,0 +1,33 @@
+{
+  "id": "monRule",
+  "owner": "app:infrastructure",
+  "name": "Alert rule",
+  "description": "What the deployment watches for in its own figures and logs (forge 72d-1): an expression, the limit it may not pass and for how long, and what to do about it. The release's own rules are made at each start and follow later releases until somebody changes them. Whoever may change infrastructure may change a rule.",
+  "titleField": "title",
+  "fields": [
+    {"id": "title", "name": "Title", "type": "text", "description": "What is wrong when it opens, such as A disk is filling up", "required": true},
+    {"id": "enabled", "name": "On", "type": "bool", "description": "Whether it is looked at", "default": true},
+    {"id": "kind", "name": "Reads", "type": "enum", "description": "metric is a MetricsQL expression over the figures; log a LogsQL query ending in stats, over the time it names itself; own a fault of the watching itself, which has no expression", "options": [
+      {"id": "metric", "name": "Figures"}, {"id": "log", "name": "Logs"}, {"id": "own", "name": "The watching itself"}], "default": "metric"},
+    {"id": "expr", "name": "Expression", "type": "longText", "description": "Gives a figure for each thing watched, such as one for each machine; each is judged alone"},
+    {"id": "when", "name": "When", "type": "enum", "description": "Which side of the limit is wrong", "options": [
+      {"id": "above", "name": "Above"}, {"id": "below", "name": "Below"}], "default": "above"},
+    {"id": "limit", "name": "Limit", "type": "number", "description": "The figure at which it is worth a person's time"},
+    {"id": "urgentLimit", "name": "Urgent from", "type": "number", "description": "The figure at which it becomes urgent, for a rule that is not urgent from the start; none when empty"},
+    {"id": "unit", "name": "Unit", "type": "enum", "description": "How the figure is written", "options": [
+      {"id": "count", "name": "Count"}, {"id": "rate", "name": "A second"}, {"id": "seconds", "name": "Time"}, {"id": "bytes", "name": "Size"},
+      {"id": "bytesRate", "name": "Size a second"}, {"id": "share", "name": "Share (0 to 1)"}, {"id": "usd", "name": "US dollars"}], "default": "count"},
+    {"id": "holdSeconds", "name": "For (seconds)", "type": "number", "description": "How long it must last before an alert opens; 0 opens it at once", "default": 120},
+    {"id": "closeSeconds", "name": "Closes after (seconds)", "type": "number", "description": "How long all must be well before the alert closes, so one that comes and goes is one alert", "default": 300},
+    {"id": "severity", "name": "How urgent", "type": "enum", "description": "urgent is mailed as well as notified; soon is notified", "options": [
+      {"id": "urgent", "name": "Urgent"}, {"id": "soon", "name": "Soon"}], "default": "soon"},
+    {"id": "advice", "name": "What to do", "type": "markdown", "description": "The first steps for whoever is told"},
+    {"id": "page", "name": "Page", "type": "text", "description": "The Monitoring page that shows more, such as /machines"},
+    {"id": "logs", "name": "Logs", "type": "text", "description": "What Show logs looks for, in LogsQL"},
+    {"id": "problem", "name": "Cannot be read", "type": "text", "description": "Reported: why the expression cannot be read; empty when it can"},
+    {"id": "builtin", "name": "Built in", "type": "text", "description": "Reported: the release's name for it; empty for a rule somebody made"},
+    {"id": "builtinValues", "name": "As shipped", "type": "json", "description": "Reported: the release's own values, to compare with and go back to"},
+    {"id": "builtinChanged", "name": "Built-in changed", "type": "bool", "description": "Reported: a later release ships other values than the ones somebody changed here", "default": false}
+  ],
+  "indexes": []
+}

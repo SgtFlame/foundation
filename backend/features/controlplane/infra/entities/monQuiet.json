@@ -1,0 +1,14 @@
+{
+  "id": "monQuiet",
+  "owner": "app:infrastructure",
+  "name": "Quiet time",
+  "description": "A time in which nobody is told of an alert (forge 72d-1): of one rule, about one machine, or of anything. Alerts still open and are shown; one that is still open when the time ends is told then.",
+  "titleField": "reason",
+  "fields": [
+    {"id": "reason", "name": "Why", "type": "text", "description": "Such as Moving the disk", "required": true},
+    {"id": "rule", "name": "Rule", "type": "relation", "description": "The rule kept quiet; every rule when empty", "relation": {"entity": "monRule"}},
+    {"id": "machine", "name": "Machine", "type": "text", "description": "The record id of the host or instance kept quiet; everything when empty"},
+    {"id": "until", "name": "Until", "type": "dateTime", "description": "When people are told again", "required": true}
+  ],
+  "indexes": []
+}
