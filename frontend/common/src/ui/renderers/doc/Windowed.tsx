@@ -25,6 +25,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { Box, Button, Skeleton, TableSortLabel, Typography } from '@mui/material'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { RendererProps } from '../../points.ts'
+import { PressedRow } from '../../rowContext.ts'
 import { TableCellValue, type Column } from '../mui/components.tsx'
 import { dayKey } from '../../../time/format.ts'
 import { DayDivider } from '../../../time/TimeStamp.tsx'
@@ -258,11 +259,7 @@ function useWindowed(p: RendererProps, rowHeight: number, reverse = false): Wind
       case 'PageUp': e.preventDefault(); move(at - dir * page, e.shiftKey); break
       case 'Home': e.preventDefault(); move(reverse ? count - 1 : 0, e.shiftKey); break
       case 'End': e.preventDefault(); move(reverse ? 0 : count - 1, e.shiftKey); break
-      case 'Enter': {
-        const id = idAt(focus)
-        if (id !== undefined) emit.current('open', { id })
-        break
-      }
+      case 'Enter': open(focus); break
       case ' ':
         if (focus >= 0 && selection === 'multiple') {
           e.preventDefault()
@@ -275,6 +272,12 @@ function useWindowed(p: RendererProps, rowHeight: number, reverse = false): Wind
           choose(new Set(ids), ids[0] ?? '')
         }
     }
+  }
+
+  // With nothing to select a click opens the row; else a click selects it and a double click opens it
+  function open(i: number) {
+    const id = idAt(i)
+    if (id !== undefined) emit.current('open', { id })
   }
 
   const topItem = items.find((v) => v.end > top)
@@ -296,11 +299,11 @@ function useWindowed(p: RendererProps, rowHeight: number, reverse = false): Wind
     focus,
     onKeyDown,
     rowProps: (i) => ({
-      onClick: (e: MouseEvent) => select(i, { toggle: e.ctrlKey || e.metaKey, range: e.shiftKey }),
-      onDoubleClick: () => {
-        const id = idAt(i)
-        if (id !== undefined) emit.current('open', { id })
+      onClick: (e: MouseEvent) => {
+        if (selection !== 'none') select(i, { toggle: e.ctrlKey || e.metaKey, range: e.shiftKey })
+        else if (e.detail < 2 && !(e.target as HTMLElement).closest('button, a, input, textarea, [role="button"]')) open(i)
       },
+      onDoubleClick: () => selection !== 'none' && open(i),
       'aria-selected': selected.has(idAt(i) ?? '\0'),
       'data-row': i,
       'data-id': idAt(i),
@@ -379,7 +382,9 @@ export function MuiVirtualList(p: RendererProps) {
             sx={reverse ? { ...rowSx, alignItems: 'stretch', borderBottom: 0, cursor: 'default', minHeight: rowHeight } : rowSx} style={rowStyle(v.start, v.size, reverse)}>
             <Box sx={{ flex: 1, minWidth: 0, px: 1 }}>
               {days && startsDay(v.index) && <DayDivider value={days[v.index - w.offset]} />}
-              {w.loaded(v.index) ? p.children[v.index - w.offset] : placeholder(reverse ? rowHeight : v.size)}
+              <PressedRow.Provider value={!reverse}>
+                {w.loaded(v.index) ? p.children[v.index - w.offset] : placeholder(reverse ? rowHeight : v.size)}
+              </PressedRow.Provider>
             </Box>
           </Box>
         )

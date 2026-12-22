@@ -1,6 +1,6 @@
 # Support
 
-The support desk library app (forge iteration 60): what a customer asked, as a ticket with its conversation, until it is answered. Foundation holds the `support` library app: entity types, roles, command, trigger and tool graphs. Forge seeds it into every tenant after the `crm` and draws its pages in an app of its own (60b).
+The support desk library app (forge iteration 60): what a customer asked, as a ticket with its conversation, until it is answered. Foundation holds the `support` library app: entity types, roles, command, trigger and tool graphs. Forge seeds it into every tenant after the `crm` and draws its pages in an app of its own, `supportapp` (60b, Forge's `documentation/SupportApp.md`).
 
 ## Built in forge 60a: the `support` library app
 
@@ -12,7 +12,7 @@ The support desk library app (forge iteration 60): what a customer asked, as a t
   - `status`: `new` until someone takes it, `open` while the team owes an answer, `pending` waiting on the customer, `hold`, `solved`, `closed`. `priority`: `low`, `normal`, `high`, `urgent`. `assignee` (a user), `team` (`supTeam`), `tags`.
   - Kept by the commands: `messages` (the customer's and the team's, notes not counted), `snippet` (the latest message as plain text), `lastMessageAt`, `lastFrom` (`customer` or `team`), `waitingSince` (empty while the customer has an answer), `firstReplyAt`, `solvedAt`, `closedAt`, `reopened`.
 - ***Ticket entry*** (`supEntry`, SQL storage), one thing that happened, never changed or deleted: `ticket`, `kind` (`message` from the customer, `reply` from the team, `note` for the team only, `event`), `at`, `user` (the team's person), `agent` and `author` (an agent's id and name, or the customer's name), `email`, `body` (Markdown, searchable), `mentions` (users), `changes` (`[{field, from, to}]`). Ids: `<ticket>-m<n>` for the nth message, `<ticket>-e…` for an event, `<ticket>-n…` for a note.
-- ***Support team*** (`supTeam`): `name`, `description`, `members` (users).
+- ***Support team*** (`supTeam`): `name`, `description`, `members` (a relation to users since 60b, so a query expands their names).
 
 ### Commands (installed as `support.<type>`, target a ticket)
 Each commits the ticket and its entry in one batch, and keeps to an agent run's reach.
