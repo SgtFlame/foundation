@@ -140,6 +140,7 @@ What is built. Each document describes a feature as it works now, with what was 
 | [Nexus.md](Nexus.md) › *Changed in forge 66g-2* | Record cards: a person may post `{entity, id, view}`, read through `nexus.card` as each reader may read the record |
 | [Approvals.md](Approvals.md) › *Changed in forge 66g-3* | Report and connect cards in the client's space, the guest routes that download a report and connect an account from them, `approvals.overview`, *Join your space* / *Open your space* on the review page |
 | [MultiTenant.md](MultiTenant.md) › *Changed in forge 170j-6* | Managed Volumes only a deploy writes; global ones (the Axiom Documentation) read by every member of every tenant |
+| [Nexus.md](Nexus.md) › *Changed in forge 68n-1* | A post becomes a task: `nexus.feedback.*` calls across tenants, the feedback board of a space, a status its readers see and one notification when it is done |
 | [Nexus.md](Nexus.md) › *Changed in forge 170j-2* | Lessons channels: sections, lessons as posts, drafts, done marks, `nexus.lessons`; 8 MiB NATS messages ([Live.md](Live.md)) |
 | [Nexus.md](Nexus.md) › *Changed in forge 170j-7* | Lesson articles written in a room, working copies for leads, `nexus.lesson.publishChanges`, *Restore document* for any document kind |
 | [Speech.md](Speech.md) | Text to speech (forge 170k-4): narration markup and its SSML renderer (`features/text/ssml`), `speech.synthesize@1` (keyed clips in the file store, voices), Azure AI Speech, the Speech test server, the contract suite and the *Synthesize speech* node |

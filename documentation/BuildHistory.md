@@ -2383,6 +2383,10 @@ Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copi
 
 Built 2026-12-22 (`documentation/Monitoring.md` › *Built in forge 72c-1*). `features/monitoring/figures`: the live queries `monitoring.range`, `monitoring.table` and `monitoring.health` over VictoriaMetrics, one read shared by everyone looking, and the made-up deployment `figurestest.Demo`. Primitives `mui.panel`, `mui.gauge`, `mui.busMap`, `chart.states` and `chart.timeSeries` (`ServerUI.md` › *Changed in forge 72c-1*), `mui.grid`'s `minWidth`, a table column's `align`, the subject opener `logs`. Forge holds the pages.
 
+### Forge 68n-1: a post becomes a task
+
+Built 2026-12-22 (`documentation/Nexus.md` › *Changed in forge 68n-1*). `features/nexus/feedback`: the live calls `nexus.feedback.look|makeTask|linkTask|unlink|board` and the follower `nexus_feedback`; the space permission `space.manageFeedback`; the Nexus app's `nexusFeedback`, `nexusFeedbackBoard`, `nexusFeedbackItem` and `nexusMessage.feedback`; the Tasks app's `purpose`, `kind`, `posts` and `reports`; the primitives `feedback.action` and `feedback.status` with one panel in the workbench. Forge holds the pages. Next: a post on a contact's CRM timeline, and an agent that proposes tasks and finds duplicates.
+
 ### Forge 72d-1: alerts
 
 Built 2026-12-22 (`documentation/Monitoring.md` › *Built in forge 72d-1*). `features/monitoring/alerts`: rules, alerts and quiet times as records of the `infrastructure` app, 23 built-in rules shipped as data, an evaluator held by one process at a time, notifications and mail with a backup contact, and the live query `monitoring.preview`. `monitoring.range` gives the rules' limits and marks urgent alerts, and Health reads its limits from the rules. An event a page sends before its tree has come now waits for it (`UiSession`), so a link opens the page it names. Forge holds the pages.
