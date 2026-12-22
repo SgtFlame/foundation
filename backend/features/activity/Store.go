@@ -41,7 +41,7 @@ func (s *Store) Stream(ctx context.Context, tenant uint64) (jetstream.Stream, er
 		return nil, log.Wrap(err)
 	}
 	st, err = js.CreateOrUpdateStream(ctx, natsd.Stream(jetstream.StreamConfig{
-		Name: StreamName(tenant), Subjects: []string{Subjects(tenant)}, Storage: jetstream.FileStorage,
+		Name: StreamName(tenant), Description: "People's own recent activity", Subjects: []string{Subjects(tenant)}, Storage: jetstream.FileStorage,
 		Retention: jetstream.LimitsPolicy, Discard: jetstream.DiscardOld, MaxAge: MaxHours * time.Hour, MaxMsgsPerSubject: MaxCount,
 		Duplicates: project.Duplicates, AllowMsgTTL: true, AllowDirect: true,
 	}))

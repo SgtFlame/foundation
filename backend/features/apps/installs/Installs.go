@@ -51,7 +51,7 @@ const (
 type Projections interface {
 	live.Store
 	WaitFor(ctx context.Context, tenant uint64, projector, key string, seq uint64, timeout time.Duration) (live.Projected, error)
-	Follow(ctx context.Context, tenant uint64, area live.Area, name string, subjects []string, fn func(live.Event) error) error
+	Follow(ctx context.Context, tenant uint64, area live.Area, name, about string, subjects []string, fn func(live.Event) error) error
 }
 
 // Deps are what the commands, queries and resolvers need, made after the
@@ -303,7 +303,7 @@ func Follow(args features.ServiceArgs, deps Deps) error {
 	}
 	tenant := args.Principal.TenantID
 	t := live.Target{Area: live.AreaDefinitions, Type: TargetType, ID: "*"}
-	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, db.Named(Follower, deps.DB), []string{t.Subjects(tenant)}, func(e live.Event) error {
+	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, db.Named(Follower, deps.DB), "Copies app installs into the database.", []string{t.Subjects(tenant)}, func(e live.Event) error {
 		var c change
 		if err := json.Unmarshal(e.Data, &c); err != nil {
 			return fmt.Errorf("cannot read the install: %w", err)

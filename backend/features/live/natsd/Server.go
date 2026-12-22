@@ -194,6 +194,11 @@ func (s *Server) ConnectAs(name, user, password string, opts ...nats.Option) (*n
 	return nats.Connect("", append([]nats.Option{nats.InProcessServer(s.ns), nats.Name(name), nats.UserInfo(user, password)}, opts...)...)
 }
 
+// Embedded is the server itself when it runs in this process, whose
+// figures can be read without a system user (forge 72b-1); nil for an
+// external one.
+func (s *Server) Embedded() *server.Server { return s.ns }
+
 // ClientURL is where another process connects: the embedded server's
 // listener (empty when it listens nowhere), or the external server's URL.
 func (s *Server) ClientURL() string {

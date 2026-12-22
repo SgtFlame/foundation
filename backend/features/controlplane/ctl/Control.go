@@ -23,6 +23,7 @@ const (
 	DesiredBucket = "ctl_desired"      // host.<id>, inst.<id>: the resolved desired state
 	FactsBucket   = "ctl_facts"        // host.<id>, inst.<id>: facts, written on start and on change
 	HealthBucket  = "ctl_health"       // host.<id>, inst.<id>: heartbeats, gone after HealthTTL
+	LeasesBucket  = "ctl_leases"       // <work>: the process doing work only one does, gone after LeaseTTL
 	RolloutBucket = "ctl_nats_rollout" // <cluster>: the NATS node changing now, gone after RolloutTTL
 	RepoBucket    = "ctl_repo"         // object store: the first-party apt repository (forge 20f-1)
 	StreamName    = "CTL"              // ctl.evt.<host|inst>.<id>.<event>
@@ -147,7 +148,7 @@ func (c *Control) Ensure(ctx context.Context) error {
 		return err
 	}
 	_, err := c.JS.CreateOrUpdateStream(ctx, natsd.Stream(jetstream.StreamConfig{
-		Name: StreamName, Subjects: []string{"ctl.evt.>"}, Storage: jetstream.FileStorage,
+		Name: StreamName, Description: "What daemons were asked and how it went", Subjects: []string{"ctl.evt.>"}, Storage: jetstream.FileStorage,
 		MaxAge: 30 * 24 * time.Hour, Duplicates: 24 * time.Hour,
 	}))
 	return log.Wrap(err)

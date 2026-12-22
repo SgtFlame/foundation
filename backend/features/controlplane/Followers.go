@@ -75,13 +75,13 @@ func Start(ctx context.Context, deps func() Deps) error {
 	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout, EntityContact} {
 		subjects = append(subjects, "evt."+strconv.FormatUint(features.RootTenantID, 10)+".rec."+e+".>")
 	}
-	err := d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.desired", subjects, func(e live.Event) error {
+	err := d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.desired", "Resolves what each machine should run when infrastructure changes.", subjects, func(e live.Event) error {
 		return Resolve(ctx, deps(), e.Actor)
 	})
 	if err != nil {
 		return log.Wrap(err)
 	}
-	err = d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.scripts",
+	err = d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.scripts", "Signs infrastructure scripts when they change.",
 		[]string{"evt." + strconv.FormatUint(features.RootTenantID, 10) + ".rec." + EntityScript + ".>"}, func(live.Event) error {
 			return SignScripts(ctx, deps())
 		})
@@ -89,7 +89,7 @@ func Start(ctx context.Context, deps func() Deps) error {
 		return log.Wrap(err)
 	}
 	// forge 23e-5a: runs are sent when they are requested
-	err = d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.runs",
+	err = d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.runs", "Starts and follows infrastructure script runs.",
 		[]string{"evt." + strconv.FormatUint(features.RootTenantID, 10) + ".rec." + EntityRun + ".>"}, func(live.Event) error {
 			return StartRuns(ctx, deps())
 		})
@@ -339,7 +339,7 @@ func update(ctx context.Context, d Deps, t ctl.Target, id string, set map[string
 func followEvents(ctx context.Context, deps func() Deps) error {
 	d := deps()
 	cons, err := d.Control.JS.CreateOrUpdateConsumer(ctx, ctl.StreamName, jetstream.ConsumerConfig{
-		Durable: "ctl_actual", AckPolicy: jetstream.AckExplicitPolicy, DeliverPolicy: jetstream.DeliverAllPolicy, AckWait: 30 * time.Second,
+		Durable: "ctl_actual", Description: "Keeps what daemons did on their machines' records.", AckPolicy: jetstream.AckExplicitPolicy, DeliverPolicy: jetstream.DeliverAllPolicy, AckWait: 30 * time.Second,
 	})
 	if err != nil {
 		return log.Wrap(err)

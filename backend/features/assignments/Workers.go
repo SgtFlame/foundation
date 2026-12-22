@@ -76,7 +76,7 @@ func StartWorkers(ctx context.Context, deps func() WorkerDeps, tenants func() ([
 	}
 	d := deps()
 	root := strconv.FormatUint(features.RootTenantID, 10)
-	err := d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "assignments.workerHealth",
+	err := d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "assignments.workerHealth", "Follows the health of assignments' workers.",
 		[]string{"evt." + root + ".rec." + controlplane.EntityInstance + ".>"}, func(e live.Event) error {
 			tenant, id, ok := parseWorker(e.Target.ID)
 			if !ok {
@@ -99,7 +99,7 @@ func StartWorkers(ctx context.Context, deps func() WorkerDeps, tenants func() ([
 				continue
 			}
 			if !served[t] {
-				err := d.Projections.Follow(ctx, t, live.AreaRecords, "assignments.workers",
+				err := d.Projections.Follow(ctx, t, live.AreaRecords, "assignments.workers", "Makes and removes assignments' workers.",
 					[]string{fmt.Sprintf("evt.%d.rec.%s.>", t, EntityAssignment)}, func(e live.Event) error {
 						return PlaceWorker(ctx, deps(), t, e.Target.ID)
 					})

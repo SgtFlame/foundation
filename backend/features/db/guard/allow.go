@@ -83,6 +83,7 @@ var Allow = []Row{
 
 	// The Control Plane's own account and its database rows (iteration 20):
 	// not tenant storage.
+	{Package: "features/assignments", Owner: "assignments", Storage: "standing assignments' wake consumers on the event streams", Imports: []string{jsImp}},
 	{Package: "features/controlplane", Owner: "controlplane", Storage: "control account and desired state"},
 	{Package: "features/controlplane/agent", Owner: "controlplane", Storage: "control account", Imports: []string{jsImp}},
 	{Package: "features/controlplane/ctl", Owner: "controlplane", Storage: "control account", Imports: []string{jsImp}},
@@ -101,6 +102,8 @@ var Allow = []Row{
 	{Package: "features/identity/guest", Owner: "identity", Storage: "application DB; guests' codes, keys and rates (services KV)", Imports: []string{gormImp, jsImp}},
 	{Package: "features/mailbulk/pace", Owner: "mailbulk", Storage: "daily caps and pace per connection (tenant KV)", Imports: []string{jsImp}},
 	{Package: "features/maintenance", Owner: "maintenance", Storage: "the deployment's maintenance notice (services KV maintenance_notice)", Imports: []string{jsImp}},
+	{Package: "features/monitoring", Owner: "monitoring", Storage: "passes the control account's JetStream to natsmon", Imports: []string{jsImp}},
+	{Package: "features/monitoring/natsmon", Owner: "monitoring", Storage: "NATS's own figures (control account KV mon_nats)", Imports: []string{jsImp}},
 	{Package: "features/nexus/invites", Owner: "nexus", Storage: "open invites' codes (services KV nexus_invite_codes)", Imports: []string{jsImp}},
 	{Package: "features/notifications/push", Owner: "notifications", Storage: "people's push browsers, settings and sent keys (services KV push_*), the PUSH work queue", Imports: []string{jsImp}},
 	{Package: "features/web/search", Owner: "web", Storage: "search cache (tenant KV)", Imports: []string{jsImp}},

@@ -160,6 +160,9 @@ type Env struct {
 	// there enqueues a job (jobs.Runner.Outbox; forge 170k-5), set once
 	// the job runner is made.
 	Outbox func(args foundation.ServiceArgs, area live.Area) error
+	// Control is the control account's JetStream (forge 72b-1), set where
+	// the process has a part in the control plane.
+	Control jetstream.JetStream
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

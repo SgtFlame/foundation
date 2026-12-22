@@ -252,7 +252,7 @@ func Start(ctx context.Context, d func() Deps, tenants func() ([]uint64, error))
 			live.Target{Area: live.AreaDefinitions, Type: TargetType, ID: "*"}.Subjects(tenant),
 			live.Target{Area: live.AreaDefinitions, Type: installs.TargetType, ID: "*"}.Subjects(tenant),
 		}
-		err := d().Projections.Follow(ctx, tenant, live.AreaDefinitions, Follower, subjects, func(e live.Event) error {
+		err := d().Projections.Follow(ctx, tenant, live.AreaDefinitions, Follower, "Keeps the list of connections that are listened to.", subjects, func(e live.Event) error {
 			return followed(ctx, d(), tenant, e)
 		})
 		if err != nil {
@@ -260,7 +260,7 @@ func Start(ctx context.Context, d func() Deps, tenants func() ([]uint64, error))
 			return
 		}
 		// Only changes from now on: the minute's pass covers what came before
-		err = d().Projections.FollowNew(ctx, tenant, live.AreaRecords, HoldersFollower, []string{fmt.Sprintf("evt.%d.%s.>", tenant, live.AreaRecords)}, func(e live.Event) error {
+		err = d().Projections.FollowNew(ctx, tenant, live.AreaRecords, HoldersFollower, "Watches which records hold a connection, for its event sources.", []string{fmt.Sprintf("evt.%d.%s.>", tenant, live.AreaRecords)}, func(e live.Event) error {
 			return holderChanged(ctx, d(), tenant, e)
 		})
 		if err != nil {
