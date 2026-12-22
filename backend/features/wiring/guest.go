@@ -68,6 +68,9 @@ func init() {
 					case <-ctx.Done():
 						return
 					case <-tick.C:
+						if env.Work.Held() {
+							continue
+						}
 						if _, err := guest.SendDigests(ctx, digestDeps(env)); err != nil {
 							guestLog.Warn(ctx, "sending guests' mention digests: %v", err)
 						}

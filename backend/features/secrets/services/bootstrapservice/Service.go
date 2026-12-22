@@ -22,6 +22,9 @@ type StatusArgs struct {
 type StatusResponse struct {
 	Common features.ServiceResponse
 	State  secrets.State
+	// WorkHeld tells that this server was restored and runs no work until
+	// an administrator releases it (forge 23d-7d).
+	WorkHeld bool
 }
 
 // UnsealArgs carry a response-wrapped, single-use SecretID of the server's

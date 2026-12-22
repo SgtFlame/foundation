@@ -39,6 +39,9 @@ func init() {
 			d := pushLiveDeps(env)
 			notifications.SetPusher(d.Publish)
 			go func() {
+				if !env.Work.Wait(ctx) { // a restored server's old pushes (forge 23d-7d)
+					return
+				}
 				for {
 					if err := push.Serve(ctx, d.Deps); err != nil {
 						pushLog.Warn(ctx, "sending pushes: %v", err)

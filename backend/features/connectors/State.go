@@ -195,6 +195,28 @@ func SourcesKV(ctx context.Context, js jetstream.JetStream) (jetstream.KeyValue,
 		Description: "Connector event sources, kept by Foundation: <tenant>.<connection> (forge 07c)"}))
 }
 
+// ClearSources empties cx_sources, so that no adapter instance runs an
+// event source until connections.Start lists them again (forge 23d-7d).
+func ClearSources(ctx context.Context, js jetstream.JetStream) error {
+	kv, err := js.KeyValue(ctx, SourcesBucket)
+	if errors.Is(err, jetstream.ErrBucketNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	keys, err := kv.ListKeys(ctx)
+	if err != nil {
+		return err
+	}
+	for k := range keys.Keys() {
+		if err := kv.Purge(ctx, k); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // LeasesKV is cx_leases.
 func LeasesKV(ctx context.Context, js jetstream.JetStream) (jetstream.KeyValue, error) {
 	return KV(ctx, js, natsd.KV(jetstream.KeyValueConfig{Bucket: LeasesBucket, History: 1, TTL: LeaseTTL,
