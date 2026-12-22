@@ -672,3 +672,26 @@ People attach files to messages and open the ones others attached, guests too, a
 - **Not covered**: a file a member uploads through the records' own route may still be attached, without the kind check or the sweep. iPhone HEIC pictures are refused (iPhones send JPEG when a web page asks for pictures). A message is still edited by its text only.
 
 A backup must hold the `FILES_` object stores. Tested by `TestGuestFiles` (two processes), `TestGlobalSpaces` and `kind`'s tests.
+
+## Changed in forge 68n-1: a post becomes a task
+
+People who may (`space.manageFeedback`, moderators and owners) make a Tasks task from a message, post or topic, or link it to a task there is. Readers of the post see how the work stands, and its author is told once when it is done. **Where**: `features/nexus/feedback`, `features/wiring/nexusfeedback.go`, five commands and three entity types of the Nexus app, the Tasks app (`Tasks.md` › *Changed in forge 68n-1*), the browser's `src/feedback` (`ServerUI.md`).
+
+- **Why a Go service**: a global space's posts are in the global tenant and its moderators' tasks in their own. An app acts in one tenant, so the member-only live calls cross between them, each side with its own check: the caller holds the permission in the post's space, and the task is made and changed **as the caller** in their own tenant, by what Tasks allows them. The task's tenant is always the caller's session's, never an argument. A space of one's own tenant goes the same way.
+
+| Live call (`{tenant?, message, …}`) | Does |
+|---|---|
+| `nexus.feedback.look {words?}` | What the post became, the space's feedback board, the projects the caller may add to, and tasks like it (or like `words`) |
+| `nexus.feedback.makeTask {project?, title?, kind?, priority?}` | Makes the task and links it. Its id comes from the post's, so a call that stopped halfway finishes the same task |
+| `nexus.feedback.linkTask {item}`, `unlink {item}` | A task the caller may change; one in another tenant is unlinked only from there |
+| `nexus.feedback.board {project?}` | Makes the space's feedback board, a Tasks project with `purpose: feedback` and the caller its admin, or takes one of their projects |
+
+- **Records**, written only by the app (`nexus.feedback.link`, `unlink`, `setStatus`, `setBoard`, `keepItem`), read only by those with the permission: `nexusFeedback` (a post's link to one piece of work: `itemTenant`, `itemEntity`, `item`, `title`, `ref`, `kind`, `status`, `rev`), `nexusFeedbackBoard` (a space's project in one tenant) and `nexusFeedbackItem` (every task on that board, those added by hand too, so duplicates can be looked for without reading Tasks).
+- **What everyone sees** is `nexusMessage.feedback` `{status, at}`: `open`, `doing`, `done` or `closed`, the least finished of all the post became. Never the task's title, project or tenant.
+- **Kept in step** by the follower `nexus_feedback` of each tenant's `taskItem` events, shared by every process, waiting while work is held after a restore. The status is the task's status's category; an archived, dismissed or deleted task is `closed`. Each reading carries the task's version, so an older one arriving late changes nothing.
+- **Telling the author**: the trigger `onFeedbackDone` notifies once, *Done: <subject>*, keyed `nexus:<message>:feedback:done` in the space's scope. A task opened again and finished again tells nobody twice; `closed` tells nobody; an author from a bridge has no account.
+- **Guests** see the status and are offered nothing, moderators among them too: they have no tenant of their own to put work in.
+- **Another kind of work** (a CRM note, a support ticket) is another `itemEntity` on the same `nexusFeedback`, with its own follower, never a second field on the message.
+- **Not covered**: renaming a status's category or a project's key reaches the posts only when the task next changes.
+
+Tested by `TestFeedbackTask`, `TestFeedbackAccess`, `TestFeedbackStatus` (two processes), `TestFeedbackRetry` and `TestFeedbackBoard`.

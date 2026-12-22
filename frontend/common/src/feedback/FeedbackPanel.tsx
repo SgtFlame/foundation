@@ -144,7 +144,7 @@ function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistr
           {view?.tasks && (
             <>
               <Divider />
-              <TextField label="Link to a task instead" placeholder="Search your tasks" value={words} onChange={(e) => setWords(e.target.value)} size="small" fullWidth />
+              <TextField label={view?.links.length ? 'Link to another task' : 'Link to a task instead'} placeholder="Search your tasks" value={words} onChange={(e) => setWords(e.target.value)} size="small" fullWidth />
               {view.similar.length === 0 && <Typography variant="body2" color="text.secondary">{words ? 'No task found.' : 'No task looks like this post.'}</Typography>}
               {view.similar.map((t) => (
                 <Row key={t.id} refText={t.ref} title={t.title} status={t.status} note={t.reports > 0 ? `${t.reports} ${t.reports === 1 ? 'report' : 'reports'}` : ''} onOpen={() => open(t.id)}>

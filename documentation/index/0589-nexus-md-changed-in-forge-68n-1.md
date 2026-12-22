@@ -1,0 +1,1 @@
+| [Nexus.md](Nexus.md) › *Changed in forge 68n-1* | A post becomes a task: `nexus.feedback.*` calls across tenants, the feedback board of a space, a status its readers see and one notification when it is done |
