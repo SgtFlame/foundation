@@ -6,6 +6,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,12 +15,14 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/natsauth"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	measure "github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 )
 
@@ -344,6 +347,8 @@ func TestTooMuch(t *testing.T) {
 	}
 }
 
+var reading = measure.Read("axiom_gate_test", "A figure of this test.")
+
 // The real databases behind the gate, when VICTORIA_BIN names a folder
 // holding victoria-logs-prod and victoria-metrics-prod.
 func TestRealDatabases(t *testing.T) {
@@ -389,6 +394,47 @@ func TestRealDatabases(t *testing.T) {
 	var rec map[string]string
 	if json.Unmarshal(bytes.TrimSpace([]byte(logs)), &rec) != nil || rec["_msg"] != "sealed" || rec["instance"] != "vault" || rec["source"] != "machine" {
 		t.Errorf("read back %q", logs)
+	}
+	// What axiomd measured while the gate was away arrives with its own
+	// times (forge 72a-2)
+	var away atomic.Bool
+	away.Store(true)
+	seq := 0.0
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	begun := time.Now()
+	go (&measure.Pusher{Every: 500 * time.Millisecond, Retry: 100 * time.Millisecond, Dir: t.TempDir(),
+		Collect: func(_ context.Context, b *measure.Batch) { seq++; b.Put(reading, seq) },
+		Send: func(ctx context.Context, zipped []byte) (int, string, error) {
+			if away.Load() {
+				return 0, "", errors.New("away")
+			}
+			return Put(ctx, nc, me, ctl.MonitorMetrics, zipped)
+		}}).Run(ctx)
+	time.Sleep(4 * time.Second)
+	back := time.Now()
+	away.Store(false)
+	var got string
+	for deadline := time.Now().Add(45 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		_, got = w.ask(t, "GET", "/api/v1/query?query="+url.QueryEscape("axiom_gate_test[2m]"), "")
+		if strings.Contains(got, `"values"`) {
+			break
+		}
+	}
+	var answer struct {
+		Data struct{ Result []struct{ Values [][2]any } }
+	}
+	_ = json.Unmarshal([]byte(got), &answer)
+	early := 0
+	if len(answer.Data.Result) == 1 {
+		for _, v := range answer.Data.Result[0].Values {
+			if at, _ := v[0].(float64); at >= float64(begun.Unix())-1 && at < float64(back.UnixMilli())/1000 {
+				early++
+			}
+		}
+	}
+	if early < 7 {
+		t.Errorf("%d samples from the time the gate was away: %s", early, got)
 	}
 	if !strings.Contains(metrics, `"machine":"instance_westus2_vault_vault_1"`) || strings.Contains(metrics, `"nats"`) {
 		t.Errorf("the series is %s", metrics)
