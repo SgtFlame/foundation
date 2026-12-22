@@ -125,6 +125,16 @@ func setup(t *testing.T) *fixture {
 			t.Fatalf("%s: %s", name, reason(res))
 		}
 	}
+	for _, name := range []string{EntityRule, EntityAlert, EntityQuiet, EntityContact} {
+		for tries := 0; ; tries++ { // until the published type can be read
+			if _, err := data.Find(rootArgs(ctx), d, data.Query{Entity: name}); err == nil {
+				break
+			} else if tries == 100 {
+				t.Fatal(name, err)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
 	f := &fixture{t: t, d: d, store: newStore(t), mails: map[string]Message{}, bad: map[string]bool{}, at: time.Now().Truncate(time.Minute)}
 	f.e = f.engine()
 	f.put(EntityRule, "hot", map[string]any{"title": "A machine is hot", "enabled": true, "kind": "metric", "expr": "heat", "when": "above", "limit": 80, "unit": "count", "holdSeconds": 120, "closeSeconds": 300, "severity": "urgent", "advice": "Open a window."})
@@ -452,6 +462,9 @@ func TestSeed(t *testing.T) {
 		Rule
 		Changed bool `json:"builtinChanged"`
 	}) {
+		if err := f.d.Projections.Settle(ctx, features.RootTenantID, "records.record"); err != nil {
+			t.Fatal(err)
+		}
 		rec, _, err := data.Get(rootArgs(ctx), f.d, EntityRule, BuiltinRecord(name))
 		if err != nil || rec == nil {
 			t.Fatal(name, err)

@@ -364,6 +364,9 @@ func (e *Engine) open(ctx context.Context, r Rule, t thing, key string, s spell,
 	}
 	number := 1
 	if len(before) > 0 {
+		if before[0].State != "closed" {
+			return nil // another process opened it since this one read what is open
+		}
 		number = before[0].Number + 1
 	}
 	// Two processes looking at once give it the same id, so it opens once
