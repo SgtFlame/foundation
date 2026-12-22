@@ -28,6 +28,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/controlplanetest"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/natsauth"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/watch"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
@@ -216,6 +217,18 @@ func TestDesiredAndActualState(t *testing.T) {
 		var h struct{ Instances []map[string]any }
 		return ok && json.Unmarshal(raw, &h) == nil && len(h.Instances) == 1
 	})
+	// forge 72d-2: whom the host mails, following every change
+	who := s.create(controlplane.EntityContact, map[string]any{"name": "One", "email": "one@example.com"})
+	for _, told := range []bool{true, false} {
+		if !told {
+			s.set(controlplane.EntityContact, who, map[string]any{"enabled": false})
+		}
+		until(t, "the host knows its contacts", func() bool {
+			raw, ok, _ := s.ctl.Desired(ctx, ht)
+			var h struct{ Contacts []watch.Contact }
+			return ok && json.Unmarshal(raw, &h) == nil && len(h.Contacts) == 1 && h.Contacts[0] == watch.Contact{ID: who, Name: "One", Email: "one@example.com", Enabled: told}
+		})
+	}
 
 	// A daemon: a change nudges it, its events reach the record
 	fake := &controlplanetest.FakeDaemon{C: s.ctl, Target: it}

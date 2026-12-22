@@ -56,3 +56,17 @@ How a deployment watches itself: every machine's logs, and later its metrics and
   - A web address's name comes from nginx's configuration (`$server_name`), never from the `Host` a visitor sends.
 - **Reading them**: until the Health page (72c-1), `forge metrics query` against a VictoriaMetrics in reach. `serve` may read through `gate.Transport` already.
 - **Tests**: `go test ./features/metrics ./features/controlplane/collect ./cmd/axiomd`. `FOUNDATION_TEST_POSTGRES` runs the PostgreSQL collector on a real one, and `VICTORIA_BIN` the gate's test in which figures taken while the gate was away arrive with their own times.
+
+## Built in forge 72d-2: the host mails when Axiom is down
+
+`features/controlplane/watch`, run by `axiomd host --watch /etc/axiomd/watch.json` (a machine without that file watches nothing). It is for what Axiom cannot say itself, so it needs only the host: no NATS, no Vault, no database.
+
+- **What it looks at** is a file the deploy writes: `{name, mailFile, quietFile, checks: [{id, title, help, logs: {container, unit}, …}]}`, each check exactly one of: `container` (running, and with `command` one that answers 0 in it, through LXD), `nats` (its greeting), `vault` (unsealed), `ready` (an address's bootstrap status, reached `via` this machine's own nginx, with its certificate checked), `disk` with `over`, `backup` with `hours`. Every 30 seconds, all at once, 15 seconds each.
+- **When it mails**: failing for two minutes is one mail to each person told, with what failed, since when, the last 20 lines of its journal and the command that usually helps; its return is another. At most six an hour, what was held back said in the next. A letter the mail server did not take is tried again for a day.
+- **When it does not**: until the Unix time in the quiet file, at most an hour ahead (deploys, upgrades and backups set it), and for six minutes after a boot.
+- **State** (`<state>/watch.json`) survives a restart, so nobody is told twice of one outage and its end is not forgotten.
+- **Who is told** are the root tenant's `monContact` records of the `infrastructure` app (`name`, `email`, `order`, `enabled`, `testAsked`, `azureEmail`). They reach every host in its desired state (`contacts`), and the last ones known are kept on its disk. With nobody enabled, the last who were are still told. A new `testAsked` sends that person a test; `cli infra contacts` (`infracli.ContactsCommand`) keeps the first two and waits for it.
+- **The mail server** (`{host, port, username, password, from}`) is a file on tmpfs, read again for each mail; TLS is required, by STARTTLS or on 465. Without it the host says so in its facts.
+- **What it found** is in the host's facts, `alerts`: `{checks, failing: [{id, title, since, error}], tests: {<contact>: {asked, sentAt, error}}, waiting, problem}`, and in `axiom_check_up{type}`.
+- **`axiomd host` now starts without NATS** and keeps trying, or a host rebooted with NATS down would watch nothing.
+- **Tests**: `go test ./features/controlplane/watch ./features/controlplane/hostd ./cmd/axiomd`; `TestWatch` stops NATS and sees the mail leave.

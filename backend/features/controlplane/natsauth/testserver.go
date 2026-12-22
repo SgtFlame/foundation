@@ -53,6 +53,9 @@ func StartTestSecure(t testing.TB) *TestServer {
 	return &TestServer{t: t, ns: ns, URL: ns.ClientURL(), D: d}
 }
 
+// Stop stops the server before the test ends.
+func (s *TestServer) Stop() { s.ns.Shutdown(); s.ns.WaitForShutdown() }
+
 func quote(s string) string { return "\"" + s + "\"" }
 
 // CredsFile mints a user of the account and writes its creds file.
