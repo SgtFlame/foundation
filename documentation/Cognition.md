@@ -285,3 +285,7 @@ A run may start work in the background and collect it later, so one graph does s
 - Branches share the run's host. The fork runs **whole graphs**, never exec chains of the same run: a run's values and steps are not safe to use from two goroutines, so a branch is always a run of its own.
 - All three have `Effects`, so pure kinds (`command`, `data.query`) refuse them.
 - Tests: `cognition/engine` `TestStartAndAwaitAllRunSideBySide` (three branches take the slowest's time), `TestAwaitAnyCancelsTheRest`, `TestAwaitTimesOut`, `TestBranchesStaySandboxed`, `TestCancelledRunCancelsItsBranches`, `TestParallelMapsAGraphOverItems`, `TestForkJoinNodesHaveEffects`; `tools/nodes` `TestStartTool`.
+
+## Changed in forge 68w-1: Plain text
+
+***Plain text*** (`text.plain`, `text.Plain` in `features/text/Plain.go`, category *Text*, pure, allowed in every kind) turns Markdown into one line of text: `{markdown, max?}` → `text`. It keeps a link's label, an image's alt text and code itself, and drops the marks (emphasis, headings, quotes, lists and checkboxes, tables' rules, code fences), addresses and `[n]` citations. **It strips first and cuts after**: over `max` characters (a pin or the config field; 0 for no cut) it ends in `…`, never leaving half a mark and never parting an accent or a joined emoji from its base. Use it wherever something a person or model wrote becomes a notification, a push or a subject line, never a cut in an expression. Tests: `TestPlain`.

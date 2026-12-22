@@ -47,6 +47,7 @@ import (
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
 	"github.com/SgtFlame/foundation/backend/features/tasks"
 	"github.com/SgtFlame/foundation/backend/features/tasks/tracker"
+	textnodes "github.com/SgtFlame/foundation/backend/features/text/nodes"
 	"github.com/SgtFlame/foundation/backend/features/timetrack"
 	"github.com/SgtFlame/foundation/backend/features/tools"
 	toolsnodes "github.com/SgtFlame/foundation/backend/features/tools/nodes"
@@ -99,6 +100,7 @@ func setup(t *testing.T) *fixture {
 	reg := extensions.NewRegistry()
 	reg.Declare(livenodes.TriggerEvents, tools.Tools, tools.Sources, connectors.Contracts, connectors.Types)
 	cognitionnodes.Contribute(reg)
+	textnodes.Contribute(reg) // Plain text, which the notifying graphs use (forge 68w-1)
 	// the node types the Tasks app's graphs use, so it imports (the time
 	// spent trigger needs it in the tenant)
 	calendarnodes.Contribute(reg)

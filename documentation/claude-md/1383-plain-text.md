@@ -1,0 +1,1 @@
+**Plain text** (forge 68w-1, `documentation/Cognition.md` › *Changed in forge 68w-1*): a graph that notifies about something a person or model wrote passes it through *Plain text* (`text.plain`, `max` the length), which strips Markdown before it cuts, never a cut in an expression; tell a person of a refusal with `authz.Refusal`, never the check's own text.

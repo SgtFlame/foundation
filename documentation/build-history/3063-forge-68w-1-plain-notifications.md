@@ -1,0 +1,3 @@
+### Forge 68w-1: plain notifications and refusals (2026-12-22)
+
+*Plain text* (`text.plain`, `features/text/Plain.go`) strips Markdown and then cuts, and the six graphs that notify about a message or comment use it ([Notifications.md](../Notifications.md), [Cognition.md](../Cognition.md)). A record write refused by access reads *You may not do that here* (`authz.Refusal`, [RBAC.md](../RBAC.md)) in place of the check's internal text; its `fix` names the action for a model. Later parts: a fixture that seeds the Nexus, Tasks or Docs app contributes `textnodes`; a test that looked for `denied` in a refused write's message looks for the sentence or the `fix`.
