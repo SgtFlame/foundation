@@ -82,6 +82,17 @@
       "searchable": true
     },
     {
+      "id": "files",
+      "name": "Files",
+      "type": "list",
+      "description": "The files that came with the message",
+      "items": {
+        "id": "item",
+        "name": "File",
+        "type": "file"
+      }
+    },
+    {
       "id": "mentions",
       "name": "Mentions",
       "type": "list",
