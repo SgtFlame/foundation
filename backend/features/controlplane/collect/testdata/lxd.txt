@@ -1,0 +1,19 @@
+# HELP lxd_cpu_seconds_total The total number of CPU time used in seconds.
+# TYPE lxd_cpu_seconds_total counter
+lxd_cpu_seconds_total{cpu="0",mode="user",name="axiom",project="default",type="container"} 100.5
+lxd_cpu_seconds_total{cpu="1",mode="user",name="axiom",project="default",type="container"} 50
+lxd_cpu_seconds_total{cpu="0",mode="system",name="axiom",project="default",type="container"} 20
+lxd_cpu_seconds_total{cpu="0",mode="idle",name="axiom",project="default",type="container"} 9999
+lxd_cpu_seconds_total{cpu="0",mode="user",name="w1",project="tenant a",type="virtual-machine"} 5
+# HELP lxd_memory_MemAvailable_bytes The amount of available memory.
+# TYPE lxd_memory_MemAvailable_bytes gauge
+lxd_memory_MemAvailable_bytes{name="axiom",project="default",type="container"} 3.221225472e+09
+lxd_memory_MemTotal_bytes{name="axiom",project="default",type="container"} 4.294967296e+09
+lxd_memory_OOM_kills_total{name="axiom",project="default",type="container"} 1
+lxd_network_receive_bytes_total{device="lo",name="axiom",project="default",type="container"} 77
+lxd_network_receive_bytes_total{device="eth0",name="axiom",project="default",type="container"} 1000
+lxd_network_receive_bytes_total{device="eth1",name="axiom",project="default",type="container"} 10
+lxd_disk_read_bytes_total{device="sda",name="axiom",project="default",type="container"} 4096
+lxd_go_goroutines 90
+lxd_operations_total 2
+# EOF

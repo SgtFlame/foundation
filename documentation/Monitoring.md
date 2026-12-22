@@ -29,3 +29,30 @@ How a deployment watches itself: every machine's logs, and later its metrics and
 - **The Log Explorer** has `machine` beside the other stream fields, and `source` offers `machine`. These records have no tenant, so only who holds `logs.readAll` sees them.
 - **Development**: `backend/scripts/victorialogs.sh` (v1.56.0) and `backend/scripts/victoriametrics.sh` (v1.159.0). Neither needs a gate: `--vlogs-url` reaches the first directly.
 - **Tests**: `go test ./features/controlplane/gate ./features/controlplane/ship ./features/db`. With `VICTORIA_BIN` naming a folder that holds `victoria-logs-prod` and `victoria-metrics-prod`, `TestRealDatabases` runs the gate in front of the real ones. `FOUNDATION_TEST_POSTGRES` runs the logger's test on PostgreSQL.
+
+## Built in forge 72a-2: figures of machines and services
+
+- **`features/metrics` is the one way to measure**, as `logging` is the one way to log. A metric is declared once, at package level, with its description: `metrics.Counter`, `Gauge` and `Histogram` for what this program does, `metrics.Read` for a figure read from elsewhere each time it is sent. Over [`VictoriaMetrics/metrics`](https://github.com/VictoriaMetrics/metrics), whose histograms choose their own buckets.
+  - **Names** are `axiom_<area>_<what>_<unit>`: seconds and bytes, counters (and only they) ending in `_total`. **Labels** only from `metrics.Labels`, and never a user, a record, a trace, a file's name, an address or an error's text; `machine` is the gate's to set. A declaration outside the rules panics at start, so its package's first test fails.
+  - A metric keeps at most 2,000 sets of label values; the rest count under `other`. Counting takes under 0.1 µs.
+  - `metrics.Catalog()` lists every metric with its description (Forge's `forge metrics list`).
+- **`metrics.Pusher`** sends everything every 15 seconds, each batch with the time it was taken, through a `Send` such as `gate.Put`. What cannot be sent waits: in memory up to an hour, or with `Dir` on disk up to 50 MB and across a restart. `serve` gets one with 72b-2, which gives it something to send.
+- **The collectors** (`features/controlplane/collect`) run in `axiomd host` and `axiomd agent` when `axiomd.json` says `shipMetrics` (an enrollment file may, as with `shipLogs`). Each finds out by itself whether its subject is on the machine, so nothing else is configured. A batch waits 5 seconds for them; one that is slow or fails is counted in `axiom_collect_errors_total{type}`, said once in the log, and keeps nothing back from the others.
+
+  | Collector | Where | From |
+  |---|---|---|
+  | machine | host | `/proc`, `statfs`, `adjtimex` |
+  | containers | host | LXD's `GET /1.0/metrics`, summed per container |
+  | units | everywhere | `systemctl show` of Axiom's, NATS's, Vault's, PostgreSQL's, nginx's and the stores' units; the agent's own health checks |
+  | packages | everywhere, every 6 h | `apt-get --simulate dist-upgrade`, `/run/reboot-required` |
+  | postgres | where its socket is | statistics views, as the role `axiomd` in `pg_monitor`, which reads no table's rows; sizes every 5 min |
+  | vault | where `/etc/vault.d/vault.hcl` is | `sys/seal-status`, which needs no token |
+  | nginx | where Forge's `axiom-status.conf` is | `stub_status`; requests per site counted from its lines in the journal |
+  | certificates | host, every 10 min | the files nginx's configuration names |
+  | backups | host | `/var/lib/axiom-backup/last.json` |
+  | stores | beside the two databases | their `/metrics` |
+
+  - `axiom_up{unit}` is 1 while a unit runs and its health check passes; a unit that runs once (`oneshot`) is 1 unless its last run failed; a disabled unit that is not running has none.
+  - A web address's name comes from nginx's configuration (`$server_name`), never from the `Host` a visitor sends.
+- **Reading them**: until the Health page (72c-1), `forge metrics query` against a VictoriaMetrics in reach. `serve` may read through `gate.Transport` already.
+- **Tests**: `go test ./features/metrics ./features/controlplane/collect ./cmd/axiomd`. `FOUNDATION_TEST_POSTGRES` runs the PostgreSQL collector on a real one, and `VICTORIA_BIN` the gate's test in which figures taken while the gate was away arrive with their own times.
