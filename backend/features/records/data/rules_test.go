@@ -303,6 +303,10 @@ func TestRowRulesInCommandsAndQueries(t *testing.T) {
 	if fail := f.subs.Open(subscribe.OpenArgs{ServiceArgs: as(2), Query: "records.get", Params: json.RawMessage(`{"entity":"doc","id":"` + mine.Target + `"}`), Sink: get}); fail != nil {
 		t.Fatal(fail.Message)
 	}
+	// Nothing selected yet is no record, not a failure (forge 68w-3)
+	if v, _, fail := f.subs.Once(as(2), "records.get", json.RawMessage(`{"entity":"doc","id":""}`)); fail != nil || fmt.Sprintf("%s", v) != "null" {
+		t.Errorf("records.get of an empty id: %s %v", v, fail)
+	}
 	f.matchesAs(t, as(2), page, q)
 	if ids, _, _ := page.view(); len(ids) != 1 || ids[0] != mine.Target {
 		t.Fatalf("user 2 sees %v", ids)

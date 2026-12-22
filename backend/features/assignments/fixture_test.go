@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	calendarnodes "github.com/SgtFlame/foundation/backend/features/calendar/nodes"
+	"github.com/SgtFlame/foundation/backend/features/nexus/badges"
 	"github.com/SgtFlame/foundation/backend/features/nexus/invites"
 	"github.com/SgtFlame/foundation/backend/features/tasks"
 	"github.com/SgtFlame/foundation/backend/features/tasks/tracker"
@@ -148,6 +149,7 @@ func setupWith(t *testing.T, withTasks bool) *fixture {
 		jobDeps    jobs.Deps
 		jobNodes   jobsnodes.Deps
 	)
+	badges.Contribute(reg, func() data.Deps { return dataDeps }) // its space permissions and badges (68j-2, 68x)
 	livenodes.Contribute(reg, func() livenodes.Deps { return nodeDeps })
 	drafts.Contribute(reg, func() drafts.Deps { return draftDeps })
 	entities.Contribute(reg, func() entities.Deps { return entityDeps })
