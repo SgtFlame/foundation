@@ -30,6 +30,17 @@ import RedoIcon from '@mui/icons-material/Redo'
 import TimerIcon from '@mui/icons-material/Timer'
 import ViewTimelineIcon from '@mui/icons-material/ViewTimeline'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+// Monitoring (forge 72c-1)
+import BoltIcon from '@mui/icons-material/Bolt'
+import CableIcon from '@mui/icons-material/Cable'
+import HexagonIcon from '@mui/icons-material/Hexagon'
+import KeyIcon from '@mui/icons-material/Key'
+import MemoryIcon from '@mui/icons-material/Memory'
+import MonitorHeartIcon from '@mui/icons-material/MonitorHeart'
+import QueryStatsIcon from '@mui/icons-material/QueryStats'
+import SpeedIcon from '@mui/icons-material/Speed'
+import StorageIcon from '@mui/icons-material/Storage'
+import ZoomOutIcon from '@mui/icons-material/ZoomOut'
 // Infrastructure (forge 20g)
 import DashboardIcon from '@mui/icons-material/Dashboard'
 import DnsIcon from '@mui/icons-material/Dns'
@@ -385,6 +396,16 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   visibility_off: VisibilityOffIcon,
   system_update_alt: SystemUpdateAltIcon,
   refresh: RefreshIcon,
+  bolt: BoltIcon,
+  cable: CableIcon,
+  hexagon: HexagonIcon,
+  key: KeyIcon,
+  memory: MemoryIcon,
+  monitor_heart: MonitorHeartIcon,
+  query_stats: QueryStatsIcon,
+  speed: SpeedIcon,
+  storage: StorageIcon,
+  zoom_out: ZoomOutIcon,
   restart_alt: RestartAltIcon,
   play_circle: PlayCircleIcon,
   settings_suggest: SettingsSuggestIcon,

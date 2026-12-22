@@ -117,7 +117,7 @@ Decided while building:
 - **`records/data`** (`recordsdata.Contribute`):
   - The `records.record` projector over the `rec` area. Events are `created {values}`, `updated {values, old}`, `deleted {old}`, `added`/`removed {field, items}` and `converted {values, old, problems}`, each with the command, request and principal on the event.
   - The commands `record.create {entity, values}` (no target makes one), `record.update {entity, set, expect?}`, `record.delete {entity, expect?}`, `record.addTo` and `record.removeFrom {entity, field, items, expect?}`, and the internal `record.convert`. Problems are at `args.values.<field>`, `args.set.<field>` and so on.
-  - The queries `records.get {entity, id}` and `records.list {entity, where?}`, both needing `record.read`.
+  - The queries `records.get {entity, id}` and `records.list {entity, where?}`, both needing `record.read`. An empty `id` is null, so a page may bind it to a selection that starts empty (forge 68w-3).
   - `Follow(args, deps)` starts the converter, and `Entity(args, store, id)` reads the published version records follow.
 - **`records/settings`** (`recordssettings.Contribute`): the `records` section (System › Records), with `scanLimit` and `importConcurrency`.
 - **`services/recordservice`**, **`rest/recordhandlers`** and **`rest/recorddto`**:
