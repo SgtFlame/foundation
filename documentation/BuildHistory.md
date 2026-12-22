@@ -2322,3 +2322,7 @@ The review page (`/r/<token>`) waits until the decisions a guest just sent can b
 ### Forge 099-025: a new tenant's jobs run within seconds (2026-12-22)
 
 `jobs.Runner.Start` looks for new tenants every `Options.Discover` (5 s), as `Discover` always said, instead of every twelfth of it (a minute). A tenant made after the runner first listed them, such as the global tenant on a server's first start, had no triggers for up to a minute, so roles that apps grant by trigger came that late ([Jobs.md](../Jobs.md)). Later parts: anything that makes a tenant and then relies on its apps' triggers waits for what the trigger does, never for a fixed time.
+
+### Forge 72a-1: logs from every machine (2026-12-22)
+
+`features/controlplane/gate` (`axiomd gate`, the only way into VictoriaLogs and VictoriaMetrics, over NATS), `features/controlplane/ship` (each daemon ships its machine's journal), `serve --monitor`, `logging.Target.Via`, slow and failed queries logged without their values (`db.queryLog`), `machine` in the Log Explorer, `scripts/victoriametrics.sh` ([Monitoring.md](../Monitoring.md)). No new dependency. Later parts: services on different machines or containers talk over NATS, never HTTP to each other's address.
