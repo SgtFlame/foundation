@@ -110,6 +110,26 @@
       "default": "none"
     },
     {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What a piece of feedback is; empty for other tasks (forge 68n-1)",
+      "options": [
+        {
+          "id": "bug",
+          "name": "Bug"
+        },
+        {
+          "id": "idea",
+          "name": "Idea"
+        },
+        {
+          "id": "question",
+          "name": "Question"
+        }
+      ]
+    },
+    {
       "id": "labels",
       "name": "Labels",
       "type": "relation",
@@ -182,6 +202,18 @@
       "name": "Source link",
       "type": "text",
       "description": "The source's workbench: link, kept by tasks.task.create so an agent proposes one task per source"
+    },
+    {
+      "id": "posts",
+      "name": "Posts",
+      "type": "json",
+      "description": "The Nexus posts linked to it, [{link, title, at}], kept by the app (tasks.task.linkPost, forge 68n-1)"
+    },
+    {
+      "id": "reports",
+      "name": "Reports",
+      "type": "number",
+      "description": "How many posts are linked to it, so what most people ask for sorts first; kept by the app (forge 68n-1)"
     },
     {
       "id": "state",

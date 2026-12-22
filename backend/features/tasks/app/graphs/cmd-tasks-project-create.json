@@ -37,6 +37,14 @@
             "type": "string"
           },
           "description": "User ids of its guests, who see this project only"
+        },
+        "purpose": {
+          "type": "string",
+          "description": "work (the default), or feedback for a board of what a Nexus space's people reported (forge 68n-1)",
+          "enum": [
+            "work",
+            "feedback"
+          ]
         }
       },
       "required": [
@@ -81,7 +89,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let a = args;\nlet name = trim(a.name ?? \"\");\nlet letters = upper(replace(name, \" \", \"\"));\nlet key = trim(a.key ?? \"\") != \"\" ? upper(trim(a.key)) : (len(letters) \u003e 3 ? letters[:3] : letters);\nlet makers = me == \"\" ? [] : [me];\nlet members = uniq(concat(makers, map(a.members ?? [], string(#))));\n{problem: state != nil ? \"there is already a project \" + target : name == \"\" ? \"give the project a name, such as Website relaunch\" : \"\",\n projects: [{id: target, values: {name: name, key: key, description: a.description ?? \"\", admins: makers, members: members,\n   guests: filter(map(a.guests ?? [], string(#)), !(# in members)), defaultView: \"board\", archived: false}}]}",
+        "expr": "let a = args;\nlet name = trim(a.name ?? \"\");\nlet letters = upper(replace(name, \" \", \"\"));\nlet key = trim(a.key ?? \"\") != \"\" ? upper(trim(a.key)) : (len(letters) \u003e 3 ? letters[:3] : letters);\nlet makers = me == \"\" ? [] : [me];\nlet members = uniq(concat(makers, map(a.members ?? [], string(#))));\n{problem: state != nil ? \"there is already a project \" + target : name == \"\" ? \"give the project a name, such as Website relaunch\" : \"\",\n projects: [{id: target, values: {name: name, key: key, description: a.description ?? \"\", admins: makers, members: members,\n   guests: filter(map(a.guests ?? [], string(#)), !(# in members)), defaultView: \"board\", purpose: string(a.purpose ?? \"\") == \"feedback\" ? \"feedback\" : \"work\", archived: false}}]}",
         "type": "json"
       }
     },

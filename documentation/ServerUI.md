@@ -715,3 +715,11 @@ Five primitives for pages that watch something, in `backend/features/ui/componen
 - **`layout.flex`** on a phone draws its tab strip only when there are two tabs or more (`renderers/flexlayout/stacked.ts`).
 
 A page asks which screen it is on with `client.formFactor` (87a); prefer these, which decide for themselves, to two trees under a `when`.
+
+## Changed in forge 68n-1: feedback on a post
+
+- **`feedback.action`** `{message, status}`: *Make a task* on a post, *Tasks…* once it became one. A press opens the one feedback panel the workbench mounts (`src/feedback/FeedbackPanel.tsx`), which speaks to the `nexus.feedback.*` calls about the post in the tenant its page is of. A client that mounts no panel, as the guest client, draws nothing.
+- **`feedback.status`** `{message, status, can}`: the chip *Open*, *In progress*, *Done* or *Closed*; pressing it opens the panel for those who `can`.
+
+## Changed in forge 60b: lists that open on a click
+A `mui.virtualList` or `mui.virtualGrid` whose `selection` is `none` sends `open` on a click: with nothing to select, a click has nothing else to do, and a phone has no double click. A press on a button, link or field in the row stays that control's. With a selection a click still selects and a double click opens. Within a list's row (`PressedRow`, `src/ui/rowContext.ts`; not in a `reverse` message list) `mui.text`'s `oneLine` is only cut, with the whole text as its title: its own press would take the row's.

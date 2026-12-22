@@ -73,6 +73,9 @@ const (
 	EntityLessonDraft   = "nexusLessonDraft"   // forge 170j-7: a lesson's working copy, written together by its leads
 	EntityCardOut       = "nexusCardOut"       // forge 66c-4: what a record card says on an outside chat service
 	EntityCardPress     = "nexusCardPress"     // forge 66c-4: a linked person's press of such a card's button
+	EntityFeedback      = "nexusFeedback"      // forge 68n-1: a message and the piece of work it became
+	EntityFeedbackBoard = "nexusFeedbackBoard" // forge 68n-1: the Tasks project a space's feedback goes to
+	EntityFeedbackItem  = "nexusFeedbackItem"  // forge 68n-1: a task on a space's feedback board, as its moderators see it
 )
 
 //go:embed app

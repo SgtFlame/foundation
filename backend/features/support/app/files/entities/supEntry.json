@@ -1,0 +1,122 @@
+{
+  "id": "supEntry",
+  "name": "Ticket entry",
+  "owner": "app:support",
+  "description": "One thing that happened on a ticket (forge 60a), in order: a customer's message, the team's reply, an internal note only the team sees, or an event such as a new status. Written only by the app's commands and never changed.",
+  "titleField": "body",
+  "storage": {
+    "projection": "sql"
+  },
+  "fields": [
+    {
+      "id": "ticket",
+      "name": "Ticket",
+      "type": "relation",
+      "description": "The ticket it belongs to",
+      "relation": {
+        "entity": "supTicket"
+      },
+      "required": true
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What it is",
+      "options": [
+        {
+          "id": "message",
+          "name": "Customer's message"
+        },
+        {
+          "id": "reply",
+          "name": "Reply"
+        },
+        {
+          "id": "note",
+          "name": "Internal note"
+        },
+        {
+          "id": "event",
+          "name": "Event"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When it happened",
+      "required": true
+    },
+    {
+      "id": "user",
+      "name": "By",
+      "type": "user",
+      "description": "The person of the team who wrote or did it; empty for the customer, an agent or the app"
+    },
+    {
+      "id": "agent",
+      "name": "Agent",
+      "type": "text",
+      "description": "The id of the agent that wrote or did it; empty when a person did"
+    },
+    {
+      "id": "author",
+      "name": "Author",
+      "type": "text",
+      "description": "The customer's or agent's name, for an entry no person of the team wrote"
+    },
+    {
+      "id": "email",
+      "name": "Email",
+      "type": "text",
+      "description": "The address a customer wrote from"
+    },
+    {
+      "id": "body",
+      "name": "Text",
+      "type": "markdown",
+      "description": "What was written, in Markdown",
+      "searchable": true
+    },
+    {
+      "id": "mentions",
+      "name": "Mentions",
+      "type": "list",
+      "description": "The people a note mentions",
+      "items": {
+        "id": "user",
+        "name": "Person",
+        "type": "user"
+      }
+    },
+    {
+      "id": "changes",
+      "name": "Changes",
+      "type": "json",
+      "description": "What changed on the ticket with it: [{field, from, to}]"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "byTicket",
+      "fields": [
+        "ticket",
+        "at"
+      ]
+    }
+  ],
+  "access": {
+    "update": "false",
+    "delete": "false",
+    "commands": [
+      "support.ticket.open",
+      "support.ticket.update",
+      "support.ticket.reply",
+      "support.ticket.receive",
+      "support.ticket.note"
+    ]
+  }
+}

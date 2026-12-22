@@ -1,0 +1,576 @@
+{
+  "id": "fn-support-updateTicket",
+  "name": "Change a ticket",
+  "description": "Changes a support ticket, as the caller (support.ticket.update): only the fields given, of its status (open, pending for waiting on the customer, hold, solved), priority (low, normal, high, urgent), assignee (a user id, me for the caller, or none), team (its id, or none), tags (replacing those it has) and subject. An agent's run confined to some records changes only a ticket among them.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:support",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "ticket",
+            "type": "string",
+            "description": "The ticket's id or its number"
+          },
+          {
+            "id": "status",
+            "type": "string",
+            "optional": true,
+            "description": "open, pending, hold or solved"
+          },
+          {
+            "id": "priority",
+            "type": "string",
+            "optional": true,
+            "description": "low, normal, high or urgent"
+          },
+          {
+            "id": "assignee",
+            "type": "string",
+            "optional": true,
+            "description": "A user id, me for the caller, or none for nobody"
+          },
+          {
+            "id": "team",
+            "type": "string",
+            "optional": true,
+            "description": "A support team's id, or none"
+          },
+          {
+            "id": "tags",
+            "type": "json",
+            "optional": true,
+            "description": "The tags it has from now on, a list of texts"
+          },
+          {
+            "id": "subject",
+            "type": "string",
+            "optional": true,
+            "description": "What it is about, in a line"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ref",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(trim(string(ticket ?? \"\")) startsWith \"#\") ? trim(string(ticket))[1:] : trim(string(ticket ?? \"\"))"
+      }
+    },
+    {
+      "id": "byQ",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{filter: ref matches \"^[0-9]{1,12}$\" ? {\"or\": [{field: \"number\", op: \"eq\", value: int(ref)}, {field: \"_id\", op: \"eq\", value: ref}]} : {field: \"_id\", op: \"eq\", value: ref == \"\" ? \"none\" : ref}, limit: 2}"
+      }
+    },
+    {
+      "id": "by",
+      "type": "records.query",
+      "title": "The ticket, by number or id",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "entity": "supTicket"
+      }
+    },
+    {
+      "id": "t",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "first(rows ?? [])"
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "missing",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "t == nil"
+      }
+    },
+    {
+      "id": "missingIf",
+      "type": "flow.branch",
+      "title": "No such ticket?",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "missingWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"there is no ticket \" + ref + \" you may see\""
+      }
+    },
+    {
+      "id": "target",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(t?._id ?? \"none\")"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "fromPairs(filter(toPairs({status: status == \"\" ? nil : status, priority: priority == \"\" ? nil : priority, assignee: assignee == \"\" ? nil : assignee == \"me\" ? me : assignee == \"none\" ? \"\" : assignee, team: team == \"\" ? nil : team == \"none\" ? \"\" : team, tags: tags, subject: subject == \"\" ? nil : subject}), #[1] != nil))"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "command": "support.ticket.update"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "no",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "produced",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"supTicket\", id: tid}"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "changed",
+            "type": "bool"
+          },
+          {
+            "id": "produced",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "changed",
+            "type": "bool"
+          },
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "none",
+      "type": "flow.return",
+      "title": "No such ticket",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "changed",
+            "type": "bool"
+          },
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "ticket"
+      },
+      "to": {
+        "node": "ref",
+        "pin": "ticket"
+      }
+    },
+    {
+      "from": {
+        "node": "ref",
+        "pin": "value"
+      },
+      "to": {
+        "node": "byQ",
+        "pin": "ref"
+      }
+    },
+    {
+      "from": {
+        "node": "byQ",
+        "pin": "value"
+      },
+      "to": {
+        "node": "by",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "by",
+        "pin": "records"
+      },
+      "to": {
+        "node": "t",
+        "pin": "rows"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missing",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "missing",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missingIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ref",
+        "pin": "value"
+      },
+      "to": {
+        "node": "missingWhy",
+        "pin": "ref"
+      }
+    },
+    {
+      "from": {
+        "node": "t",
+        "pin": "value"
+      },
+      "to": {
+        "node": "target",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "args",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "status"
+      },
+      "to": {
+        "node": "args",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "priority"
+      },
+      "to": {
+        "node": "args",
+        "pin": "priority"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignee"
+      },
+      "to": {
+        "node": "args",
+        "pin": "assignee"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "team"
+      },
+      "to": {
+        "node": "args",
+        "pin": "team"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "tags"
+      },
+      "to": {
+        "node": "args",
+        "pin": "tags"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subject"
+      },
+      "to": {
+        "node": "args",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "target",
+        "pin": "value"
+      },
+      "to": {
+        "node": "produced",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "changed"
+      }
+    },
+    {
+      "from": {
+        "node": "produced",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "produced"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "changed"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "none",
+        "pin": "changed"
+      }
+    },
+    {
+      "from": {
+        "node": "missingWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "none",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "missingIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "missingIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "none",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "missingIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    }
+  ]
+}

@@ -1,0 +1,510 @@
+{
+  "id": "fn-support-openTicket",
+  "name": "Open a ticket",
+  "description": "Opens a support ticket, as the caller (support.ticket.open), for something a customer asked: what they wrote or said, who they are (a name, an email address or a CRM contact), and optionally a subject, a priority (low, normal, high, urgent), a support team, tags and the source it came from ({link, title, kind}). First look with support.findTickets whether they already have one about it. Gives the new ticket's id.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:support",
+  "variables": [
+    {
+      "id": "tid",
+      "name": "Ticket id",
+      "type": "string",
+      "description": "The new ticket's id, made once"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "body",
+            "type": "string",
+            "description": "What the customer wrote or said, in Markdown"
+          },
+          {
+            "id": "subject",
+            "type": "string",
+            "optional": true,
+            "description": "What it is about, in a line"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "optional": true,
+            "description": "The customer's name"
+          },
+          {
+            "id": "email",
+            "type": "string",
+            "optional": true,
+            "description": "The customer's email address"
+          },
+          {
+            "id": "contact",
+            "type": "string",
+            "optional": true,
+            "description": "The customer's CRM contact id"
+          },
+          {
+            "id": "priority",
+            "type": "string",
+            "optional": true,
+            "description": "low, normal, high or urgent"
+          },
+          {
+            "id": "assignee",
+            "type": "string",
+            "optional": true,
+            "description": "The user id of the person who answers it, or me for the caller"
+          },
+          {
+            "id": "team",
+            "type": "string",
+            "optional": true,
+            "description": "The support team's id"
+          },
+          {
+            "id": "tags",
+            "type": "json",
+            "optional": true,
+            "description": "Tags, a list of texts"
+          },
+          {
+            "id": "source",
+            "type": "json",
+            "optional": true,
+            "description": "What it came from: {link, title, kind}, link a workbench: link"
+          }
+        ]
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "fresh",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "variable": "tid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "ticketId",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "config": {
+        "variable": "tid",
+        "type": "string"
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "fromPairs(filter(toPairs({body: body, subject: subject, name: name, email: email, contact: contact, priority: priority, assignee: assignee == \"me\" ? me : assignee, team: team, tags: tags, source: source}), #[1] != nil \u0026\u0026 #[1] != \"\"))"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "support.ticket.open"
+      }
+    },
+    {
+      "id": "yes",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "true"
+      }
+    },
+    {
+      "id": "no",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 1000
+      },
+      "config": {
+        "type": "bool",
+        "expr": "false"
+      }
+    },
+    {
+      "id": "produced",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"supTicket\", id: tid}"
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"workbench:supTicket/\" + tid"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "made",
+            "type": "bool"
+          },
+          {
+            "id": "ticket",
+            "type": "string"
+          },
+          {
+            "id": "link",
+            "type": "string"
+          },
+          {
+            "id": "produced",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "made",
+            "type": "bool"
+          },
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "fresh",
+        "pin": "id"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "args",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "body"
+      },
+      "to": {
+        "node": "args",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "subject"
+      },
+      "to": {
+        "node": "args",
+        "pin": "subject"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "args",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "email"
+      },
+      "to": {
+        "node": "args",
+        "pin": "email"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "contact"
+      },
+      "to": {
+        "node": "args",
+        "pin": "contact"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "priority"
+      },
+      "to": {
+        "node": "args",
+        "pin": "priority"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "assignee"
+      },
+      "to": {
+        "node": "args",
+        "pin": "assignee"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "team"
+      },
+      "to": {
+        "node": "args",
+        "pin": "team"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "tags"
+      },
+      "to": {
+        "node": "args",
+        "pin": "tags"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "source"
+      },
+      "to": {
+        "node": "args",
+        "pin": "source"
+      }
+    },
+    {
+      "from": {
+        "node": "ticketId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "ticketId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "produced",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "ticketId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "yes",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "ticketId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "ticket"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "produced",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "produced"
+      }
+    },
+    {
+      "from": {
+        "node": "no",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "made"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    }
+  ]
+}

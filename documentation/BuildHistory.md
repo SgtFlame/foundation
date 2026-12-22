@@ -2371,6 +2371,10 @@ Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copi
 
 `mui.actions`, `mui.text`'s `oneLine`, `mui.drawer`'s `beside`, and no tab strip for a single tab in a compact `layout.flex` ([ServerUI.md](../ServerUI.md) › *Changed in forge 68w-2*). Forge's Messaging uses them for a channel on a phone.
 
+### Forge 60a: the support library app (2026-12-22)
+
+`features/support/app` holds tickets, their entries and teams ([Support.md](../Support.md)). A records filter now takes a computed field (`records/data/Find.go`): a ticket is found by its autoNumber, where before *is computed and cannot be set* refused every value.
+
 ### Forge 68w-3: pinning, and guests who moderate (2026-12-22)
 
 `space.pin` is a moderator's and an owner's, and `nexus.message.pin` asks it; the `channelGuest` role holds what a guest moderator's commands write; `records.get` reads an empty id as null ([Nexus.md](../Nexus.md) › *Changed in forge 68w-3*). A later command a guest may send with a space permission needs its records in `channelGuest` too, or the permission is held and the write refused.
@@ -2379,8 +2383,16 @@ Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copi
 
 Built 2026-12-22 (`documentation/Monitoring.md` › *Built in forge 72c-1*). `features/monitoring/figures`: the live queries `monitoring.range`, `monitoring.table` and `monitoring.health` over VictoriaMetrics, one read shared by everyone looking, and the made-up deployment `figurestest.Demo`. Primitives `mui.panel`, `mui.gauge`, `mui.busMap`, `chart.states` and `chart.timeSeries` (`ServerUI.md` › *Changed in forge 72c-1*), `mui.grid`'s `minWidth`, a table column's `align`, the subject opener `logs`. Forge holds the pages.
 
+### Forge 68n-1: a post becomes a task
+
+Built 2026-12-22 (`documentation/Nexus.md` › *Changed in forge 68n-1*). `features/nexus/feedback`: the live calls `nexus.feedback.look|makeTask|linkTask|unlink|board` and the follower `nexus_feedback`; the space permission `space.manageFeedback`; the Nexus app's `nexusFeedback`, `nexusFeedbackBoard`, `nexusFeedbackItem` and `nexusMessage.feedback`; the Tasks app's `purpose`, `kind`, `posts` and `reports`; the primitives `feedback.action` and `feedback.status` with one panel in the workbench. Forge holds the pages. Next: a post on a contact's CRM timeline, and an agent that proposes tasks and finds duplicates.
+
 ### Forge 72d-1: alerts
 
 Built 2026-12-22 (`documentation/Monitoring.md` › *Built in forge 72d-1*). `features/monitoring/alerts`: rules, alerts and quiet times as records of the `infrastructure` app, 23 built-in rules shipped as data, an evaluator held by one process at a time, notifications and mail with a backup contact, and the live query `monitoring.preview`. `monitoring.range` gives the rules' limits and marks urgent alerts, and Health reads its limits from the rules. An event a page sends before its tree has come now waits for it (`UiSession`), so a link opens the page it names. Forge holds the pages.
 
 `Projections.Settle` now asks twice before it takes *nothing pending* for *folded*: a consumer counts an event as pending a moment after its stream holds it, so a read right after a commit could miss it.
+
+### Forge 60b: lists that open on a click, and teams' people as a relation (2026-12-22)
+
+`mui.virtualList` with nothing to select opens a row on a click, and `oneLine` text in such a row no longer takes it ([ServerUI.md](../ServerUI.md) › *Changed in forge 60b*). `supTeam.members` is a relation to users ([Support.md](../Support.md)). A new primitive drawn in rows that has a press of its own asks `useInPressedRow()` whether it may.

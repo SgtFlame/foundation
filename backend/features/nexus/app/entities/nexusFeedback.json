@@ -1,0 +1,152 @@
+{
+  "name": "Feedback link",
+  "owner": "app:nexus",
+  "titleField": "title",
+  "description": "Forge 68n-1: a message (a tester's post) and the piece of work it became, in the tenant of whoever made it: a task, later a CRM note or a ticket. Its id is <message>-<item tenant>-<item id>. Written only by the app (feedback.link, feedback.setStatus, feedback.unlink) and read only by those whose role in the space holds space.manageFeedback; everyone else sees only the message's feedback status",
+  "fields": [
+    {
+      "id": "message",
+      "name": "Message",
+      "type": "text",
+      "description": "The message's id",
+      "required": true
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "description": "The message's channel"
+    },
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The channel's space, whose moderators read this"
+    },
+    {
+      "id": "itemTenant",
+      "name": "Item tenant",
+      "type": "text",
+      "description": "The tenant the item is in, which may be another than this one: a global space has members of many",
+      "required": true
+    },
+    {
+      "id": "itemEntity",
+      "name": "Item type",
+      "type": "text",
+      "description": "The entity type of the item, taskItem for a task",
+      "required": true
+    },
+    {
+      "id": "item",
+      "name": "Item",
+      "type": "text",
+      "description": "The item's id",
+      "required": true
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "The item's title, kept in step"
+    },
+    {
+      "id": "ref",
+      "name": "Reference",
+      "type": "text",
+      "description": "What people call the item by, such as AX-42"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What the feedback is",
+      "options": [
+        {
+          "id": "bug",
+          "name": "Bug"
+        },
+        {
+          "id": "idea",
+          "name": "Idea"
+        },
+        {
+          "id": "question",
+          "name": "Question"
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "How the work stands: open, in progress, done, or closed (archived, dismissed or deleted)",
+      "options": [
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "doing",
+          "name": "In progress"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        },
+        {
+          "id": "closed",
+          "name": "Closed"
+        }
+      ],
+      "default": "open"
+    },
+    {
+      "id": "rev",
+      "name": "Item version",
+      "type": "number",
+      "description": "The item's version the status was read at, so an older reading never overwrites a newer one"
+    },
+    {
+      "id": "by",
+      "name": "Linked by",
+      "type": "relation",
+      "description": "Who made or linked it",
+      "relation": {
+        "entity": "user"
+      }
+    },
+    {
+      "id": "at",
+      "name": "Linked at",
+      "type": "dateTime",
+      "description": "When it was linked"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_message",
+      "fields": [
+        "message"
+      ]
+    },
+    {
+      "id": "by_item",
+      "fields": [
+        "item"
+      ]
+    },
+    {
+      "id": "by_space",
+      "fields": [
+        "space",
+        "status"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

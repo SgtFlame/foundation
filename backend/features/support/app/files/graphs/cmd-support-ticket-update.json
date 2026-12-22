@@ -1,0 +1,693 @@
+{
+  "id": "cmd-support-ticket-update",
+  "name": "support.ticket.update",
+  "description": "Changes the target ticket: only the fields given of its status (open, pending, hold, solved, or closed once it is solved), priority (low, normal, high, urgent), assignee (a user id; empty takes it off everyone), team (empty for none), tags (replacing those it has) and subject. Keeps what changed as one event of its history. Assigning a new ticket opens it. A closed ticket takes no change: open a new one that follows it.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:support",
+  "spec": {
+    "command": "ticket.update",
+    "title": "Change a ticket",
+    "description": "Changes the target ticket: only the fields given of its status (open, pending, hold, solved, or closed once it is solved), priority (low, normal, high, urgent), assignee (a user id; empty takes it off everyone), team (empty for none), tags (replacing those it has) and subject. Keeps what changed as one event of its history. Assigning a new ticket opens it. A closed ticket takes no change: open a new one that follows it.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "open, pending (waiting on the customer), hold, solved or closed"
+        },
+        "priority": {
+          "type": "string",
+          "description": "low, normal, high or urgent"
+        },
+        "assignee": {
+          "type": "string",
+          "description": "A user id; empty for nobody"
+        },
+        "team": {
+          "type": "string",
+          "description": "A support team's id; empty for none"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The tags it has from now on"
+        },
+        "subject": {
+          "type": "string",
+          "description": "What it is about, in a line"
+        }
+      }
+    },
+    "area": "rec",
+    "targetType": "supTicket",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "who",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{user: kind == \"user\" ? user : \"\", agent: agent ?? \"\", author: kind == \"user\" ? \"\" : kind == \"agent\" ? string(rec?.name ?? \"An agent\") : \"Support\"}"
+      }
+    },
+    {
+      "id": "teamId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(args.team ?? \"\")) == \"\" ? \"none\" : trim(string(args.team))"
+      }
+    },
+    {
+      "id": "team",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "supTeam"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "fresh",
+      "type": "data.newId",
+      "position": {
+        "x": 0,
+        "y": 600
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args;\nlet t = state;\nlet was = string(t?.status ?? \"\");\nlet asked = trim(string(a.status ?? \"\"));\nlet assignee = a.assignee == nil ? string(t?.assignee ?? \"\") : trim(string(a.assignee));\nlet status = asked != \"\" ? asked : was == \"new\" \u0026\u0026 assignee != \"\" ? \"open\" : was;\nlet changes = filter([{field: \"status\", from: was, to: status},\n  {field: \"priority\", from: t?.priority, to: a.priority ?? t?.priority},\n  {field: \"assignee\", from: t?.assignee, to: assignee},\n  {field: \"team\", from: t?.team, to: a.team == nil ? t?.team : tid == \"none\" ? \"\" : tid},\n  {field: \"tags\", from: t?.tags ?? [], to: a.tags ?? t?.tags ?? []},\n  {field: \"subject\", from: t?.subject, to: a.subject == nil ? t?.subject : trim(string(a.subject))}], toJSON(#.to ?? \"\") != toJSON(#.from ?? \"\"));\nlet moved = status != was;\nlet extra = !moved ? {} : status == \"solved\" ? {solvedAt: clock, waitingSince: nil} : status == \"closed\" ? {closedAt: clock} : was == \"solved\" ? {solvedAt: nil, reopened: int(t?.reopened ?? 0) + 1} : {};\n{problem: t == nil ? \"there is no ticket \" + string(target)\n   : !(len(reach ?? []) == 0 || any(reach, #.entity == \"supTicket\" \u0026\u0026 string(#.id) == string(target))) ? \"this run may change only the tickets it is about\"\n   : was == \"closed\" ? \"this ticket is closed and takes no change\"\n   : !(status in [\"new\", \"open\", \"pending\", \"hold\", \"solved\", \"closed\"]) ? \"there is no status \" + status\n   : moved \u0026\u0026 status == \"new\" ? \"a ticket is new only until someone takes it\"\n   : moved \u0026\u0026 status == \"closed\" \u0026\u0026 was != \"solved\" ? \"solve a ticket before closing it\"\n   : tid != \"none\" \u0026\u0026 tm == nil ? \"there is no support team \" + tid\n   : a.subject != nil \u0026\u0026 trim(string(a.subject)) == \"\" ? \"a ticket needs a subject\"\n   : len(string(a.subject ?? \"\")) \u003e 300 ? \"a subject holds at most 300 characters\" : \"\",\n closed: was == \"closed\", empty: len(changes) == 0,\n set: fromPairs(concat(map(changes, [#.field, #.to == \"\" ? nil : #.to]), toPairs(extra))),\n entry: fromPairs(filter(toPairs({ticket: string(target), kind: \"event\", at: clock, user: who.user, agent: who.agent, author: who.author, changes: changes}), #[1] != nil \u0026\u0026 #[1] != \"\" \u0026\u0026 toJSON(#[1]) != \"[]\"))}"
+      }
+    },
+    {
+      "id": "closedIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\" \u0026\u0026 plan.closed"
+      }
+    },
+    {
+      "id": "closedIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "closedWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(plan.problem)"
+      }
+    },
+    {
+      "id": "closedNo",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "code": "ticket_closed",
+        "fix": "Open a new ticket that follows it"
+      }
+    },
+    {
+      "id": "badIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "badWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(plan.problem)"
+      }
+    },
+    {
+      "id": "badNo",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "same",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.empty"
+      }
+    },
+    {
+      "id": "sameIf",
+      "type": "flow.branch",
+      "title": "Nothing to change?",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(target) + \"-e\" + id"
+      }
+    },
+    {
+      "id": "entryValues",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "update",
+      "type": "records.update",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "supTicket"
+      }
+    },
+    {
+      "id": "log",
+      "type": "records.create",
+      "title": "Its history",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "supEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "who",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "who",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "agent"
+      },
+      "to": {
+        "node": "who",
+        "pin": "agent"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "agentRecord"
+      },
+      "to": {
+        "node": "who",
+        "pin": "rec"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "teamId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "teamId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "team",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "team",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tm"
+      }
+    },
+    {
+      "from": {
+        "node": "teamId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "who",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "who"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "reach"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "reach"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closedIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "closedIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closedIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closedWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "closedWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "closedNo",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "closedIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "closedIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "closedNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badNo",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "closedIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "badNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "same",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "same",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sameIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "entryId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "fresh",
+        "pin": "id"
+      },
+      "to": {
+        "node": "entryId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entryValues",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "update",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "entryValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "log",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "sameIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "sameIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "update",
+        "pin": "then"
+      },
+      "to": {
+        "node": "log",
+        "pin": "then"
+      }
+    }
+  ]
+}
