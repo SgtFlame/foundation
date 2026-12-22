@@ -95,7 +95,7 @@ func Open(opts ...Option) (*gorm.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("db: open %s: %w", c.path, err)
 	}
-	return gdb, nil
+	return gdb, measure(gdb, strings.TrimSuffix(filepath.Base(c.path), filepath.Ext(c.path)))
 }
 
 // DefaultPath is ~/.foundation/foundation.db, or the same under the temp
@@ -146,5 +146,5 @@ func openPostgres(url, password, schema string) (*gorm.DB, error) {
 	if collation != "C" && collation != "POSIX" {
 		return nil, fmt.Errorf("db: %s sorts in the %q collation; make it with LC_COLLATE 'C' (CREATE DATABASE … TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C.UTF-8')", where, collation)
 	}
-	return gdb, nil
+	return gdb, measure(gdb, cfg.Database)
 }

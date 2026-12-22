@@ -84,3 +84,31 @@ NATS carries every change in Axiom, so what is stuck shows there first: which st
 - **What NATS reports as it happens** becomes log records of the domain `nats`, at most one a minute of each: refused sign-ins, slow consumers cut off, a server shutting down, messages given up after their last delivery, a stream without a quorum.
 - **`serve` sends its own figures** (`monitoring.Push`) with the label `instance`, the unit or the machine's name: to the deployment's store with `--monitor`, or to `--vmetrics-url` (`$FOUNDATION_VMETRICS_URL`) in development. NATS does not count requests per subject, so the caller does: `axiom_service_calls_total{service, operation, outcome}` and `axiom_service_call_seconds{service}` for calls between processes, `axiom_connector_calls_total{type, operation, outcome}` and `axiom_connector_call_seconds{type}` for connectors. A service called in the same process is not a call over NATS, and is not counted.
 - **Tests**: `go test ./features/monitoring/... ./features/controlplane/ctl`.
+
+## Built in forge 72b-2: Axiom's own figures
+
+Measured where all work of a kind passes one point, so a feature is measured without code of its own: its commands, queries, jobs, followers, pages, tables and connectors have their figures from the first use.
+
+| What | Where | Metrics |
+|---|---|---|
+| Requests | `rest.Middleware` | `axiom_request_*` by `route` (method and pattern; an address no route has is `other`), `axiom_request_sent_bytes_total`; those that stay open by design are only counted (`axiom_stream_total`) |
+| Commands | `bus.Execute`, `Transact` | `axiom_command_*` by `command` (an app's as `<app>.<name>`, an app draft's all `draft`, a name nobody registered `other`, several committed together are one `transaction`), `axiom_command_retries_total`, `axiom_command_lock_seconds` |
+| Live queries | `subscribe` | `axiom_query_*` timed to the first answer, `axiom_query_open`, `axiom_query_changes_total`, by `query` |
+| Projections and followers | `project` | `axiom_projection_folds_total`, `_fold_seconds`, `_delay_seconds` (commit to fold, leaving out history caught up on) by `projector`; `axiom_follower_*` by `consumer` |
+| Live connections | `liveservice` | `axiom_live_connections`, `_people`, `_connects_total`, `_dropped_total`, `_frames_total`, `_bytes_total` |
+| Pages | `ui` sessions | `axiom_page_*` timed to the first content, `axiom_page_open`, `axiom_page_event_*`, `axiom_page_render_seconds` by `app`; `axiom_page_screens_total` by form factor |
+| Jobs | `jobs.Runner` | `axiom_job_*` by `queue` (outcome `ok`, `retry`, `dead`), `axiom_job_running`, `axiom_job_wait_seconds` from when it was due, `axiom_job_app_total` |
+| Blueprints | the Cognition engine | `axiom_blueprint_*` by graph kind; sandboxed runs left out |
+| Connectors | the dispatcher (72b-1), `connections.Reconcile`, `hooks` | `axiom_connector_*`, `axiom_connection_failing` (the same in every process: take the most, not the sum), `axiom_hook_total` |
+| Paid calls | `usage.Recorder` | `axiom_model_*` by `model`, `axiom_model_first_word_seconds`, `_tokens_total`, `_cost_usd_total` and the same cost by `feature` and by `tenant`, `_retries_total` |
+| Search | retrieval, the index | `axiom_search_*` by `source`, `axiom_index_waiting` |
+| Database | a GORM plugin (`db/Metrics.go`) | `axiom_database_statements_total` and `_rows_total` by table and kind, `_statement_seconds` by kind, `_table_seconds_total` by table; `_pool_*` per database. The tables of records are all `records`, SQL naming no table is `other` |
+| Pushes to browsers | `notifications/push` | `axiom_push_total` |
+| The process | `monitoring.Collect` | `axiom_process_*`: release, start, processor, memory, goroutines, garbage collection, open files |
+
+- **`metrics.Operation(name, what, labels…)`** declares work that begins and ends as four metrics: `<name>_total{…, outcome}`, `<name>_seconds{first label}` (a histogram), and `<name>_tenant_total` and `<name>_tenant_seconds_total` by tenant. The spread of the times has no tenant and the tenants have only sums, since both together would be a series for every pair. `Done(start, tenant, outcome, values…)` takes about 0.3 microseconds.
+- **Panics**: a deferred `recover` calls `metrics.Panicked(ctx, where, what, r)`, which counts it (`axiom_panics_total`) and logs it with its stack. `rest.Recovery()` replaces gin's.
+- **When to declare a metric of your own**: when a number would tell somebody to act and none of the above has it, such as how much waits in a queue only your feature knows. Not for a command, a job or a connector call: those have theirs. Something that happens is a counter or an `Operation`; an amount held is a `Gauge`; what must be asked for goes in a collector. Add the package to the imports of Forge's `devtools/tools/metrics.go`, so that `forge metrics list` has it.
+- **Size**: a `serve` that seeded five tenants with every library app had about 2,900 series, most of them the buckets of commands and followers. More tenants add a few each.
+- **In tests**, `metricstest.Read(t)` gives this process's figures by series and `Since` how much one grew.
+- **Tests**: `go test ./features/metrics/... ./features/live/... ./features/jobs ./features/rest ./features/db ./features/ui/hello`; `TestTheFiguresTellWhatWasDone` compares commands, jobs, blueprints and queries with what was done.

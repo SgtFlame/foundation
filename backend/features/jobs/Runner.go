@@ -529,8 +529,10 @@ func (r *Runner) handle(t *tenant, msg jetstream.Msg) {
 			}
 		}
 	})
+	done := measuring(t.id, j)
 	fin := r.run(t, j)
 	close(alive)
+	done(fin.Outcome)
 	if r.closing.Load() {
 		return // a stopped runner's job runs again elsewhere
 	}

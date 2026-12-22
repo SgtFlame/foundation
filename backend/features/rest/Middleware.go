@@ -81,6 +81,7 @@ func Middleware(opts ...MiddlewareOption) gin.HandlerFunc {
 
 		c.Next()
 
+		measure(c, start, p.TenantID)
 		route := c.FullPath()
 		if route == "" {
 			route = c.Request.URL.Path

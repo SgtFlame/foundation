@@ -13,6 +13,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -58,6 +59,35 @@ func answer(w http.ResponseWriter, status int, text string) {
 // ServeHTTP takes one callback: find the hook, check the body's size and
 // the hook's rate, have its type verify and publish it, answer.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	seen := &answered{ResponseWriter: w, typ: "other"}
+	s.serve(seen, r)
+	outcome := "ok"
+	switch {
+	case seen.code >= 500:
+		outcome = "failed"
+	case seen.code >= 400:
+		outcome = "refused"
+	}
+	received.Inc(seen.typ, outcome)
+}
+
+// received counts callbacks by the connection's type; one for no hook of
+// ours is "other".
+var received = metrics.Counter("axiom_hook_total", "Callbacks received from outside services, by the connector's type and how they were answered.", "type", "outcome")
+
+// answered keeps what a callback was answered.
+type answered struct {
+	http.ResponseWriter
+	typ  string
+	code int
+}
+
+func (a *answered) WriteHeader(code int) {
+	a.code = code
+	a.ResponseWriter.WriteHeader(code)
+}
+
+func (s *Server) serve(w *answered, r *http.Request) {
 	ctx := r.Context()
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
@@ -95,6 +125,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(w, http.StatusNotFound, "no such hook")
 		return
 	}
+	w.typ = h.Type
 	b := log.With("tenant", h.Tenant, "connection", h.Connection, "type", h.Type)
 	rates, err := kvOf(ctx, s.JS, RatesBucket, "Connector hooks' token buckets (forge 26b-1)", time.Hour)
 	if err == nil {

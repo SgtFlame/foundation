@@ -313,8 +313,12 @@ func (e *Engine) Run(args RunArgs) (Result, error) {
 	ctx, cancel := context.WithTimeout(cognition.WithScope(dataclass.Ensure(args.Context())), wall)
 	defer cancel()
 	r.args.Ctx = ctx
+	start := time.Now()
 	err := r.from(event)
 	r.finish(err)
+	if !args.Stub {
+		measure(ctx, start, args.Principal.TenantID, g.Kind, err)
+	}
 
 	kept := func(res Result) Result {
 		res.Stubbed = r.stubbed

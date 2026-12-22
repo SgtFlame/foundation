@@ -23,6 +23,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -135,6 +136,13 @@ func Reconcile(ctx context.Context, d Deps, tenant uint64) error {
 	if err != nil {
 		return err
 	}
+	bad := 0
+	for _, c := range conns {
+		if c.Status == StatusError {
+			bad++
+		}
+	}
+	failing.Set(float64(bad), metrics.Tenant(tenant))
 	want := map[string]connectors.Source{}
 	held := map[string]map[string]bool{} // app → the connections its records hold (forge 07n)
 	for _, c := range conns {
@@ -480,3 +488,6 @@ func correlated(args features.ServiceArgs, d Deps, config json.RawMessage, e liv
 	}
 	return rec, ok
 }
+
+// failing is read by every process, so take the most of them, not the sum.
+var failing = metrics.Gauge("axiom_connection_failing", "Connections to outside services that need attention, such as a sign-in that ended; every process tells the same number.", "tenant")

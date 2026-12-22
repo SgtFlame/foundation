@@ -289,7 +289,12 @@ func (p *Projections) run(ctx context.Context, tenant uint64, pr live.Projector,
 	if err != nil {
 		return log.Wrapf(err, "cannot make the consumer of projector %s", pr.ID)
 	}
-	cc, err := cons.Consume(func(msg jetstream.Msg) { p.fold(pr, kv, msg) })
+	since := time.Now()
+	cc, err := cons.Consume(func(msg jetstream.Msg) {
+		start := time.Now()
+		p.fold(pr, kv, msg)
+		measureFold(pr.ID, msg, start, since)
+	})
 	if err != nil {
 		return log.Wrapf(err, "cannot start projector %s", pr.ID)
 	}
@@ -398,8 +403,10 @@ func (p *Projections) follow(ctx context.Context, tenant uint64, area live.Area,
 				}
 			}
 		}()
+		began := time.Now()
 		err = fn(e)
 		close(done)
+		measureFollow(name, tenant, began, err)
 		if err != nil {
 			log.With("subject", msg.Subject()).Error(p.ctx, err, "follower %s failed on event %d; retrying", name, e.Seq)
 			_ = msg.NakWithDelay(time.Second)

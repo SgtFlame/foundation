@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/SgtFlame/foundation/backend/features/cognition/traces"
+	"github.com/SgtFlame/foundation/backend/features/metrics/metricstest"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -209,6 +210,11 @@ func (st *stack) publish(id string) {
 func pin(node, p string) map[string]string { return map[string]string{"node": node, "pin": p} }
 
 func TestTwoUsersSeeEachOthersIncrements(t *testing.T) {
+	before := metricstest.Read(t)
+	for before[`axiom_live_connections{type="member"}`] > 0 || before[`axiom_page_open{app="hello"}`] > 0 {
+		time.Sleep(20 * time.Millisecond) // the test before this one is still leaving
+		before = metricstest.Read(t)
+	}
 	st := newStack(t)
 	a, bb := st.connect(1), st.connect(2)
 	a.send(`{"type":"ui.open","session":"sa","page":"hello/main"}`)
@@ -261,6 +267,27 @@ func TestTwoUsersSeeEachOthersIncrements(t *testing.T) {
 	c := st.connect(1)
 	c.send(`{"type":"ui.open","session":"sa","page":"hello/main"}`)
 	c.await(`"type":"ui.tree"`, `Hello, Ada!`)
+
+	// All of it was counted (forge 72b-2)
+	now := metricstest.Read(t)
+	for series, want := range map[string]float64{
+		`axiom_page_total{app="hello",outcome="ok"}`:                       3,
+		`axiom_page_open{app="hello"}`:                                     2, // sa moved to the new connection
+		`axiom_page_event_total{app="hello",outcome="ok"}`:                 3,
+		`axiom_query_total{query="live.presence",outcome="ok"}`:            1,
+		`axiom_query_open{query="live.presence"}`:                          1,
+		`axiom_live_connections{type="member"}`:                            3,
+		`axiom_live_people{type="member"}`:                                 2,
+		`axiom_command_total{command="hello.increment",outcome="ok"}`:      2,
+		`axiom_command_total{command="hello.moveNode",outcome="rejected"}`: 1,
+	} {
+		if got := now.Since(before, series); got != want {
+			t.Errorf("%s grew by %v, want %v", series, got, want)
+		}
+	}
+	if now.Since(before, `axiom_live_frames_total{type="out"}`) < 10 || now.Since(before, `axiom_page_render_seconds_count{app="hello"}`) < 3 {
+		t.Errorf("messages or drawing were not counted")
+	}
 }
 
 // The acceptance of 002-Blueprints through commands alone, as the chat's

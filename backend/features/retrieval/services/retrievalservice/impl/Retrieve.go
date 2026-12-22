@@ -6,12 +6,14 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/embedservice"
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/config"
 	"github.com/SgtFlame/foundation/backend/features/db"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/retrieval/fuse"
 	"github.com/SgtFlame/foundation/backend/features/retrieval/services/retrievalservice"
@@ -88,6 +90,14 @@ func (s *service) Retrieve(args retrievalservice.RetrieveArgs) retrievalservice.
 		wg.Go(func() {
 			var vec, kw []retrieval.Segment
 			var err error
+			start := time.Now()
+			defer func() {
+				outcome := "ok"
+				if err != nil {
+					outcome = "failed"
+				}
+				searches.Done(start, args.Principal.TenantID, outcome, src.ID)
+			}()
 			if vector != nil && src.VectorSearch != nil {
 				if vec, err = src.VectorSearch(ctx, vector, k, filter); err != nil {
 					log.With("source", src.ID).Warn(args.Context(), "the %s source's vector search failed, so it is skipped: %v", src.ID, err)
@@ -128,6 +138,8 @@ func (s *service) Retrieve(args retrievalservice.RetrieveArgs) retrievalservice.
 	retrieval.Hold(args.Context(), resp.Segments)
 	return resp
 }
+
+var searches = metrics.Operation("axiom_search", "Searches for context, by what was searched (source)", "source")
 
 // searched reports whether a retrieval searches a source: by its switch
 // when it has switches (forge 18f), else by the sources named, none naming

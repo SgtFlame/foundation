@@ -165,6 +165,7 @@ func (m *Machine) do(ctx context.Context, j *job) {
 	err := func() (err error) {
 		defer func() {
 			if r := recover(); r != nil {
+				metrics.Panicked(ctx, "collector", j.name, r)
 				err = fmt.Errorf("%v", r)
 			}
 		}()
