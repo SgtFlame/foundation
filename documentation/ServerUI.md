@@ -526,7 +526,6 @@ Verification:
   - scrolling a column ran at about 50 frames a second on the headless development build.
 - The two-session browser walk comes with forge 30d's Board view.
 
-
 ## Built in forge 26d-2
 
 Forge's part 26d-2 (chat primitives, [forge plan](../../forge/documentation/plans/archive/026d-2-ChatPrimitives.md)):
@@ -555,7 +554,6 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 
 *Send command* (`live.sendCommand`) also takes an optional `command` input, which replaces the config's command when it is not empty, for a generic view that sends a command its page names in a prop (the Board view's `moveCommand`, such as `todos.task.move`).
 
-
 ## Changed in forge 26j-3e
 - *Open link* (`ui.openLink`) also takes an `https://` link, which the browser opens in a new tab (`window.open` with `noopener`), so a page can send a person to an outside install page (Messaging's *Chat bots*). Since forge 63l-3 it takes `http://` too (a researched company's page may be plain HTTP, as the Web test site is). Any other scheme is refused.
 - *Download* (`ui.download`) takes an optional `url` (a `data:` or `https:` URL of the file, saved in place of the text, such as `data:application/zip;base64,…` for a Teams app package) and `fileName` as inputs. The browser saves a download without a URL from its text (a `Blob`); before, it read only the URL, so the text was never saved.
@@ -568,7 +566,6 @@ Forge's starter library builds on them: *Stat tile* (`statTile`, a live aggregat
 `scrollToIndex` does the same for an index (once per value; below 0 nothing), and a `mui.virtualList`'s `indexAs` names the row's index in the query's order in its row template, beside `as` (forge 26d-4: Messaging's *New messages* line above the oldest unread message). Tested by `TestAVirtualListScrollsToAnIndex`.
 
 **50 000 records** (forge 26d-4's acceptance): opening a page no longer waits for a windowed list's count (`heldQuery.lazy`), which reads every matching record (about 2.6 s for 50 000); the window opens with the rows and a provisional count, and the count follows. `TestAReverseListOpensFiftyThousandAtTheLatest` (run with `FOUNDATION_LARGE=1`) seeds 50 000 records behind an index as Messaging's are and opens at the latest in about 15 ms. A count kept by the index alone is not built.
-
 
 A reversed list measures its rows, so the first scroll to `scrollIndex` may land on estimated heights; the browser scrolls again as the list's height changes for 1.5 seconds after (forge 26d-4's walk opened at the oldest message about one time in three).
 
@@ -720,6 +717,7 @@ A page asks which screen it is on with `client.formFactor` (87a); prefer these, 
 
 - **`feedback.action`** `{message, status}`: *Make a task* on a post, *Tasks…* once it became one. A press opens the one feedback panel the workbench mounts (`src/feedback/FeedbackPanel.tsx`), which speaks to the `nexus.feedback.*` calls about the post in the tenant its page is of. A client that mounts no panel, as the guest client, draws nothing.
 - **`feedback.status`** `{message, status, can}`: the chip *Open*, *In progress*, *Done* or *Closed*; pressing it opens the panel for those who `can`.
+- **`feedback.crm`** `{message, quiet}` (forge 68n-2): *Add to CRM* on a post, for a reader whose role in their own tenant's CRM may add contacts and activities; nothing for others and in the guest client. Once the post is a note there it says *In CRM* and opens the contact. `quiet` keeps it from following the note, for a button on every row of a long list.
 
 ## Changed in forge 60b: lists that open on a click
 A `mui.virtualList` or `mui.virtualGrid` whose `selection` is `none` sends `open` on a click: with nothing to select, a click has nothing else to do, and a phone has no double click. A press on a button, link or field in the row stays that control's. With a selection a click still selects and a double click opens. Within a list's row (`PressedRow`, `src/ui/rowContext.ts`; not in a `reverse` message list) `mui.text`'s `oneLine` is only cut, with the whole text as its title: its own press would take the row's.

@@ -47,6 +47,9 @@ type Deps struct {
 	// Wait is how long making a board waits for the Tasks app to set the
 	// project up; 20 s when zero.
 	Wait time.Duration
+	// Person is a user's email address and name (identity.UserEmail), read
+	// only for those who may add a post's author to their CRM (forge 68n-2).
+	Person func(ctx context.Context, user uint64) (email, name string)
 }
 
 // Post is a message as the caller may turn it into work.
@@ -58,7 +61,8 @@ type Post struct {
 	Title   string
 	Kind    string
 
-	in features.ServiceArgs // the caller, in the post's tenant
+	in     features.ServiceArgs // the caller, in the post's tenant
+	record data.Record
 }
 
 // Link is the post's workbench link, naming its tenant for a global
@@ -250,7 +254,7 @@ func (d Deps) Post(args features.ServiceArgs, tenant, message string) (Post, *fe
 	if ch == nil {
 		return missing()
 	}
-	out := Post{Tenant: in.Principal.TenantID, ID: message, Channel: str(r["channel"]), Space: str(ch["space"]), in: in}
+	out := Post{Tenant: in.Principal.TenantID, ID: message, Channel: str(r["channel"]), Space: str(ch["space"]), in: in, record: r}
 	if out.Space == "" {
 		return Post{}, refuse(args, http.StatusConflict, "no_space", "only messages in a space become feedback")
 	}

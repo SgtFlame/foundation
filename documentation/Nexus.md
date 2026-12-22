@@ -691,7 +691,25 @@ People who may (`space.manageFeedback`, moderators and owners) make a Tasks task
 - **Kept in step** by the follower `nexus_feedback` of each tenant's `taskItem` events, shared by every process, waiting while work is held after a restore. The status is the task's status's category; an archived, dismissed or deleted task is `closed`. Each reading carries the task's version, so an older one arriving late changes nothing.
 - **Telling the author**: the trigger `onFeedbackDone` notifies once, *Done: <subject>*, keyed `nexus:<message>:feedback:done` in the space's scope. A task opened again and finished again tells nobody twice; `closed` tells nobody; an author from a bridge has no account.
 - **Guests** see the status and are offered nothing, moderators among them too: they have no tenant of their own to put work in.
-- **Another kind of work** (a CRM note, a support ticket) is another `itemEntity` on the same `nexusFeedback`, with its own follower, never a second field on the message.
+- **Another kind of work** (a support ticket) is another `itemEntity` on the same `nexusFeedback`, with its own follower, never a second field on the message.
 - **Not covered**: renaming a status's category or a project's key reaches the posts only when the task next changes.
 
 Tested by `TestFeedbackTask`, `TestFeedbackAccess`, `TestFeedbackStatus` (two processes), `TestFeedbackRetry` and `TestFeedbackBoard`.
+
+## Changed in forge 68n-2: a post in the CRM
+
+The same people log a message, post or topic as a note on its author's contact in their own tenant's CRM, when their role there may add contacts and activities. **Where**: `features/nexus/feedback/crm.go`, `src/feedback/CrmPanel.tsx`.
+
+| Live call (`{tenant?, message, …}`) | Does |
+|---|---|
+| `nexus.feedback.crmLook` | The author's name and email, the contacts with that email whatever its case, each with its company and open deals and whether the caller may log on it, the post's first 500 characters, and the note when there is one. `crm: false` when the caller's tenant has no CRM |
+| `nexus.feedback.addToCrm {contact?, deal?, note?, name?}` | Logs the note as the caller, on the contact given or the one with the author's email, and makes that contact when there is none |
+
+- **The email is read only past both checks**: `space.manageFeedback` in the post's space, then `record.read` and `record.create` on contacts and `record.create` on activities in the caller's own tenant. It is the email of the author's account (`identity.UserEmail`), or of the person an outside author's account is linked to; an author with neither is `no_email`.
+- **The note** is a `crmActivity` of type *note*, done, at the post's time: the post's subject, its first words as plain text in a quote, the caller's words, and the post's link as `source`. Its id is `fb<post's tenant>-<message>`, so one post is one note however often it is pressed; a deleted note may be made again.
+- **An unknown author** becomes a contact only with the note, only on a press, owned by the caller, with the source *Feedback in <space>* and **no consent to marketing**. Its id is made from the author's account, so two presses at once make one contact.
+- **Whose contact**: a colleague's contact the caller may not change is shown as theirs and refused, and no second contact is made beside it. Several with one address: the caller chooses (`several_contacts`).
+- **The space learns nothing**: no `nexusFeedback` is written and the message is not changed, since a record in the space's tenant would tell its other moderators whose CRM the author is in. *In CRM* is read from the note itself, in the reader's own tenant.
+- **Guests** are refused, moderators among them too.
+
+Tested by `TestFeedbackCRM` and `TestFeedbackCRMAccess`.

@@ -11,6 +11,7 @@ import {
 import LinkOffIcon from '@mui/icons-material/LinkOff'
 import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
 import { useFormFactor } from '../ui/formFactor.ts'
+import { CrmPanel } from './CrmPanel.tsx'
 import { openWorkbenchLink } from '../workbench/links.ts'
 import {
   Feedback, holdFeedbackPanel, openFeedback, statusColors, statusLabels, useFeedbackPost,
@@ -24,7 +25,9 @@ const priorities = ['none', 'low', 'medium', 'high', 'urgent']
 export default function FeedbackPanel({ registry }: { registry: EditorRegistry }) {
   useEffect(() => holdFeedbackPanel(), [])
   const post = useFeedbackPost()
-  return post ? <Panel key={`${post.tenant ?? ''}/${post.message}`} post={post} registry={registry} /> : null
+  if (!post) return null
+  const key = `${post.tenant ?? ''}/${post.message}`
+  return post.into === 'crm' ? <CrmPanel key={key} post={post} registry={registry} /> : <Panel key={key} post={post} registry={registry} />
 }
 
 function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistry }) {
