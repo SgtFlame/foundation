@@ -324,11 +324,12 @@ func TestFeedbackAccess(t *testing.T) {
 		_ = json.Unmarshal(b, &out)
 		return len(out.Records)
 	}
+	until(t, "the task kept for the triage", func() bool { return f.in2(nexus.EntityFeedbackItem, "town-1-"+task.ID) != nil })
 	for _, e := range []string{nexus.EntityFeedback, nexus.EntityFeedbackBoard, nexus.EntityFeedbackItem} {
 		if n := sees(guest, e); n != 0 {
 			t.Fatalf("a writer reads %d %s", n, e)
 		}
-		if e != nexus.EntityFeedbackItem && sees(inGlobal(ana, false), e) != 1 {
+		if sees(inGlobal(ana, false), e) != 1 {
 			t.Fatalf("the space's administrator does not read %s", e)
 		}
 	}
