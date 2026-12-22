@@ -18,6 +18,13 @@ func setSession(c *gin.Context, s identity.Session) {
 	}
 }
 
+// SetSession is setSession for the other handlers that start one (forge
+// 88g: accepting an invitation).
+func SetSession(c *gin.Context, s identity.Session) { setSession(c, s) }
+
+// RefusedOnGuestHost is refusedOnGuestHost for them.
+func RefusedOnGuestHost(c *gin.Context) bool { return refusedOnGuestHost(c) }
+
 // clearSession removes both cookies.
 func clearSession(c *gin.Context) {
 	setCookie(c, identity.AccessCookie, "", identity.AccessPath, time.Unix(0, 0))

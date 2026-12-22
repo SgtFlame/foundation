@@ -46,6 +46,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/identity/services/identityservice"
 	identityproxy "github.com/SgtFlame/foundation/backend/features/identity/services/identityservice/proxy"
 	identityserver "github.com/SgtFlame/foundation/backend/features/identity/services/identityservice/server"
+	"github.com/SgtFlame/foundation/backend/features/identity/services/invitationservice"
+	invitationproxy "github.com/SgtFlame/foundation/backend/features/identity/services/invitationservice/proxy"
+	invitationserver "github.com/SgtFlame/foundation/backend/features/identity/services/invitationservice/server"
 	"github.com/SgtFlame/foundation/backend/features/identity/services/tenantservice"
 	tenantproxy "github.com/SgtFlame/foundation/backend/features/identity/services/tenantservice/proxy"
 	tenantserver "github.com/SgtFlame/foundation/backend/features/identity/services/tenantservice/server"
@@ -426,6 +429,27 @@ var Services = []services.Spec{
 			return indexserver.Serve(nc, svc.(indexservice.Service), opts...)
 		},
 		Manifest: services.Manifest{Name: "index"},
+	},
+	{
+		Name:      "invitation",
+		Interface: reflect.TypeOf((*invitationservice.Service)(nil)).Elem(),
+		Ops: []services.OpSpec{
+			{Name: "Options"},
+			{Name: "Create"},
+			{Name: "List"},
+			{Name: "Link"},
+			{Name: "Send"},
+			{Name: "Retry"},
+			{Name: "Cancel"},
+			{Name: "Look"},
+			{Name: "Accept"},
+			{Name: "Sweep"},
+		},
+		Proxy: func(c *services.Client) any { return invitationproxy.New(c) },
+		Serve: func(nc *nats.Conn, svc any, opts ...services.ServerOption) (*services.Server, error) {
+			return invitationserver.Serve(nc, svc.(invitationservice.Service), opts...)
+		},
+		Manifest: services.Named(invitationservice.Manifest, "invitation"),
 	},
 	{
 		Name:      "kb",

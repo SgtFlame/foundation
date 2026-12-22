@@ -82,7 +82,7 @@ func (s *service) AddGuest(args tenantservice.AddGuestArgs) tenantservice.AddGue
 			return nil
 		}
 		if user == 0 {
-			u := identity.User{Username: email, DisplayName: name, Email: email, PasswordHash: "!guest"}
+			u := identity.User{Username: email, DisplayName: name, Email: email, PasswordHash: identity.NoPasswordGuest}
 			if err := tx.Create(&u).Error; err != nil {
 				return err
 			}
