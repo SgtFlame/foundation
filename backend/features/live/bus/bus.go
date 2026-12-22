@@ -507,7 +507,7 @@ func (b *Bus) commit(r Request, cmd live.Command, tg live.Target, stream jetstre
 			return res, project.IsConflict(err), err
 		}
 		res.Seq, res.Duplicate = ack.Sequence, ack.Duplicate
-		b.lock(b.lockKey(tenant, evTargets[0])).last.Store(ack.Sequence)
+		b.committed(tenant, evTargets[0], ack.Sequence)
 		return res, false, nil
 	}
 	ack, err := project.PublishBatch(ctx, js.Conn(), msgs)
@@ -528,8 +528,15 @@ func (b *Bus) commit(r Request, cmd live.Command, tg live.Target, stream jetstre
 	// The batch is stored in one run, ending at the ack's sequence
 	first := ack.Seq - uint64(len(msgs)) + 1
 	for i, t := range evTargets {
-		b.lock(b.lockKey(tenant, t)).last.Store(first + uint64(i))
+		b.committed(tenant, t, first+uint64(i))
 	}
 	res.Seq = ack.Seq
 	return res, false, nil
+}
+
+// committed keeps a target's last commit of this process, which the next
+// decision and the next reads of it wait for.
+func (b *Bus) committed(tenant uint64, t live.Target, seq uint64) {
+	b.lock(b.lockKey(tenant, t)).last.Store(seq)
+	b.p.Committed(tenant, t, seq)
 }

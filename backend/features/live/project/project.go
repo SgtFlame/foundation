@@ -44,6 +44,9 @@ type Projections struct {
 	cancel   context.CancelFunc
 	stopping bool
 	resolver Resolver
+	values   values // the large values read last
+	shared   shared // the projections followed for those who watch them
+	recent   recent // what this process committed a moment ago
 }
 
 // Resolver finds a projector the registry does not hold, per tenant: an
@@ -827,11 +830,29 @@ func decode(entry jetstream.KeyValueEntry) (live.Projected, error) {
 // Get reads one projected value; ok is false when the key has none. Its
 // Stream is named either way.
 func (p *Projections) Get(ctx context.Context, tenant uint64, projector, key string) (live.Projected, bool, error) {
+	v, ok, err := p.get(ctx, tenant, projector, key)
+	if err != nil {
+		return v, ok, err
+	}
+	// What this process committed a moment ago may not be folded yet
+	if pr, err := p.resolve(ctx, tenant, projector); err == nil && pr.KeyOf == nil {
+		if _, last := p.recent.last(pr, tenant, key); v.Seq < last.seq {
+			if v, err = p.WaitFor(ctx, tenant, projector, key, last.seq, time.Until(last.at.Add(recentFor))); err != nil {
+				return v, false, err
+			}
+			return v, v.Value != nil, nil
+		}
+	}
+	return v, ok, nil
+}
+
+// get is Get of what is folded now.
+func (p *Projections) get(ctx context.Context, tenant uint64, projector, key string) (live.Projected, bool, error) {
 	kv, err := p.Bucket(ctx, tenant, projector)
 	if err != nil {
 		return live.Projected{}, false, err
 	}
-	v, ok, err := get(ctx, kv, key)
+	v, _, ok, err := p.values.get(ctx, kv, key)
 	if err != nil {
 		return v, false, log.Wrap(err)
 	}
@@ -846,40 +867,33 @@ func (p *Projections) Get(ctx context.Context, tenant uint64, projector, key str
 // WaitFor waits until the projected value reflects seq, or timeout, and
 // returns it as it is then.
 func (p *Projections) WaitFor(ctx context.Context, tenant uint64, projector, key string, seq uint64, timeout time.Duration) (live.Projected, error) {
-	v, _, err := p.Get(ctx, tenant, projector, key)
+	v, _, err := p.get(ctx, tenant, projector, key)
 	if err != nil || v.Seq >= seq {
 		return v, err
 	}
 	kv, _ := p.Bucket(ctx, tenant, projector)
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	w, err := kv.Watch(ctx, key, jetstream.UpdatesOnly())
+	l, err := p.listen(kv, key)
 	if err != nil {
-		return v, log.Wrap(err)
+		return v, err
 	}
-	defer func() { _ = w.Stop() }()
-	// The value may have changed before the watch started
-	if v, _, err = p.Get(ctx, tenant, projector, key); err != nil || v.Seq >= seq {
+	defer l.leave()
+	// The value may have changed before the listening began
+	if v, _, err = p.get(ctx, tenant, projector, key); err != nil || v.Seq >= seq {
 		return v, err
 	}
 	for {
-		select {
-		case <-ctx.Done():
+		c, ok := l.next(ctx)
+		if !ok {
 			return v, nil
-		case entry, ok := <-w.Updates():
-			if !ok {
-				return v, nil
-			}
-			if entry == nil {
-				continue
-			}
-			if nv, err := decode(entry); err == nil {
-				nv.Stream = v.Stream
-				v = nv
-				if v.Seq >= seq {
-					return v, nil
-				}
-			}
+		}
+		if c.value.Seq < v.Seq {
+			continue
+		}
+		c.value.Stream = v.Stream
+		if v = c.value; v.Seq >= seq {
+			return v, nil
 		}
 	}
 }
@@ -914,56 +928,4 @@ func (p *Projections) hidesBranches(projector, pattern string) bool {
 // snapshot another way, such as from an index.
 func (p *Projections) Updates(ctx context.Context, tenant uint64, projector, pattern string) (<-chan *live.Entry, error) {
 	return p.watch(ctx, tenant, projector, pattern, true, p.hidesBranches(projector, pattern))
-}
-
-func (p *Projections) watch(ctx context.Context, tenant uint64, projector, pattern string, updates, hideBranches bool) (<-chan *live.Entry, error) {
-	kv, err := p.Bucket(ctx, tenant, projector)
-	if err != nil {
-		return nil, err
-	}
-	var opts []jetstream.WatchOpt
-	if updates {
-		opts = append(opts, jetstream.UpdatesOnly())
-	}
-	w, err := kv.Watch(ctx, pattern, opts...)
-	if err != nil {
-		return nil, log.Wrap(err)
-	}
-	out := make(chan *live.Entry, 64)
-	go func() {
-		defer close(out)
-		defer func() { _ = w.Stop() }()
-		initial := !updates
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case entry, ok := <-w.Updates():
-				if !ok {
-					return
-				}
-				var e *live.Entry
-				if entry == nil {
-					initial = false
-				} else {
-					if hideBranches {
-						if _, id, _ := strings.Cut(entry.Key(), "."); live.IsBranchID(id) {
-							continue
-						}
-					}
-					v, err := decode(entry)
-					if err != nil {
-						continue
-					}
-					e = &live.Entry{Key: entry.Key(), Value: v, Deleted: v.Value == nil, Initial: initial}
-				}
-				select {
-				case out <- e:
-				case <-ctx.Done():
-					return
-				}
-			}
-		}
-	}()
-	return out, nil
 }

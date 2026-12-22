@@ -9,8 +9,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/expr-lang/expr"
+	"github.com/expr-lang/expr/vm"
 	"github.com/expr-lang/expr/ast"
 	"github.com/expr-lang/expr/parser"
 )
@@ -112,11 +114,51 @@ func checkExpression(src string, rows []string) error {
 
 // evalExpression runs a binding expression over env.
 func evalExpression(src string, env map[string]any) (any, error) {
-	prog, err := expr.Compile(src, append([]expr.Option{expr.Env(env)}, decimal.Functions...)...)
+	prog, err := programs.of(src, env)
 	if err != nil {
 		return nil, err
 	}
 	return expr.Run(prog, env)
+}
+
+// programs are the expressions compiled so far: a page's are the same each
+// time it is drawn, and compiling them was an eighth of a busy server's
+// work (forge 72f-2).
+var programs compiled
+
+const maxPrograms = 20000
+
+type compiled struct {
+	mu sync.RWMutex
+	by map[string]*vm.Program
+}
+
+// of is src compiled for env. An expression is checked against the names it
+// may use and their types, so those are part of what it is kept under.
+func (c *compiled) of(src string, env map[string]any) (*vm.Program, error) {
+	key := strings.Builder{}
+	key.WriteString(src)
+	for _, name := range slices.Sorted(maps.Keys(env)) {
+		fmt.Fprintf(&key, "\x00%s\x00%T", name, env[name])
+	}
+	at := key.String()
+	c.mu.RLock()
+	prog := c.by[at]
+	c.mu.RUnlock()
+	if prog != nil {
+		return prog, nil
+	}
+	prog, err := expr.Compile(src, append([]expr.Option{expr.Env(env)}, decimal.Functions...)...)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.by == nil || len(c.by) >= maxPrograms { // drafts being edited leave theirs behind
+		c.by = map[string]*vm.Program{}
+	}
+	c.by[at] = prog
+	return prog, nil
 }
 
 // The sx rule (forge 04b › Styling): a prefab's sx may use only theme

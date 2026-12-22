@@ -12,6 +12,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/assignments"
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
+	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 )
 
@@ -55,6 +56,11 @@ func (f *fixture) nexusHome() string {
 	// shape shows they run
 	f.nx(ana, "message.post", "hello", map[string]any{"channel": "work", "text": "hello"})
 	eventually(f.t, "Nexus's triggers", 20*time.Second, func() bool { m := f.get(nexus.EntityMessage, "hello"); return m != nil && m["startsDay"] != nil })
+	// and one of them lets the agent read the channel it was added to
+	eventually(f.t, "Scout may read #work", 10*time.Second, func() bool {
+		as := f.asAgent(agent)
+		return authz.Check(as.Context(), as.Principal, "record.read", records.Resource(as.Principal, nexus.EntityMessage)).Allowed
+	})
 	return agent
 }
 

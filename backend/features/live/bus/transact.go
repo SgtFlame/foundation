@@ -402,7 +402,7 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 		}
 		first := ack.Seq - uint64(len(msgs)) + 1
 		for i, t := range evTargets {
-			b.lock(b.lockKey(tenant, t)).last.Store(first + uint64(i))
+			b.committed(tenant, t, first+uint64(i))
 		}
 		out.Seq = ack.Seq
 		if b.Committed != nil {

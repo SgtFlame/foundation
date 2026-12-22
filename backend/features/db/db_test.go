@@ -62,6 +62,9 @@ func TestPostgres(t *testing.T) {
 	if Dialect(a) != "postgres" {
 		t.Fatalf("dialect %q", Dialect(a))
 	}
+	if pool, err := a.DB(); err != nil || pool.Stats().MaxOpenConnections != maxConnections {
+		t.Fatalf("a pool without a limit takes every connection the server has: %v", err)
+	}
 	type thing struct {
 		Model
 		Name string

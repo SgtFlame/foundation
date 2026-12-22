@@ -80,14 +80,15 @@ func problem(path, message, fix string) []live.Problem {
 	return []live.Problem{{Path: path, Message: message, Fix: fix}}
 }
 
-// Get reads an app's install in the principal's tenant.
+// Get reads an app's install in the principal's tenant. Its readers share
+// what it gives (live.Decode): never change it.
 func Get(ctx context.Context, store live.Store, tenant uint64, app string) (apps.Install, bool) {
-	var in apps.Install
 	v, ok, err := store.Get(ctx, tenant, Projector, TargetType+"."+app)
-	if err != nil || !ok || v.Value == nil || json.Unmarshal(v.Value, &in) != nil {
+	if err != nil || !ok || v.Value == nil {
 		return apps.Install{}, false
 	}
-	return in, true
+	in, err := live.Decode[apps.Install](v)
+	return in, err == nil
 }
 
 // Running is an app's install when it is installed.
