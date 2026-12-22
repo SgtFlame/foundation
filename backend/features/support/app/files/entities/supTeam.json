@@ -22,12 +22,11 @@
     {
       "id": "members",
       "name": "Members",
-      "type": "list",
+      "type": "relation",
       "description": "The people in it",
-      "items": {
-        "id": "user",
-        "name": "Person",
-        "type": "user"
+      "relation": {
+        "entity": "user",
+        "many": true
       }
     }
   ]
