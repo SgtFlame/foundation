@@ -7,7 +7,7 @@
 # serve --vlogs-url http://localhost:9428.
 set -euo pipefail
 
-version=v1.53.0
+version=v1.56.0
 
 backend="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dir="$backend/third_party/victorialogs"

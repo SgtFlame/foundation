@@ -6,7 +6,7 @@ Each script's header comment at the top of the file is its full description; som
 
 ## The groups
 
-**Build and run.** `build.sh` builds the CLI (`out/cli`) and the control plane daemon (`out/axiomd`), and runs the tests and vet through one entry point. `serve.sh` builds and runs `out/cli serve`, rebuilding it whenever Go sources change. `victorialogs.sh` runs a development VictoriaLogs for the server's logs. `setEnv.example.sh` is the template for `setEnv.sh`, the gitignored local environment (Gemini key, optional settings) that `serve.sh` sources.
+**Build and run.** `build.sh` builds the CLI (`out/cli`) and the control plane daemon (`out/axiomd`), and runs the tests and vet through one entry point. `serve.sh` builds and runs `out/cli serve`, rebuilding it whenever Go sources change. `victorialogs.sh` runs a development VictoriaLogs for the server's logs, and `victoriametrics.sh` a VictoriaMetrics for its metrics. `setEnv.example.sh` is the template for `setEnv.sh`, the gitignored local environment (Gemini key, optional settings) that `serve.sh` sources.
 
 **Packaging and releases.** `package.sh` builds the first-party Debian packages (the daemon, the server with its built-in infrastructure scripts (`--scripts`), and the web UI), `repo-key.sh` makes the signing key for the first-party apt repository, and `repo.sh` builds and signs one channel of that repository from packages. These feed the control plane's package and rollout model (forge 20f-1).
 

@@ -22,6 +22,17 @@ type Target struct {
 	URL      string // the base URL, e.g. http://localhost:9428
 	Username string // for an instance behind an auth proxy
 	Password string
+	// Via carries every request, when the instance is the deployment's,
+	// reached over NATS (forge 72a-1).
+	Via Via
+}
+
+// Via is a way to an instance other than HTTP over the network
+// (controlplane/gate.Transport). Its dynamic type must be comparable, as a
+// pointer is. Until it is Ready, records wait in the queue.
+type Via interface {
+	http.RoundTripper
+	Ready() bool
 }
 
 // Configured tells whether t names an instance.
@@ -31,6 +42,11 @@ func (t Target) Configured() bool { return t.URL != "" }
 func (t Target) Do(client *http.Client, req *http.Request) (*http.Response, error) {
 	if t.Username != "" {
 		req.SetBasicAuth(t.Username, t.Password)
+	}
+	if t.Via != nil {
+		over := *client
+		over.Transport = t.Via
+		client = &over
 	}
 	return client.Do(req)
 }
@@ -318,7 +334,7 @@ func (v *Victoria) flush() (int, error) {
 	batch := v.queue[:min(len(v.queue), v.opts.BatchSize)]
 	first := v.head
 	v.mu.Unlock()
-	if len(batch) == 0 || !target.Configured() {
+	if len(batch) == 0 || !target.Configured() || (target.Via != nil && !target.Via.Ready()) {
 		return 0, nil
 	}
 

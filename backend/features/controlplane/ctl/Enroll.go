@@ -69,6 +69,8 @@ func DaemonPermissions(t Target) natsauth.Permissions {
 			"$JS.API.STREAM.INFO.KV_" + ScriptsBucket,
 			"$JS.API.DIRECT.GET.KV_" + ScriptsBucket + ".$KV." + ScriptsBucket + ".>",
 			"$JS.API.INFO",
+			// its machine's logs and metrics (forge 72a-1)
+			t.MonitorPut(MonitorLogs), t.MonitorPut(MonitorMetrics),
 		},
 		Sub:       []string{t.Requests(), "_INBOX.>"},
 		Responses: true,
