@@ -1,0 +1,717 @@
+{
+  "id": "cmd-support-ticket-open",
+  "name": "support.ticket.open",
+  "description": "Opens a ticket at the target id with the customer's first message: args {body, subject?, name?, email?, contact?, company?, channel?, priority?, assignee?, team?, tags?, follows?, source?}. It needs who asked: a name, an email address or a CRM contact, whose name and address fill what is not given. Without a subject it takes the message's first line. It is new, or open when it has an assignee.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:support",
+  "spec": {
+    "command": "ticket.open",
+    "title": "Open a ticket",
+    "description": "Opens a ticket at the target id with the customer's first message: args {body, subject?, name?, email?, contact?, company?, channel?, priority?, assignee?, team?, tags?, follows?, source?}. It needs who asked: a name, an email address or a CRM contact, whose name and address fill what is not given. Without a subject it takes the message's first line. It is new, or open when it has an assignee.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": "string",
+          "description": "What the customer wrote or said, in Markdown"
+        },
+        "subject": {
+          "type": "string",
+          "description": "What it is about, in a line; the message's first line when left out"
+        },
+        "name": {
+          "type": "string",
+          "description": "The customer's name"
+        },
+        "email": {
+          "type": "string",
+          "description": "The customer's email address"
+        },
+        "contact": {
+          "type": "string",
+          "description": "The customer's CRM contact id"
+        },
+        "company": {
+          "type": "string",
+          "description": "Their CRM company id"
+        },
+        "channel": {
+          "type": "string",
+          "description": "email, chat, form, manual (the default) or portal"
+        },
+        "priority": {
+          "type": "string",
+          "description": "low, normal (the default), high or urgent"
+        },
+        "assignee": {
+          "type": "string",
+          "description": "The user id of the person who answers it"
+        },
+        "team": {
+          "type": "string",
+          "description": "The support team's id"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tags"
+        },
+        "follows": {
+          "type": "string",
+          "description": "The id of the closed ticket this one continues"
+        },
+        "source": {
+          "type": "object",
+          "description": "Where it came from: {link, title, kind}, link a workbench: link",
+          "properties": {
+            "link": {
+              "type": "string",
+              "description": "A workbench: link"
+            },
+            "title": {
+              "type": "string",
+              "description": "What the link shows"
+            },
+            "kind": {
+              "type": "string",
+              "description": "mail, message, form…"
+            }
+          }
+        }
+      },
+      "required": [
+        "body"
+      ]
+    },
+    "area": "rec",
+    "targetType": "supTicket",
+    "projection": "records.record",
+    "action": "record.create",
+    "events": [
+      "created"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "contactId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(args.contact ?? \"\")) == \"\" ? \"none\" : trim(string(args.contact))"
+      }
+    },
+    {
+      "id": "contact",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "crmContact"
+      }
+    },
+    {
+      "id": "teamId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(args.team ?? \"\")) == \"\" ? \"none\" : trim(string(args.team))"
+      }
+    },
+    {
+      "id": "team",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "supTeam"
+      }
+    },
+    {
+      "id": "followsId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "trim(string(args.follows ?? \"\")) == \"\" ? \"none\" : trim(string(args.follows))"
+      }
+    },
+    {
+      "id": "follows",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 400
+      },
+      "config": {
+        "entity": "supTicket"
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "bodyText",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(args.body ?? \"\")"
+      }
+    },
+    {
+      "id": "snip",
+      "type": "text.plain",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "max": 200
+      }
+    },
+    {
+      "id": "line",
+      "type": "text.plain",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "max": 120
+      }
+    },
+    {
+      "id": "firstLine",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(first(filter(split(string(args.body ?? \"\"), \"\\n\"), trim(#) != \"\")) ?? \"\")"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args;\nlet email = lower(trim(string(a.email ?? c?.email ?? \"\")));\nlet name = trim(string(a.name ?? c?.name ?? \"\"));\nlet subject = trim(string(a.subject ?? \"\")) != \"\" ? trim(string(a.subject)) : line;\nlet assignee = trim(string(a.assignee ?? \"\"));\n{problem: state != nil ? \"there is already a ticket \" + string(target)\n   : trim(string(a.body ?? \"\")) == \"\" ? \"a ticket needs what the customer wrote\"\n   : len(string(a.body)) \u003e 100000 ? \"a message holds at most 100000 characters\"\n   : cid != \"none\" \u0026\u0026 c == nil ? \"there is no contact \" + cid + \" you may see\"\n   : tid != \"none\" \u0026\u0026 t == nil ? \"there is no support team \" + tid\n   : fid != \"none\" \u0026\u0026 f == nil ? \"there is no ticket \" + fid + \" to follow\"\n   : email == \"\" \u0026\u0026 name == \"\" ? \"say who asked: a name, an email address or a contact\"\n   : email != \"\" \u0026\u0026 !(email matches \"^[^@\\\\s]+@[^@\\\\s]+$\") ? email + \" is not an email address\"\n   : len(subject) \u003e 300 ? \"a subject holds at most 300 characters\" : \"\",\n ticket: fromPairs(filter(toPairs({subject: subject, requesterName: name, requesterEmail: email, contact: cid == \"none\" ? \"\" : cid, company: string(a.company ?? c?.company ?? \"\"),\n   channel: string(a.channel ?? \"manual\"), status: assignee == \"\" ? \"new\" : \"open\", priority: string(a.priority ?? \"normal\"), assignee: assignee, team: tid == \"none\" ? \"\" : tid, tags: a.tags,\n   messages: 1, reopened: 0, snippet: snippet, lastMessageAt: clock, lastFrom: \"customer\", waitingSince: clock, follows: fid == \"none\" ? \"\" : fid, source: a.source}), #[1] != nil \u0026\u0026 #[1] != \"\" \u0026\u0026 toJSON(#[1]) != \"[]\")),\n entry: fromPairs(filter(toPairs({ticket: string(target), kind: \"message\", at: clock, author: name != \"\" ? name : email, email: email, body: string(a.body ?? \"\")}), #[1] != nil \u0026\u0026 #[1] != \"\" \u0026\u0026 toJSON(#[1]) != \"[]\"))}"
+      }
+    },
+    {
+      "id": "badIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "badWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(plan.problem)"
+      }
+    },
+    {
+      "id": "badNo",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "ticketValues",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.ticket"
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(target) + \"-m1\""
+      }
+    },
+    {
+      "id": "entryValues",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.entry"
+      }
+    },
+    {
+      "id": "make",
+      "type": "records.create",
+      "title": "The ticket",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "entity": "supTicket"
+      }
+    },
+    {
+      "id": "say",
+      "type": "records.create",
+      "title": "The customer's message",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "supEntry"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "contactId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "contactId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "contact",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "teamId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "teamId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "team",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "followsId",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "followsId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "follows",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "bodyText",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "bodyText",
+        "pin": "value"
+      },
+      "to": {
+        "node": "snip",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "firstLine",
+        "pin": "value"
+      },
+      "to": {
+        "node": "line",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "firstLine",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "contact",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "c"
+      }
+    },
+    {
+      "from": {
+        "node": "contactId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "team",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "t"
+      }
+    },
+    {
+      "from": {
+        "node": "teamId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "tid"
+      }
+    },
+    {
+      "from": {
+        "node": "follows",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "f"
+      }
+    },
+    {
+      "from": {
+        "node": "followsId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "fid"
+      }
+    },
+    {
+      "from": {
+        "node": "line",
+        "pin": "text"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "line"
+      }
+    },
+    {
+      "from": {
+        "node": "snip",
+        "pin": "text"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "snippet"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badNo",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "badNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ticketValues",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "entryId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entryValues",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "make",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "ticketValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "entryValues",
+        "pin": "value"
+      },
+      "to": {
+        "node": "say",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "make",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "then"
+      },
+      "to": {
+        "node": "say",
+        "pin": "then"
+      }
+    }
+  ]
+}
