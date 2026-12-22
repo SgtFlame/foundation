@@ -11,10 +11,28 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 )
 
 var log = logging.In("services")
+
+// Calls as their caller sees them (forge 72b-1): NATS itself counts no
+// subjects.
+var (
+	callsTotal  = metrics.Counter("axiom_service_calls_total", "Calls from this process to services in other processes, by how they ended (outcome: ok; refused, the caller's fault; failed).", "service", "operation", "outcome")
+	callSeconds = metrics.Histogram("axiom_service_call_seconds", "How long calls to services in other processes took, the way there and back included.", "service")
+)
+
+func outcome(code int) string {
+	switch {
+	case code >= 500 || code == 0:
+		return "failed"
+	case code >= 400:
+		return "refused"
+	}
+	return "ok"
+}
 
 // DefaultTimeout bounds a call whose context has no deadline.
 const DefaultTimeout = 30 * time.Second
@@ -88,6 +106,8 @@ func call[R any](c *Client, subject, service, op string, args any, opts []CallOp
 			SetCommon(&resp, common)
 		}
 		code := CommonOf(resp).Code
+		callsTotal.Inc(service, op, outcome(int(code)))
+		callSeconds.Since(start, service)
 		b := log.With("service", service, "op", op, "code", code, "durationMs", time.Since(start).Milliseconds(), "side", "caller")
 		if err != nil {
 			b.Warn(ctx, "svc.call %s.%s failed: %v", service, op, err)

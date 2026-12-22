@@ -90,6 +90,85 @@
       }
     },
     {
+      "id": "creator",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?._createdBy ?? \"\") != \"0\" ? string(record?._createdBy ?? \"\") : \"\""
+      }
+    },
+    {
+      "id": "cmId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + creator"
+      }
+    },
+    {
+      "id": "cm",
+      "type": "records.get",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "cmay",
+      "type": "nexus.spacePermissions",
+      "title": "What its maker may do in the space",
+      "position": {
+        "x": 1360,
+        "y": 800
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {space: sid}, limit: 2000}"
+      }
+    },
+    {
+      "id": "smembers",
+      "type": "records.query",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "leads",
+      "type": "nexus.whoMay",
+      "title": "Who is in the moderators' channels",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "permission": "moderatorChannels"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -98,7 +177,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let c = record ?? {};\nlet creator = string(c._createdBy ?? \"\");\nlet mods = map(filter(grants ?? [], #.role == \"spaceModerator\"), string(#.user ?? \"\"));\nlet vouched = space != nil \u0026\u0026 (creator == string(space.owner ?? \"\") || creator in mods);\nlet shared = vouched \u0026\u0026 !(c.archived ?? false) \u0026\u0026 (!(c.private ?? false) || (c.spaceOpen ?? false));\nlet joined = map(members ?? [], string(#.user ?? \"\"));\nlet held = filter(map(filter(grants ?? [], #.role == \"spaceMember\"), string(#.user ?? \"\")), # != \"\");\nlet people = shared ? filter(held, !(# in joined)) : [];\nlet modsOnly = vouched \u0026\u0026 !(c.archived ?? false) \u0026\u0026 (c.moderators ?? false);\nlet modPeople = modsOnly ? filter(uniq(concat(mods, [string(space?.owner ?? \"\")])), # != \"\" \u0026\u0026 !(# in joined)) : [];\n{creates: concat(map(people, ({target: id + \"-\" + #, args: {entity: \"nexusMember\", values: {channel: id, user: #, role: \"member\", private: c.private ?? false, owner: c.owner, seen: 0}}})), map(modPeople, ({target: id + \"-\" + #, args: {entity: \"nexusMember\", values: {channel: id, user: #, role: \"member\", private: true, owner: c.owner, seen: 0}}}))),\n grants: concat((c.spaceOpen ?? false) \u0026\u0026 shared ? map(held, ({user: #, role: \"member\", entity: \"nexusChannel\", record: id})) : [], map(modPeople, ({user: #, role: \"member\", entity: \"nexusChannel\", record: id}))),\n deletes: [], revokes: []}\n"
+        "expr": "let c = record ?? {};\nlet creator = string(c._createdBy ?? \"\");\nlet vouched = space != nil \u0026\u0026 (creator == string(space.owner ?? \"\") || (creator != \"0\" \u0026\u0026 (maker?.can?.makeChannels ?? false)));\nlet shared = vouched \u0026\u0026 !(c.archived ?? false) \u0026\u0026 (!(c.private ?? false) || (c.spaceOpen ?? false));\nlet joined = map(members ?? [], string(#.user ?? \"\"));\nlet held = filter(map(filter(grants ?? [], #.role == \"spaceMember\"), string(#.user ?? \"\")), # != \"\");\nlet people = shared ? filter(held, !(# in joined)) : [];\nlet modsOnly = vouched \u0026\u0026 !(c.archived ?? false) \u0026\u0026 (c.moderators ?? false);\nlet modPeople = modsOnly ? filter(map(leads ?? [], string(#)), # != \"\" \u0026\u0026 !(# in joined)) : [];\n{creates: concat(map(people, ({target: id + \"-\" + #, args: {entity: \"nexusMember\", values: {channel: id, user: #, role: \"member\", private: c.private ?? false, owner: c.owner, seen: 0}}})), map(modPeople, ({target: id + \"-\" + #, args: {entity: \"nexusMember\", values: {channel: id, user: #, role: \"member\", private: true, owner: c.owner, seen: 0}}}))),\n grants: concat((c.spaceOpen ?? false) \u0026\u0026 shared ? map(held, ({user: #, role: \"member\", entity: \"nexusChannel\", record: id})) : [], map(modPeople, ({user: #, role: \"member\", entity: \"nexusChannel\", record: id}))),\n deletes: [], revokes: []}\n"
       }
     },
     {
@@ -901,6 +980,136 @@
       "to": {
         "node": "plan",
         "pin": "grants"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "creator",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "creator",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmId",
+        "pin": "creator"
+      }
+    },
+    {
+      "from": {
+        "node": "cmId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cm",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cmay",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "cm",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cmay",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "creator",
+        "pin": "value"
+      },
+      "to": {
+        "node": "cmay",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smembers",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "leads",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "smembers",
+        "pin": "records"
+      },
+      "to": {
+        "node": "leads",
+        "pin": "members"
+      }
+    },
+    {
+      "from": {
+        "node": "cmay",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "maker"
+      }
+    },
+    {
+      "from": {
+        "node": "leads",
+        "pin": "users"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "leads"
       }
     }
   ]

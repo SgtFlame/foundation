@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -130,6 +131,7 @@ type Session struct {
 	fresh     []*heldQuery         // queries held while rendering
 	opened    bool
 	closed    bool
+	failed    bool   // the event being handled failed
 	title     string // the title and subject last sent
 	subject   *Subject
 	ctx       context.Context
@@ -190,6 +192,19 @@ type Gesture struct {
 // state when rec is the stored record, runs OnOpen for a new one, waits for
 // its queries and sends the first tree.
 func Open(args features.ServiceArgs, id string, page Page, params json.RawMessage, rec *Record, o Options) (*Session, *features.ServiceResponse) {
+	start := time.Now()
+	s, fail := open(args, id, page, params, rec, o)
+	if fail != nil {
+		pages.Done(start, args.Principal.TenantID, "failed", page.App)
+		return nil, fail
+	}
+	pages.Done(start, args.Principal.TenantID, "ok", page.App)
+	openPages.Add(1, page.App)
+	screens.Inc(cmp.Or(o.Client.Normal().FormFactor, "unknown"))
+	return s, nil
+}
+
+func open(args features.ServiceArgs, id string, page Page, params json.RawMessage, rec *Record, o Options) (*Session, *features.ServiceResponse) {
 	ctx, cancel := context.WithCancel(args.Context())
 	args.Ctx = ctx
 	s := &Session{id: id, principal: args.Principal, page: page, params: params, state: map[string]any{}, regions: map[*Node]*region{},
@@ -274,7 +289,9 @@ func Open(args features.ServiceArgs, id string, page Page, params json.RawMessag
 	// instances' queries: render again once they have their data
 	for round := 0; ; round++ {
 		s.mu.Lock()
+		began := time.Now()
 		s.tree = s.renderRoot()
+		renders.Since(began, page.App)
 		fresh := s.fresh
 		s.fresh = nil
 		if len(fresh) == 0 || round == 8 {
@@ -314,6 +331,9 @@ func (s *Session) Principal() features.Principal { return s.principal }
 // stored record (the tab was closed, not just disconnected).
 func (s *Session) Close(forget bool) {
 	s.mu.Lock()
+	if !s.closed {
+		openPages.Add(-1, s.page.App)
+	}
 	s.closed = true
 	s.mu.Unlock()
 	s.cancel()
@@ -390,6 +410,15 @@ func (s *Session) Event(args features.ServiceArgs, handler string, path []string
 		s.windowEvent(statePath, payload)
 		return
 	}
+	start := time.Now()
+	s.failed = false
+	defer func() {
+		outcome := "ok"
+		if s.failed {
+			outcome = "failed"
+		}
+		events.Done(start, args.Principal.TenantID, outcome, s.page.App)
+	}()
 	// One gesture is one request: the event's commands are sent under it,
 	// and a person's activity groups them with the event (forge 15c)
 	request := newID()
@@ -481,6 +510,7 @@ func VisibleLabel(n *Node) string {
 
 // handlerFailed tells the browser a handler is missing or failed.
 func (s *Session) handlerFailed(args features.ServiceArgs, handler string, err error) {
+	s.failed = true
 	if errors.Is(err, errNoHandler) {
 		s.o.Send(ErrorFrame{Type: "ui.error", Session: s.id, Handler: handler, Code: http.StatusNotFound, Message: "this page has no handler " + handler, ErrorCode: "unknown_handler"})
 		return
@@ -772,6 +802,7 @@ func (s *Session) update() []Patch {
 	if len(changed) == 0 || s.tree == nil {
 		return nil
 	}
+	defer renders.Since(time.Now(), s.page.App)
 	if anyRelated(s.rootDeps, changed) {
 		next := s.renderRoot()
 		patches := Diff(nil, s.tree, next)

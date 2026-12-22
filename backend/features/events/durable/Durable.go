@@ -34,10 +34,11 @@ func StreamName(name string) string { return "BUS_" + strings.ReplaceAll(name, "
 func Link[T any](ctx context.Context, js jetstream.JetStream, b *events.Bus[T], name, consumer string, follow bool) (stop func(), err error) {
 	subject := events.Subject(name)
 	stream, err := js.CreateOrUpdateStream(ctx, natsd.Stream(jetstream.StreamConfig{
-		Name:     StreamName(name),
-		Subjects: []string{subject},
-		MaxAge:   Retention,
-		Storage:  jetstream.FileStorage,
+		Name:        StreamName(name),
+		Description: "Events between processes: " + name,
+		Subjects:    []string{subject},
+		MaxAge:      Retention,
+		Storage:     jetstream.FileStorage,
 	}))
 	if err != nil {
 		return nil, log.Wrap(err)
@@ -46,6 +47,7 @@ func Link[T any](ctx context.Context, js jetstream.JetStream, b *events.Bus[T], 
 	if follow {
 		c, err := stream.CreateOrUpdateConsumer(ctx, jetstream.ConsumerConfig{
 			Durable:       consumer,
+			Description:   "Delivers " + name + " events to the processes that handle them.",
 			AckPolicy:     jetstream.AckExplicitPolicy,
 			DeliverPolicy: jetstream.DeliverNewPolicy,
 			MaxAckPending: 1, // in order

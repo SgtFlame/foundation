@@ -205,6 +205,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/logs/rest/logshandlers"
 	logsimpl "github.com/SgtFlame/foundation/backend/features/logs/services/logsservice/impl"
 	logssettings "github.com/SgtFlame/foundation/backend/features/logs/settings"
+	"github.com/SgtFlame/foundation/backend/features/monitoring"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
@@ -280,6 +281,7 @@ var (
 	serveLogLevel     string
 	serveVLogsURL     string
 	serveMonitor      bool
+	serveVMetricsURL  string
 	serveVaultAddr    string
 	serveVaultMount   string
 	serveVaultRole    string
@@ -395,6 +397,15 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			monitor = &gate.Transport{}
 			vlogsTarget = logging.Target{URL: gate.URL, Via: monitor}
 		}
+		// forge 72b-1: this process's own figures go to the same store, or
+		// in development to a VictoriaMetrics in reach
+		metricsTarget := vlogsTarget
+		if monitor == nil {
+			if metricsTarget, err = targetFrom(cmp.Or(serveVMetricsURL, os.Getenv("FOUNDATION_VMETRICS_URL"))); err != nil {
+				return err
+			}
+		}
+		monitoring.Push(ctx, metricsTarget, serveProcess)
 		victoria.SetTarget(vlogsTarget) // early, so startup is stored too
 
 		// The server listens at once, behind a gate that serves only the
@@ -428,7 +439,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		})
 		bootstrapHandler := &bootstraphandlers.BootstrapHandler{}
 		sealed := gin.New()
-		sealed.Use(rest.Middleware(rest.WithAuthenticate(func(*http.Request) (features.Principal, error) { return features.AnonymousPrincipal(), nil })), gin.Recovery())
+		sealed.Use(rest.Middleware(rest.WithAuthenticate(func(*http.Request) (features.Principal, error) { return features.AnonymousPrincipal(), nil })), rest.Recovery())
 		bootstrapHandler.Register(sealed.Group("/api/v1"), bootstrapService)
 		sealed.NoRoute(gin.WrapF(secrets.NotReady(boot)))
 		gate := secrets.NewGate(boot, sealed)
@@ -1177,7 +1188,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// Commands decide on the projections; queries are subscriptions
 		projections := project.New(nats.JS(), registry)
 		wiringEnv.JetStreamFor = projections.JetStreamFor                                                  // features' per-tenant buckets (features/wiring: forms)
-		wiringEnv.Work = held                                                                              // features' own work waits (forge 23d-7d)
+		wiringEnv.Work = held                                                                              // features' own work waits
 		wiringEnv.Identity = &wiring.Identity{DB: appDB, Signer: signer, JetStream: projections.JetStream} // guests' sign-in (forge 68b-1)
 		projections.SetAccounts(natsAccounts)
 		// Installed apps' projectors are read as app.<appId>.<name> (forge 26d-1)
@@ -1211,7 +1222,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		connectionAccess := connections.Connections{Deps: func() connections.Deps { return connectionDeps }}
 		connectorDispatcher := &connectors.Dispatcher{NC: nats.Conn(), Registry: connectorRegistry, Connections: connectionAccess, Failed: connectionAccess.Failed}
 		// Files held by records the caller may read are vouched for (forge 07n)
-		connectorDispatcher.Held = held.Held // nothing is sent outside while work is held (forge 23d-7d)
+		connectorDispatcher.Held = held.Held // nothing is sent outside while work is held
 		connectorDispatcher.Files = func(args features.ServiceArgs, callArgs json.RawMessage) ([]string, error) {
 			return recordsdata.HeldFiles(recordDeps)(args, callArgs)
 		}
@@ -1413,6 +1424,9 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 					}
 				}
 			}
+			// forge 72b-1: one process of these reads NATS's own figures
+			wiringEnv.Control = control.JS
+			monitoring.WatchNATS(ctx, nats, natsDesired.NatsSys, control.JS, process, metricsTarget)
 			if err := controlplane.SeedApp(features.BackgroundArgs(ctx), projections, appService, liveBus); err != nil {
 				return err
 			}
@@ -1496,7 +1510,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		// rest.Middleware finds each request's principal and logs it in place
 		// of gin's logger. Only the identity routes work signed out
 		router := gin.New()
-		router.Use(rest.Middleware(rest.WithAuthenticate(auth.Authenticate)), gin.Recovery())
+		router.Use(rest.Middleware(rest.WithAuthenticate(auth.Authenticate)), rest.Recovery())
 		public := router.Group("/api/v1")
 		api := public.Group("", rest.RequireUser())
 		volumes := api.Group("")
@@ -1707,6 +1721,7 @@ func init() {
 	serveCmd.Flags().StringVar(&serveNatsPlaces, "nats-placements", "", "tenants placed in clusters of the supercluster, as <tenant>=<cluster>,… (default $FOUNDATION_NATS_PLACEMENTS)")
 	serveCmd.Flags().IntVar(&serveNatsReps, "nats-replicas", 0, "replicas of every stream, bucket and object store this server makes: 3 on a cluster (default $FOUNDATION_NATS_REPLICAS, else 1)")
 	serveCmd.Flags().StringVar(&serveVLogsURL, "vlogs-url", "", "VictoriaLogs to store logs in, e.g. http://localhost:9428 (default $FOUNDATION_VLOGS_URL); wins over Settings")
+	serveCmd.Flags().StringVar(&serveVMetricsURL, "vmetrics-url", "", "VictoriaMetrics to store this server's figures in, e.g. http://localhost:8428 (default $FOUNDATION_VMETRICS_URL); --monitor uses the deployment's own")
 	serveCmd.Flags().BoolVar(&serveMonitor, "monitor", false, "store and read logs in the deployment's own store, over NATS through its monitoring gate, in place of --vlogs-url; needs --nats-keys (default $FOUNDATION_MONITOR=1)")
 }
 
@@ -1718,7 +1733,7 @@ func targetFrom(raw string) (logging.Target, error) {
 	}
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
-		return logging.Target{}, logging.In("serve").Errorf("--vlogs-url %q is not an http(s) URL", raw)
+		return logging.Target{}, logging.In("serve").Errorf("the address %q (--vlogs-url, --vmetrics-url) is not an http(s) URL", raw)
 	}
 	t := logging.Target{Username: u.User.Username()}
 	t.Password, _ = u.User.Password()

@@ -78,11 +78,11 @@ func (x *Index) Follow(args features.ServiceArgs) error {
 	d := x.deps()
 	tenant := args.Principal.TenantID
 	recs := fmt.Sprintf("evt.%d.%s.*.*.*", tenant, live.AreaRecords)
-	if err := d.Projections.Follow(args.Context(), tenant, live.AreaRecords, Indexer, []string{recs}, x.indexEvent); err != nil {
+	if err := d.Projections.Follow(args.Context(), tenant, live.AreaRecords, Indexer, "Keeps the search table in step with records.", []string{recs}, x.indexEvent); err != nil {
 		return err
 	}
 	defs := live.Target{Area: live.AreaDefinitions, Type: entities.TargetType, ID: "*"}.Subject(tenant, entities.EventPublished)
-	return d.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, DefsIndexer, []string{defs}, x.republished)
+	return d.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, DefsIndexer, "Rebuilds the search table when an entity type is published.", []string{defs}, x.republished)
 }
 
 // Changes sends the position of each change to tenant's table.

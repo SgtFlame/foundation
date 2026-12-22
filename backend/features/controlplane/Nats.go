@@ -104,7 +104,7 @@ func contains(list []string, s string) bool {
 func followNats(ctx context.Context, deps func() Deps) error {
 	d := deps()
 	subjects := []string{"evt." + strconv.FormatUint(features.RootTenantID, 10) + ".rec." + EntityNatsAcct + ".>"}
-	err := d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.natsAccounts", subjects, func(live.Event) error {
+	err := d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.natsAccounts", "Pushes tenants' NATS accounts when their limits change.", subjects, func(live.Event) error {
 		return ApplyNatsAccounts(ctx, deps())
 	})
 	return log.Wrap(err)

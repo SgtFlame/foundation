@@ -2,6 +2,7 @@ package usage
 
 import (
 	"context"
+	"math"
 	"path/filepath"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/ai/services/embedservice"
 	"github.com/SgtFlame/foundation/backend/features/ai/settings"
 	"github.com/SgtFlame/foundation/backend/features/db"
+	"github.com/SgtFlame/foundation/backend/features/metrics/metricstest"
 	"github.com/SgtFlame/foundation/backend/features/usage/settings"
 )
 
@@ -46,6 +48,7 @@ func TestRecordsArePricedAndAttributed(t *testing.T) {
 			{Provider: "fake", Model: "e", Pricing: aisettings.Pricing{EmbedPerMTok: 2}},
 		}}, nil
 	}
+	before := metricstest.Read(t)
 	events := NewEvents()
 	published := 0
 	events.Subscribe(func(Record) { published++ })
@@ -84,6 +87,19 @@ func TestRecordsArePricedAndAttributed(t *testing.T) {
 	e := recs[2]
 	if e.Feature != "embed-index" || e.UserID != 0 || !e.Estimated || e.EmbedTokens != 2 || e.CostMicros != 4 {
 		t.Errorf("embed record %+v", e)
+	}
+	// The figures are the records' (forge 72b-2)
+	now := metricstest.Read(t)
+	for series, want := range map[string]float64{
+		`axiom_model_total{model="m",outcome="ok"}`:        1,
+		`axiom_model_total{model="m",outcome="busy"}`:      1,
+		`axiom_model_tokens_total{model="e",type="embed"}`: 2,
+		`axiom_model_cost_usd_total{model="m"}`:            float64(c.CostMicros+recs[1].CostMicros) / 1e6,
+		`axiom_model_tenant_cost_usd_total{tenant="1"}`:    float64(c.CostMicros+recs[1].CostMicros+e.CostMicros) / 1e6,
+	} {
+		if got := now.Since(before, series); math.Abs(got-want) > 1e-9 {
+			t.Errorf("%s grew by %v, want %v", series, got, want)
+		}
 	}
 }
 

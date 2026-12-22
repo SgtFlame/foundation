@@ -23,6 +23,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -135,6 +136,13 @@ func Reconcile(ctx context.Context, d Deps, tenant uint64) error {
 	if err != nil {
 		return err
 	}
+	bad := 0
+	for _, c := range conns {
+		if c.Status == StatusError {
+			bad++
+		}
+	}
+	failing.Set(float64(bad), metrics.Tenant(tenant))
 	want := map[string]connectors.Source{}
 	held := map[string]map[string]bool{} // app → the connections its records hold (forge 07n)
 	for _, c := range conns {
@@ -252,7 +260,7 @@ func Start(ctx context.Context, d func() Deps, tenants func() ([]uint64, error))
 			live.Target{Area: live.AreaDefinitions, Type: TargetType, ID: "*"}.Subjects(tenant),
 			live.Target{Area: live.AreaDefinitions, Type: installs.TargetType, ID: "*"}.Subjects(tenant),
 		}
-		err := d().Projections.Follow(ctx, tenant, live.AreaDefinitions, Follower, subjects, func(e live.Event) error {
+		err := d().Projections.Follow(ctx, tenant, live.AreaDefinitions, Follower, "Keeps the list of connections that are listened to.", subjects, func(e live.Event) error {
 			return followed(ctx, d(), tenant, e)
 		})
 		if err != nil {
@@ -260,7 +268,7 @@ func Start(ctx context.Context, d func() Deps, tenants func() ([]uint64, error))
 			return
 		}
 		// Only changes from now on: the minute's pass covers what came before
-		err = d().Projections.FollowNew(ctx, tenant, live.AreaRecords, HoldersFollower, []string{fmt.Sprintf("evt.%d.%s.>", tenant, live.AreaRecords)}, func(e live.Event) error {
+		err = d().Projections.FollowNew(ctx, tenant, live.AreaRecords, HoldersFollower, "Watches which records hold a connection, for its event sources.", []string{fmt.Sprintf("evt.%d.%s.>", tenant, live.AreaRecords)}, func(e live.Event) error {
 			return holderChanged(ctx, d(), tenant, e)
 		})
 		if err != nil {
@@ -480,3 +488,6 @@ func correlated(args features.ServiceArgs, d Deps, config json.RawMessage, e liv
 	}
 	return rec, ok
 }
+
+// failing is read by every process, so take the most of them, not the sum.
+var failing = metrics.Gauge("axiom_connection_failing", "Connections to outside services that need attention, such as a sign-in that ended; every process tells the same number.", "tenant")

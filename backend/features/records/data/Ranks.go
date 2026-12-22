@@ -187,7 +187,7 @@ func (c *decision) notRank(id, path string) []live.Problem {
 func followRanks(args features.ServiceArgs, deps Deps) error {
 	tenant := args.Principal.TenantID
 	subject := fmt.Sprintf("evt.%d.%s.*.*.%s", tenant, live.AreaRecords, EventUpdated)
-	return deps.Projections.Follow(args.Context(), tenant, live.AreaRecords, Ranker, []string{subject}, func(e live.Event) error {
+	return deps.Projections.Follow(args.Context(), tenant, live.AreaRecords, Ranker, "Spaces out records' positions that got too close.", []string{subject}, func(e live.Event) error {
 		return rebalanceRanks(deps, e)
 	})
 }

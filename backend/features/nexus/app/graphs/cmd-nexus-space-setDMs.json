@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-space-setDMs",
   "name": "nexus.space.setDMs",
-  "description": "Sets who may start direct messages through the target space (forge 68k-1): args.dms everyone (members and guests, the default), members (guests only answer) or off. Only the space's owner and moderators, or a tenant administrator, set it.",
+  "description": "Sets who may start direct messages through the target space (forge 68k-1): args.dms everyone (members and guests, the default), members (guests only answer) or off. Only the space's owner and moderators (whose role holds space.manageDirectMessages), or a tenant administrator, set it.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "space.setDMs",
     "title": "Set a space's direct messages",
-    "description": "Sets who may start direct messages through the target space (forge 68k-1): args.dms everyone (members and guests, the default), members (guests only answer) or off. Only the space's owner and moderators, or a tenant administrator, set it.",
+    "description": "Sets who may start direct messages through the target space (forge 68k-1): args.dms everyone (members and guests, the default), members (guests only answer) or off. Only the space's owner and moderators (whose role holds space.manageDirectMessages), or a tenant administrator, set it.",
     "args": {
       "type": "object",
       "properties": {
@@ -127,15 +127,11 @@
     },
     {
       "id": "mineR",
-      "type": "data.expression",
-      "title": "The caller's role in the space, with its audiences",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1020,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud || string(m?.status ?? \"active\") == \"requested\" ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {role: names[r]}\n"
       }
     },
     {
@@ -147,7 +143,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet d = string(args.dms ?? \"\");\n{problem: state == nil || spc == nil ? \"there is no space \" + target : !(tadmin || string(mine?.role ?? \"\") in [\"owner\", \"moderator\"]) ? \"only the space's owner and moderators set its direct messages\" : !(d in [\"everyone\", \"members\", \"off\"]) ? \"dms is everyone, members or off\" : \"\",\n set: [{id: target, set: {dms: d}}]}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet d = string(args.dms ?? \"\");\n{problem: state == nil || spc == nil ? \"there is no space \" + target : !(tadmin || (mine?.can?.manageDirectMessages ?? false)) ? \"your role in this space does not let you set who may start direct messages\" : !(d in [\"everyone\", \"members\", \"off\"]) ? \"dms is everyone, members or off\" : \"\",\n set: [{id: target, set: {dms: d}}]}\n"
       }
     },
     {
@@ -305,7 +301,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -315,27 +311,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {
@@ -401,7 +377,7 @@
     {
       "from": {
         "node": "mineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",

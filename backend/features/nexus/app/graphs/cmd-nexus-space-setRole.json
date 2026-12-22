@@ -18,7 +18,7 @@
         },
         "role": {
           "type": "string",
-          "description": "viewer, writer or moderator (only the space's owner gives moderator or changes a moderator)"
+          "description": "viewer, writer, moderator, or role:\u003cid\u003e, a custom role of the tenant that holds space permissions. Only a role whose permissions the caller holds, and one that manages the space only with manageRoles"
         }
       },
       "required": [
@@ -122,7 +122,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let u = string(args.user ?? \"\");\nlet r0 = string(args.role ?? \"\");\nlet role = r0 == \"member\" ? \"writer\" : r0;\nlet mine_role = mine != nil ? string(mine.role ?? \"\") : string(state?.owner ?? \"\") == me ? \"owner\" : \"\";\nlet was0 = string(theirs?.role ?? \"\");\nlet was = was0 == \"member\" ? \"writer\" : was0;\n{problem: state == nil || seen == nil ? \"there is no space \" + target : u == \"\" ? \"name the person whose role changes\" : state.archived ?? false ? \"the space is archived\" : !(mine_role in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator changes roles\" : theirs == nil ? \"they are not in the space; add them first\" : !(role in [\"viewer\", \"writer\", \"moderator\"]) ? \"a role is viewer, writer or moderator\" : was == \"owner\" ? \"the space's owner keeps their role\" : mine_role != \"owner\" \u0026\u0026 (role == \"moderator\" || was == \"moderator\") ? \"only the space's owner makes or unmakes moderators\" : \"\",\n members: theirs == nil || (was == role \u0026\u0026 string(theirs.via ?? \"\") == \"\" \u0026\u0026 string(theirs.askedAt ?? \"\") == \"\") ? [] : [{id: string(theirs._id), set: {role: role, via: \"\", askedAt: nil}, expect: theirs._seq}]}\n",
+        "expr": "let u = string(args.user ?? \"\");\nlet r0 = string(args.role ?? \"\");\nlet role = r0 == \"member\" ? \"writer\" : r0;\nlet was = (string(theirs?.customRole ?? \"\") != \"\" ? \"role:\" + string(theirs?.customRole) : string(theirs?.role ?? \"\") in [\"\", \"member\"] ? \"writer\" : string(theirs?.role));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : u == \"\" ? \"name the person whose role changes\" : state.archived ?? false ? \"the space is archived\" : !(mine?.can?.manageMembers ?? false) ? \"your role in this space does not let you change roles\" : theirs == nil ? \"they are not in the space; add them first\" : role == \"owner\" || !(role in (mine?.gives ?? {})) ? \"a role is viewer, writer or moderator, or one of the tenant's space roles\" : was == \"owner\" ? \"the space's owner keeps their role\" : !(mine?.gives?.[role] ?? false) ? \"you may not give the role \" + role + \" in this space\" : was in (mine?.gives ?? {}) \u0026\u0026 !(mine?.gives?.[was] ?? false) ? \"you may not take away the role \" + was + \" in this space\" : \"\",\n members: theirs == nil || (was == role \u0026\u0026 string(theirs.via ?? \"\") == \"\" \u0026\u0026 string(theirs.askedAt ?? \"\") == \"\") ? [] : [{id: string(theirs._id), set: {role: role startsWith \"role:\" ? \"custom\" : role, customRole: role startsWith \"role:\" ? role[5:] : \"\", via: \"\", askedAt: nil, reach: nil}, expect: theirs._seq}]}\n",
         "type": "json"
       }
     },
@@ -235,25 +235,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "mineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1020,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -311,7 +298,7 @@
     {
       "from": {
         "node": "mineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",
@@ -325,7 +312,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -335,27 +322,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {
@@ -426,16 +393,6 @@
       "to": {
         "node": "plan",
         "pin": "target"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "me"
       }
     },
     {

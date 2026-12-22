@@ -165,6 +165,9 @@ type Env struct {
 	// nil holds nothing. A feature whose Start does work of its own, not
 	// through a job, waits for it (Work.Wait) or skips while Work.Held.
 	Work *hold.Hold
+	// Control is the control account's JetStream (forge 72b-1), set where
+	// the process has a part in the control plane.
+	Control jetstream.JetStream
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

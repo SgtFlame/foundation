@@ -25,7 +25,7 @@ import (
 // indexes are kept in (live/project.Projections).
 type Projections interface {
 	live.Store
-	Follow(ctx context.Context, tenant uint64, area live.Area, name string, subjects []string, fn func(live.Event) error) error
+	Follow(ctx context.Context, tenant uint64, area live.Area, name, about string, subjects []string, fn func(live.Event) error) error
 	Updates(ctx context.Context, tenant uint64, projector, pattern string) (<-chan *live.Entry, error)
 	Side(ctx context.Context, tenant uint64, name string) (jetstream.KeyValue, error)
 	Rekeep(ctx context.Context, tenant uint64, projector, key string, fn func(value json.RawMessage, kept []string) ([]string, error)) error

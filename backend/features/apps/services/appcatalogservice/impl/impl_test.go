@@ -42,7 +42,7 @@ func (f fakeStore) WaitFor(context.Context, uint64, string, string, uint64, time
 	return live.Projected{}, nil
 }
 
-func (f fakeStore) Follow(context.Context, uint64, live.Area, string, []string, func(live.Event) error) error {
+func (f fakeStore) Follow(context.Context, uint64, live.Area, string, string, []string, func(live.Event) error) error {
 	return nil
 }
 

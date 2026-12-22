@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-topic-split",
   "name": "nexus.topic.split",
-  "description": "Splits replies (args.posts) off the target forum topic into a new topic with its own subject (args.subject) on a board of the forum (args.board; the topic's own when left out), forge 26k-3c: the earliest of them becomes the new topic and the rest its replies, and both topics' replies are numbered again in order. Only the channel's owner and admins, its space's owner and moderators and the board's own moderators. The action is kept as a nexusModAction, which the app applies in one batch (nexus.mod.apply).",
+  "description": "Splits replies (args.posts) off the target forum topic into a new topic with its own subject (args.subject) on a board of the forum (args.board; the topic's own when left out), forge 26k-3c: the earliest of them becomes the new topic and the rest its replies, and both topics' replies are numbered again in order. Only the channel's owner and admins, its space's owner and moderators (whose role holds space.manageTopics) and the board's own moderators. The action is kept as a nexusModAction, which the app applies in one batch (nexus.mod.apply).",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "topic.split",
     "title": "Split a topic",
-    "description": "Splits replies (args.posts) off the target forum topic into a new topic with its own subject (args.subject) on a board of the forum (args.board; the topic's own when left out), forge 26k-3c: the earliest of them becomes the new topic and the rest its replies, and both topics' replies are numbered again in order. Only the channel's owner and admins, its space's owner and moderators and the board's own moderators. The action is kept as a nexusModAction, which the app applies in one batch (nexus.mod.apply).",
+    "description": "Splits replies (args.posts) off the target forum topic into a new topic with its own subject (args.subject) on a board of the forum (args.board; the topic's own when left out), forge 26k-3c: the earliest of them becomes the new topic and the rest its replies, and both topics' replies are numbered again in order. Only the channel's owner and admins, its space's owner and moderators (whose role holds space.manageTopics) and the board's own moderators. The action is kept as a nexusModAction, which the app applies in one batch (nexus.mod.apply).",
     "args": {
       "type": "object",
       "properties": {
@@ -215,7 +215,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"] || (me != \"\" \u0026\u0026 me in map(src?.moderators ?? [], string(#)));\nlet posts = uniq(map(args.posts ?? [], string(#)));\nlet ids = map(replies ?? [], string(#._id));\nlet subject = trim(string(args.subject ?? \"\"));\n{problem: state == nil ? \"there is no topic \" + target : string(state.parent ?? \"\") != \"\" || string(chan?.style ?? \"chat\") != \"forum\" || string(state.board ?? \"\") == \"\" ? \"only a forum's topics are split\" : !isMod ? \"only moderators split topics\" : subject == \"\" ? \"give the new topic a subject\" : len(posts) == 0 ? \"choose the replies to split off\" : any(posts, !(# in ids)) ? \"only replies of this topic are split off\" : board == nil || string(board.channel ?? \"\") != string(state.channel ?? \"\") ? \"put the new topic on a board of this forum\" : \"\",\n actions: [{id: target + \"-m\" + string(now().UnixNano()), values: {action: \"split\", channel: string(state?.channel ?? \"\"), private: state?.private ?? false, topic: target, by: me, board: string(board?._id ?? \"\"), posts: posts, subject: subject}}]}\n",
+        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || (smine?.can?.manageTopics ?? false) || (me != \"\" \u0026\u0026 me in map(src?.moderators ?? [], string(#)));\nlet posts = uniq(map(args.posts ?? [], string(#)));\nlet ids = map(replies ?? [], string(#._id));\nlet subject = trim(string(args.subject ?? \"\"));\n{problem: state == nil ? \"there is no topic \" + target : string(state.parent ?? \"\") != \"\" || string(chan?.style ?? \"chat\") != \"forum\" || string(state.board ?? \"\") == \"\" ? \"only a forum's topics are split\" : !isMod ? \"only moderators split topics\" : subject == \"\" ? \"give the new topic a subject\" : len(posts) == 0 ? \"choose the replies to split off\" : any(posts, !(# in ids)) ? \"only replies of this topic are split off\" : board == nil || string(board.channel ?? \"\") != string(state.channel ?? \"\") ? \"put the new topic on a board of this forum\" : \"\",\n actions: [{id: target + \"-m\" + string(now().UnixNano()), values: {action: \"split\", channel: string(state?.channel ?? \"\"), private: state?.private ?? false, topic: target, by: me, board: string(board?._id ?? \"\"), posts: posts, subject: subject}}]}\n",
         "type": "json"
       }
     },
@@ -340,25 +340,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "smineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1700,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -456,7 +443,7 @@
     {
       "from": {
         "node": "smineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",
@@ -470,7 +457,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -480,27 +467,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {

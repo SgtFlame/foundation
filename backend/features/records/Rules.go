@@ -28,7 +28,9 @@ import (
 //     tenant's Owner role on the tenant (or is the Super Administrator,
 //     forge 07o); holdsRole(roleId), whether they hold that tenant role
 //     on the tenant, and member, whether they are a member and not a
-//     guest (forge 68a-2).
+//     guest (forge 68a-2); and may(action, id), whether they hold an
+//     action on one resource, such as space.invite on a Nexus space
+//     (forge 68x-1).
 //
 // An empty rule allows every record. A rule that fails to run, or gives
 // something other than a bool (record values are not typed, so Check
@@ -38,6 +40,7 @@ import (
 var ruleEnv = map[string]any{"record": map[string]any{}, "principal": map[string]any{
 	"hasRole": func(role string, record any) bool { return false }, "owner": false,
 	"holdsRole": func(role string) bool { return false }, "member": false,
+	"may": func(action string, id any) bool { return false },
 }}
 
 var rules sync.Map // source → *vm.Program
@@ -90,6 +93,12 @@ func RuleEnv(record map[string]json.RawMessage, p features.Principal) map[string
 		// person is a member of the tenant, not a guest, for audiences
 		"holdsRole": func(role string) bool { return authz.HoldsRole(context.Background(), p, role) },
 		"member":    authz.IsMember(p),
+		// forge 68x-1: an action on one resource, principal.may('space.invite',
+		// record.space), as authz.Check decides it
+		"may": func(action string, id any) bool {
+			s, _ := id.(string)
+			return authz.May(context.Background(), p, action, s)
+		},
 	}}
 }
 

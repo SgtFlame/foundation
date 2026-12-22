@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-channel-setDoc",
   "name": "nexus.channel.setDoc",
-  "description": "Sets the target channel's document title, or a forum's blurb (forge 68r-1): args.title (not a forum's) or args.blurb (a forum's only, Markdown, at most 500 characters; readers see Updated until they open it). The channel's owner, its space's moderators, the Nexus administrators and the tenant's Owner set them; a document itself is edited together in its room.",
+  "description": "Sets the target channel's document title, or a forum's blurb (forge 68r-1): args.title (not a forum's) or args.blurb (a forum's only, Markdown, at most 500 characters; readers see Updated until they open it). The channel's owner, its space's moderators (whose role holds space.editDocument), the Nexus administrators and the tenant's Owner set them; a document itself is edited together in its room.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "channel.setDoc",
     "title": "Set a channel's document title or a forum's blurb",
-    "description": "Sets the target channel's document title, or a forum's blurb (forge 68r-1): args.title (not a forum's) or args.blurb (a forum's only, Markdown, at most 500 characters; readers see Updated until they open it). The channel's owner, its space's moderators, the Nexus administrators and the tenant's Owner set them; a document itself is edited together in its room.",
+    "description": "Sets the target channel's document title, or a forum's blurb (forge 68r-1): args.title (not a forum's) or args.blurb (a forum's only, Markdown, at most 500 characters; readers see Updated until they open it). The channel's owner, its space's moderators (whose role holds space.editDocument), the Nexus administrators and the tenant's Owner set them; a document itself is edited together in its room.",
     "args": {
       "type": "object",
       "properties": {
@@ -103,14 +103,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the space",
       "position": {
         "x": 680,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "editDocument"
       }
     },
     {
@@ -122,7 +122,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let forum = string(seenT?.style ?? \"\") == \"forum\";\nlet hasTitle = args.title != nil;\nlet hasBlurb = args.blurb != nil;\nlet title = trim(string(args.title ?? \"\"));\nlet blurb = trim(string(args.blurb ?? \"\"));\n{problem: seenT == nil ? \"there is no channel \" + target : seenT.archived ?? false ? \"the channel is gone\" : !(kind == \"user\" \u0026\u0026 (string(seenT?.owner ?? \"\") == me || mod || (!guest \u0026\u0026 (admin || owner)))) ? \"only the channel's owner and its space's moderators change its document\" : !hasTitle \u0026\u0026 !hasBlurb ? \"give a title or a blurb\" : hasBlurb \u0026\u0026 !forum ? \"only a forum has a blurb; other channels have a document\" : hasTitle \u0026\u0026 forum ? \"a forum has a blurb, not a document\" : len(title) \u003e 120 ? \"a title is at most 120 characters\" : len(blurb) \u003e 500 ? \"a blurb is at most 500 characters\" : \"\",\n set: [{id: target, set: hasBlurb ? {blurb: blurb, docAt: string(now().UTC().Format(\"2006-01-02T15:04:05.000Z\")), docBy: me} : {docTitle: title}}]}\n"
+        "expr": "let forum = string(seenT?.style ?? \"\") == \"forum\";\nlet hasTitle = args.title != nil;\nlet hasBlurb = args.blurb != nil;\nlet title = trim(string(args.title ?? \"\"));\nlet blurb = trim(string(args.blurb ?? \"\"));\n{problem: seenT == nil ? \"there is no channel \" + target : seenT.archived ?? false ? \"the channel is gone\" : !(kind == \"user\" \u0026\u0026 (string(seenT?.owner ?? \"\") == me || mod || (!guest \u0026\u0026 (admin || owner)))) ? \"only the channel's owner and those its space lets edit documents change its document\" : !hasTitle \u0026\u0026 !hasBlurb ? \"give a title or a blurb\" : hasBlurb \u0026\u0026 !forum ? \"only a forum has a blurb; other channels have a document\" : hasTitle \u0026\u0026 forum ? \"a forum has a blurb, not a document\" : len(title) \u003e 120 ? \"a title is at most 120 characters\" : len(blurb) \u003e 500 ? \"a blurb is at most 500 characters\" : \"\",\n set: [{id: target, set: hasBlurb ? {blurb: blurb, docAt: string(now().UTC().Format(\"2006-01-02T15:04:05.000Z\")), docBy: me} : {docTitle: title}}]}\n"
       }
     },
     {
@@ -330,7 +330,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -346,7 +346,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "plan",

@@ -39,7 +39,14 @@ func (c *chatProvider) Complete(ctx context.Context, in chatservice.ChatInput) (
 
 func (c *chatProvider) Stream(ctx context.Context, in chatservice.ChatInput, onDelta func(chatservice.Delta) error) (chatservice.ChatOutput, error) {
 	start := time.Now()
-	out, err := c.Provider.Stream(ctx, in, onDelta)
+	first := true
+	out, err := c.Provider.Stream(ctx, in, func(d chatservice.Delta) error {
+		if first {
+			first = false
+			firstWord.Since(start, in.Model)
+		}
+		return onDelta(d)
+	})
 	c.record(ctx, in, out, err, start)
 	return out, err
 }

@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { filePath } from '../../../services/messageFilePath.ts'
+import { MAX_FILE, isPicture, pastedName, photoSize, sizeText, take } from './attachments.ts'
+
+test('a drop or paste takes what fits and says why the rest does not', () => {
+  const f = (name: string, size = 1) => ({ name, size })
+  assert.deepEqual(take([f('a'), f('big', MAX_FILE + 1), f('b')], 0), { files: [f('a'), f('b')], refused: 'big is larger than 25 MB.' })
+  const many = take([f('a'), f('b'), f('c')], 8)
+  assert.equal(many.files.length, 2)
+  assert.equal(many.refused, 'A message takes at most 10 files.')
+})
+
+test('a photo is redrawn to at most 2560 px, never larger', () => {
+  assert.deepEqual(photoSize(4032, 3024), { width: 2560, height: 1920 })
+  assert.deepEqual(photoSize(3024, 4032), { width: 1920, height: 2560 })
+  assert.deepEqual(photoSize(800, 600), { width: 800, height: 600 })
+})
+
+test('names, kinds and sizes', () => {
+  assert.equal(pastedName('image.png', new Date(2026, 11, 22, 9, 5, 7)), 'Screenshot 2026-12-22 09.05.07.png')
+  assert.equal(pastedName('shot.png', new Date()), 'shot.png')
+  assert.ok(isPicture('image/webp') && !isPicture('image/svg+xml') && !isPicture(undefined))
+  assert.deepEqual([sizeText(12), sizeText(2048), sizeText(3 * 1024 * 1024)], ['12 B', '2 KB', '3 MB'])
+})
+
+test('the address per client and tenant', () => {
+  assert.equal(filePath(false, undefined, 'm1', '9'), '/nexus/files/own/m1/9')
+  assert.equal(filePath(false, '2', 'm1', '9'), '/nexus/files/2/m1/9')
+  assert.equal(filePath(true, '7', 'a/b', '9'), '/guest/files/7/a%2Fb/9')
+})

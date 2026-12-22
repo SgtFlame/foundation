@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-lesson-add",
   "name": "nexus.lesson.add",
-  "description": "Adds a lesson to a lessons channel as a draft (forge 170j-2), its target the id the browser made: a post in args.channel at the end of args.section, its subject args.title, its article args.body (a rich-text document; args.text its Markdown or plain text), args.kind text (the default) or guided, args.minutes. Only the channel's owner, its space's moderators or a tenant administrator add lessons; readers see it once published (nexus.lesson.publish).",
+  "description": "Adds a lesson to a lessons channel as a draft (forge 170j-2), its target the id the browser made: a post in args.channel at the end of args.section, its subject args.title, its article args.body (a rich-text document; args.text its Markdown or plain text), args.kind text (the default) or guided, args.minutes. Only the channel's owner, its space's moderators (whose role holds space.manageLessons) or a tenant administrator add lessons; readers see it once published (nexus.lesson.publish).",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "lesson.add",
     "title": "Add a lesson",
-    "description": "Adds a lesson to a lessons channel as a draft (forge 170j-2), its target the id the browser made: a post in args.channel at the end of args.section, its subject args.title, its article args.body (a rich-text document; args.text its Markdown or plain text), args.kind text (the default) or guided (then args.guide, the guide it plays), args.minutes. Only the channel's owner, its space's moderators or a tenant administrator add lessons; readers see it once published (nexus.lesson.publish).",
+    "description": "Adds a lesson to a lessons channel as a draft (forge 170j-2), its target the id the browser made: a post in args.channel at the end of args.section, its subject args.title, its article args.body (a rich-text document; args.text its Markdown or plain text), args.kind text (the default) or guided (then args.guide, the guide it plays), args.minutes. Only the channel's owner, its space's moderators (whose role holds space.manageLessons) or a tenant administrator add lessons; readers see it once published (nexus.lesson.publish).",
     "args": {
       "type": "object",
       "properties": {
@@ -140,14 +140,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the channel's space",
       "position": {
         "x": 1360,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "manageLessons"
       }
     },
     {
@@ -240,7 +240,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" && !(guest ?? false) && ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" && (tadmin || (chan != nil && string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil && string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet t = trim(string(args.title ?? \"\"));\nlet kind0 = string(args.kind ?? \"\") == \"\" ? \"text\" : string(args.kind);\nlet mins = int(args.minutes ?? 0);\nlet gd = trim(string(args.guide ?? \"\"));\nlet text = trim(string(args.text ?? \"\")) == \"\" ? t : trim(string(args.text));\n{problem: state != nil ? \"\" : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, its space's moderators or a tenant administrator add lessons\" : sec == nil || string(sec.channel ?? \"\") != string(chan._id) ? \"choose a section of this channel\" : t == \"\" ? \"a lesson needs a title\" : len(t) > 200 ? \"a lesson's title is at most 200 characters\" : !(kind0 in [\"text\", \"guided\"]) ? \"a lesson's kind is text or guided\" : kind0 == \"guided\" && gd == \"\" ? \"a guided lesson names its guide\" : gd != \"\" && !(gd matches \"^[A-Za-z0-9_-]{1,120}$\") ? \"a guide's id is letters, digits, - and _\" : mins < 0 || mins > 600 ? \"minutes is 0 to 600\" : \"\",\n skip: state != nil,\n values: {channel: string(chan?._id ?? \"\"), author: me, text: text, subject: t, body: args.body, parent: \"\", private: chan?.private ?? false, lessonSection: string(sec?._id ?? \"\"), lessonRank: rank, lessonKind: kind0, lessonGuide: kind0 == \"guided\" ? gd : \"\", lessonMinutes: mins, lessonSpace: string(chan?.space ?? \"\"), draft: true}}\n"
+        "expr": "let tadmin = kind == \"user\" && !(guest ?? false) && ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" && (tadmin || (chan != nil && string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil && string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet t = trim(string(args.title ?? \"\"));\nlet kind0 = string(args.kind ?? \"\") == \"\" ? \"text\" : string(args.kind);\nlet mins = int(args.minutes ?? 0);\nlet gd = trim(string(args.guide ?? \"\"));\nlet text = trim(string(args.text ?? \"\")) == \"\" ? t : trim(string(args.text));\n{problem: state != nil ? \"\" : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, those its space lets manage lessons or a tenant administrator add lessons\" : sec == nil || string(sec.channel ?? \"\") != string(chan._id) ? \"choose a section of this channel\" : t == \"\" ? \"a lesson needs a title\" : len(t) > 200 ? \"a lesson's title is at most 200 characters\" : !(kind0 in [\"text\", \"guided\"]) ? \"a lesson's kind is text or guided\" : kind0 == \"guided\" && gd == \"\" ? \"a guided lesson names its guide\" : gd != \"\" && !(gd matches \"^[A-Za-z0-9_-]{1,120}$\") ? \"a guide's id is letters, digits, - and _\" : mins < 0 || mins > 600 ? \"minutes is 0 to 600\" : \"\",\n skip: state != nil,\n values: {channel: string(chan?._id ?? \"\"), author: me, text: text, subject: t, body: args.body, parent: \"\", private: chan?.private ?? false, lessonSection: string(sec?._id ?? \"\"), lessonRank: rank, lessonKind: kind0, lessonGuide: kind0 == \"guided\" ? gd : \"\", lessonMinutes: mins, lessonSpace: string(chan?.space ?? \"\"), draft: true}}\n"
       }
     },
     {
@@ -389,7 +389,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -455,7 +455,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "plan",

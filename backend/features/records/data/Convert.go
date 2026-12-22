@@ -51,7 +51,7 @@ func Follow(args features.ServiceArgs, deps Deps) error {
 	}
 	tenant := args.Principal.TenantID
 	subject := live.Target{Area: live.AreaDefinitions, Type: entities.TargetType, ID: "*"}.Subject(tenant, entities.EventPublished)
-	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, Converter, []string{subject}, func(e live.Event) error {
+	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, Converter, "Converts records' values when a published type changes.", []string{subject}, func(e live.Event) error {
 		return convert(deps, e)
 	})
 }

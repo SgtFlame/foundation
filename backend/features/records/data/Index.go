@@ -338,7 +338,7 @@ func (t *tree) walk(from, to string, desc bool, fn func(entry string) bool) {
 func followIndexes(args features.ServiceArgs, deps Deps) error {
 	tenant := args.Principal.TenantID
 	subject := live.Target{Area: live.AreaDefinitions, Type: entities.TargetType, ID: "*"}.Subject(tenant, entities.EventPublished)
-	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, Indexer, []string{subject}, func(e live.Event) error {
+	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, Indexer, "Rebuilds record indexes when an entity type is published.", []string{subject}, func(e live.Event) error {
 		return reindex(deps, e)
 	})
 }

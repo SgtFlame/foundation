@@ -17,6 +17,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/ai/providers"
 	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
 	"github.com/SgtFlame/foundation/backend/features/db"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/tools/settings"
 )
@@ -168,6 +169,8 @@ func (l Loop) Run(args RunArgs) Outcome {
 // n-th time (from 1): 2, 4, 8… seconds. Tests shorten it.
 var RetryWait = func(n int) time.Duration { return time.Second << n }
 
+var busyRetries = metrics.Counter("axiom_model_retries_total", "Calls to AI models tried again because the provider was busy.")
+
 // busy reports whether a failed call is worth trying again: the provider
 // was too busy (503) or the quota's rate was passed (429), not a missing
 // key (also 503).
@@ -187,6 +190,7 @@ func (l Loop) completeRetrying(args RunArgs, req chatservice.CompleteArgs, said 
 		}
 		out.Usage = append(out.Usage, resp.Usage)
 		wait := RetryWait(try)
+		busyRetries.Inc()
 		Log.With("status", resp.Common.Code, "try", try).Warn(ctx, "the provider is busy (%d); trying again in %s", resp.Common.Code, wait)
 		if args.OnRetry != nil {
 			args.OnRetry(try, wait, int(resp.Common.Code))
@@ -407,7 +411,7 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, byWire map
 func run(tool Tool, call Call) (res Result, err error) {
 	defer func() {
 		if p := recover(); p != nil {
-			Log.With("tool", tool.ID).Error(call.Context(), fmt.Errorf("%v", p), "tool %s panicked", tool.ID)
+			metrics.Panicked(call.Context(), "tool", tool.ID, p)
 			res, err = Result{}, errors.New("the tool failed unexpectedly")
 		}
 	}()

@@ -31,6 +31,8 @@ type Pusher struct {
 	Send func(ctx context.Context, zipped []byte) (status int, text string, err error)
 	// Collect adds readings, and returns within a few seconds (nil: none).
 	Collect func(ctx context.Context, b *Batch)
+	// Only leaves out what the program itself counts: just what Collect adds.
+	Only bool
 	// Dir keeps what waits, when given; MaxBytes is the most of it (50 MB).
 	Dir      string
 	MaxBytes int64
@@ -77,7 +79,9 @@ func (p *Pusher) Run(ctx context.Context) {
 		if p.Collect != nil {
 			p.Collect(ctx, &b)
 		}
-		b.Live()
+		if !p.Only {
+			b.Live()
+		}
 		if ctx.Err() == nil && b.Len() > 0 {
 			var body bytes.Buffer
 			z := gzip.NewWriter(&body)

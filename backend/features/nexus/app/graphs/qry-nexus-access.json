@@ -94,15 +94,6 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The caller's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "pq",
       "type": "data.expression",
       "position": {
@@ -173,6 +164,24 @@
       }
     },
     {
+      "id": "mineR",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
+      "position": {
+        "x": 1360,
+        "y": 600
+      }
+    },
+    {
+      "id": "rolesR",
+      "type": "nexus.spaceRoles",
+      "title": "The roles and what each may do here",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      }
+    },
+    {
       "id": "out",
       "type": "data.expression",
       "position": {
@@ -181,7 +190,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet own = m == nil || string(m.via ?? \"\") == \"audience\" ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet isOwner = spc != nil \u0026\u0026 string(spc.owner ?? \"\") == me;\nlet r = isOwner ? 4 : max(own, aud);\nlet manage = r \u003e= 3;\nstring(space ?? \"\") == \"\" ? {found: false, role: \"\", manage: false, roles: froles ?? [], members: int(fmembers ?? 0)} :\nspc == nil ? {found: false, role: \"\", manage: false} :\n!manage ? {found: true, role: names[r], manage: false, owner: false, asked: string(m?.askedAt ?? \"\") != \"\"} :\n{found: true, role: names[r], manage: true, owner: isOwner, asked: false,\n allowance: int(allow ?? 100), guests: int(fguests ?? 0), members: int(fmembers ?? 0), roles: froles ?? [],\n sender: string(conn ?? \"\") != \"\" ? \"tenant\" : (fmail ?? false) ? \"deployment\" : \"none\", joinBase: string(fjoin ?? \"\"), guestUsers: fguests2 ?? [],\n audiences: spc.audiences ?? []}\n"
+        "expr": "let isOwner = spc != nil \u0026\u0026 string(spc.owner ?? \"\") == me;\nlet role = string(mine?.role ?? \"\");\nlet can = mine?.can ?? {};\nlet manage = mine?.manages ?? false;\nstring(space ?? \"\") == \"\" ? {found: false, role: \"\", manage: false, roles: froles ?? [], members: int(fmembers ?? 0), spaceRoles: sroles ?? [], permissions: sperms ?? []} :\nspc == nil ? {found: false, role: \"\", manage: false} :\n!manage ? {found: true, role: role, roleName: string(mine?.roleName ?? \"\"), can: can, manage: false, owner: false, asked: string(m?.askedAt ?? \"\") != \"\"} :\n{found: true, role: role, roleName: string(mine?.roleName ?? \"\"), spaceRoles: sroles ?? [], permissions: sperms ?? [], managing: mine?.managing ?? [], can: can, gives: mine?.gives ?? {}, manage: true, owner: isOwner, asked: false,\n allowance: int(allow ?? 100), guests: int(fguests ?? 0), members: int(fmembers ?? 0), roles: froles ?? [],\n sender: string(conn ?? \"\") != \"\" ? \"tenant\" : (fmail ?? false) ? \"deployment\" : \"none\", joinBase: string(fjoin ?? \"\"), guestUsers: fguests2 ?? [],\n audiences: spc.audiences ?? []}\n"
       }
     },
     {
@@ -291,26 +300,6 @@
       "to": {
         "node": "out",
         "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "out",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "out",
-        "pin": "tmember"
       }
     },
     {
@@ -451,6 +440,66 @@
       "to": {
         "node": "ret",
         "pin": "result"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "mineR",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "out",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rolesR",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "rolesR",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "out",
+        "pin": "sroles"
+      }
+    },
+    {
+      "from": {
+        "node": "rolesR",
+        "pin": "permissions"
+      },
+      "to": {
+        "node": "out",
+        "pin": "sperms"
       }
     }
   ]

@@ -95,6 +95,7 @@ var Allow = []Row{
 	// paces, and invite codes (forge 68c-1). Wiring hands guests' sign-in
 	// the application database and the services account (68b-1).
 	{Package: "features/approvals/public", Owner: "approvals", Storage: "review codes, sessions and rates (tenant KV)", Imports: []string{jsImp}},
+	{Package: "features/assignments", Owner: "assignments", Storage: "standing assignments' wake consumers on the event streams", Imports: []string{jsImp}},
 	{Package: "features/forms/public", Owner: "forms", Storage: "form keys, nonces and rates (tenant KV)", Imports: []string{jsImp}},
 	{Package: "features/gtm/book", Owner: "gtm", Storage: "booking pages' rate limits (tenant KV)", Imports: []string{jsImp}},
 	{Package: "features/gtm/prefs", Owner: "gtm", Storage: "preference links' signing key (tenant KV)", Imports: []string{jsImp}},
@@ -102,6 +103,9 @@ var Allow = []Row{
 	{Package: "features/identity/guest", Owner: "identity", Storage: "application DB; guests' codes, keys and rates (services KV)", Imports: []string{gormImp, jsImp}},
 	{Package: "features/mailbulk/pace", Owner: "mailbulk", Storage: "daily caps and pace per connection (tenant KV)", Imports: []string{jsImp}},
 	{Package: "features/maintenance", Owner: "maintenance", Storage: "the deployment's maintenance notice (services KV maintenance_notice)", Imports: []string{jsImp}},
+	{Package: "features/monitoring", Owner: "monitoring", Storage: "passes the control account's JetStream to natsmon", Imports: []string{jsImp}},
+	{Package: "features/monitoring/natsmon", Owner: "monitoring", Storage: "NATS's own figures (control account KV mon_nats)", Imports: []string{jsImp}},
+	{Package: "features/nexus/files", Owner: "nexus", Storage: "message uploads and guests' file allowances (tenant KV nexus_files_<tenant>)", Imports: []string{jsImp}},
 	{Package: "features/nexus/invites", Owner: "nexus", Storage: "open invites' codes (services KV nexus_invite_codes)", Imports: []string{jsImp}},
 	{Package: "features/notifications/push", Owner: "notifications", Storage: "people's push browsers, settings and sent keys (services KV push_*), the PUSH work queue", Imports: []string{jsImp}},
 	{Package: "features/web/search", Owner: "web", Storage: "search cache (tenant KV)", Imports: []string{jsImp}},

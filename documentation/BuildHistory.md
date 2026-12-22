@@ -2339,6 +2339,10 @@ A planned pause of the whole server is announced by its host's `axiomd` (`axiomd
 
 `invitationservice` makes a tenant for a person invited by email, sets it up in the background (applications offered and installed, favorites pinned) and mails a link that lets them choose how they sign in ([MultiTenant.md](../MultiTenant.md) › *Built in forge 88g*). Presets are contributed on `identity.invitePreset`. Later parts: work that must finish after a request, in any process, can follow its setup's lease in the row, with attempts and a sweep.
 
+### Forge 68x-1, 68x-2, 68v-1 and 68v-2: space permissions and files in messages (2026-12-22)
+
+`authz.DeriveRoles`, `Action.Named`, `ResourceType.Under`, `principal.may`; `features/nexus/spaceaccess` (the `space` resource type, roles 130 to 133, *Space permissions*), every space command moved from ranks to permissions, `nexus.space.setPermissions`, custom roles in spaces ([Nexus.md](../Nexus.md), [RBAC.md](../RBAC.md)). `features/nexus/files` (guest and member routes, limits, sweep), `data.GuardFiles`, `records/files/kind`, `chat.attachments` and `chat.attach` ([ServerUI.md](../ServerUI.md)). No new dependency. Later parts: show an action in a space by `can` from `nexus.access` or `nexus.channels`; draw a message's files with `chat.attachments`.
+
 ### Forge 72a-2: figures of machines and services (2026-12-22)
 
 `features/metrics` (declaring, the catalog, `Pusher`), `features/controlplane/collect` (the collectors `axiomd` runs), `lxd.Client.Metrics`, `shipMetrics` in `axiomd.json` ([Monitoring.md](../Monitoring.md)). New dependency: `github.com/VictoriaMetrics/metrics` (MIT). Later parts: measure only through `features/metrics`, with a label from its list; add a machine's figure as a collector that finds its own subject.
@@ -2350,3 +2354,11 @@ A planned pause of the whole server is announced by its host's `axiomd` (`axiomd
 ## Forge 23d-7c: backups as records
 
 Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copies in a second region*). A host's daemon reports its backups and their settings in its facts, and the control plane keeps them as `infraBackup` and `infraBackupSettings` records of the `infrastructure` app. A run's events are kept on the host until NATS takes them, so a script may stop NATS; a request that reaches a starting daemon twice runs once. `infra.compute@1` has `storage.setCopies` (Azure). The icon `backup` is in the icon map.
+
+### Forge 72b-1: NATS, stream by stream (2026-12-22)
+
+`features/monitoring` (`Push`, `WatchNATS`), `features/monitoring/natsmon` (the collector, the names, `monitoring.nats`), `ctl.NewLease` over KV `ctl_leases`, `serve --vmetrics-url`, `wiring.Env.Control` ([Monitoring.md](../Monitoring.md)). `Projections.Follow` and `FollowNew` take an `about` after the name. Later parts: describe each stream, bucket and consumer; do the control plane's one-place work under a `ctl` lease; read NATS's detail from `mon_nats` through the query, never by asking the system account again.
+
+### Forge 72b-2: Axiom's own figures (2026-12-22)
+
+`metrics.Operation`, `metrics.Panicked`, `metrics/metricstest`, `rest.Recovery`, `monitoring.Collect`, and the measuring of requests, commands, live queries, projections, followers, live connections, pages, jobs, blueprints, paid calls, searches, database queries, pushes, web hooks and the process ([Monitoring.md](../Monitoring.md)). Later parts: a new kind of work that passes one point is an `Operation` there; a test reads figures with `metricstest`; a panic that is caught is `metrics.Panicked`.

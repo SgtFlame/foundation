@@ -74,6 +74,84 @@
       }
     },
     {
+      "id": "chanId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.channel ?? \"\") != \"\" ? string(state.channel) : \"none\""
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "spcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") != \"\" ? string(chan.space) : \"none\""
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "smineId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + me"
+      }
+    },
+    {
+      "id": "smine",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "smineR",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
+      "position": {
+        "x": 1700,
+        "y": 600
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -81,7 +159,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let slot = trim(args.slot ?? \"\");\nlet card = state?.card;\nlet people = map(card?.people ?? [], string(#));\n{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : card == nil || card.kind != \"slots\" ? \"the message proposes no times\" : me == \"\" ? \"only a person votes\" : !(me in people) ? \"only the people it asks vote\" : (card.chosen ?? \"\") != \"\" ? \"a time is already chosen\" : !any(card.slots ?? [], string(#.start) == slot) ? \"that is not one of its times\" : \"\",\n added: mine != nil ? [] : [{id: target + \"-\" + me, values: {message: target, channel: state?.channel ?? \"\", user: me, slot: slot, private: state?.private ?? false}}],\n changed: mine != nil \u0026\u0026 mine?.slot != slot ? [{id: mine?._id ?? \"\", set: {slot: slot}, expect: mine?._seq}] : []}\n",
+        "expr": "let slot = trim(args.slot ?? \"\");\nlet card = state?.card;\nlet people = map(card?.people ?? [], string(#));\n{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : card == nil || card.kind != \"slots\" ? \"the message proposes no times\" : me == \"\" ? \"only a person votes\" : smine != nil \u0026\u0026 !(smine?.can?.react ?? false) ? \"your role in this space does not let you vote\" : !(me in people) ? \"only the people it asks vote\" : (card.chosen ?? \"\") != \"\" ? \"a time is already chosen\" : !any(card.slots ?? [], string(#.start) == slot) ? \"that is not one of its times\" : \"\",\n added: mine != nil ? [] : [{id: target + \"-\" + me, values: {message: target, channel: state?.channel ?? \"\", user: me, slot: slot, private: state?.private ?? false}}],\n changed: mine != nil \u0026\u0026 mine?.slot != slot ? [{id: mine?._id ?? \"\", set: {slot: slot}, expect: mine?._seq}] : []}\n",
         "type": "json"
       }
     },
@@ -569,6 +647,106 @@
       "to": {
         "node": "w1w",
         "pin": "expect"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spcId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "smineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "smine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "smineR",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "smine"
       }
     }
   ]

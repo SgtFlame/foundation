@@ -81,7 +81,7 @@ func TestSpaceDirectMessages(t *testing.T) {
 	guestRefused("dm.start", gb, map[string]any{"user": fmt.Sprint(cy), "space": "beta"}, "a direct conversation's id is")
 	guestRefused("dm.start", dmID(gil, cy), map[string]any{"user": fmt.Sprint(cy), "space": "beta"}, "they are not in that space")
 	s.refused(cy, "dm.start", dmID(cy, bo), map[string]any{"user": fmt.Sprint(bo), "space": "beta"}, "you are not in that space")
-	s.refused(bo, "space.setDMs", "beta", map[string]any{"dms": "off"}, "only the space's owner and moderators")
+	s.refused(bo, "space.setDMs", "beta", map[string]any{"dms": "off"}, "does not let you set who may start")
 	s.refused(ana, "space.setDMs", "beta", map[string]any{"dms": "sometimes"}, "dms must be one of")
 
 	// A moderator narrows it to members: the guest is refused, a member is not

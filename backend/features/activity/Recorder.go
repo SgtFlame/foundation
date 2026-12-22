@@ -177,13 +177,13 @@ func (r *Recorder) Start(ctx context.Context, tenants func() ([]uint64, error)) 
 // activity.
 func (r *Recorder) Serve(ctx context.Context, tenant uint64) error {
 	p := r.d().Projections
-	err := p.FollowNew(ctx, tenant, live.AreaRecords, RecordsFollower, []string{live.StreamSubjects(tenant, live.AreaRecords)}, func(e live.Event) error {
+	err := p.FollowNew(ctx, tenant, live.AreaRecords, RecordsFollower, "Keeps people's recent activity from their record changes.", []string{live.StreamSubjects(tenant, live.AreaRecords)}, func(e live.Event) error {
 		return r.recordEvent(ctx, tenant, e)
 	})
 	if err != nil {
 		return err
 	}
-	return p.FollowNew(ctx, tenant, live.AreaDefinitions, DefinitionsFollower, []string{live.StreamSubjects(tenant, live.AreaDefinitions)}, func(e live.Event) error {
+	return p.FollowNew(ctx, tenant, live.AreaDefinitions, DefinitionsFollower, "Keeps people's recent activity from their edits of definitions.", []string{live.StreamSubjects(tenant, live.AreaDefinitions)}, func(e live.Event) error {
 		return r.opEvent(ctx, tenant, e)
 	})
 }

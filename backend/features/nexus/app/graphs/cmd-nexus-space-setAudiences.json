@@ -24,7 +24,7 @@
               },
               "role": {
                 "type": "string",
-                "description": "viewer, writer or moderator"
+                "description": "viewer, writer, moderator, or role:\u003cid\u003e, a custom role of the tenant that holds space permissions"
               }
             }
           }
@@ -77,6 +77,38 @@
       }
     },
     {
+      "id": "mineId",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-\" + me"
+      }
+    },
+    {
+      "id": "mine",
+      "type": "records.get",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "mineR",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
+      "position": {
+        "x": 1360,
+        "y": 600
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -84,7 +116,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let list = args.audiences ?? [];\nlet bad = filter(list, !(string(#.who ?? \"\") == \"members\" || string(#.who ?? \"\") matches \"^role:[0-9]+$\") || !(string(#.role ?? \"\") in [\"viewer\", \"writer\", \"moderator\"]));\nlet auds = map(list, ({who: string(#.who), role: string(#.role)}));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : state.archived ?? false ? \"the space is archived\" : string(state.owner ?? \"\") != me ? \"only the space's owner sets its audiences\" : len(list) \u003e 20 ? \"a space has at most 20 audiences\" : len(bad) \u003e 0 ? \"an audience is {who, role}: who is members or role:\u003cid\u003e, role is viewer, writer or moderator\" : len(uniq(map(auds, #.who))) != len(auds) ? \"name each audience once\" : \"\",\n set: {audiences: auds}, expect: seen?._seq}\n",
+        "expr": "let list = args.audiences ?? [];\nlet bad = filter(list, !(string(#.who ?? \"\") == \"members\" || string(#.who ?? \"\") matches \"^role:[0-9]+$\") || !(string(#.role ?? \"\") in [\"viewer\", \"writer\", \"moderator\"] || string(#.role ?? \"\") matches \"^role:[0-9]+$\"));\nlet auds = map(list, ({who: string(#.who), role: string(#.role)}));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : state.archived ?? false ? \"the space is archived\" : !(mine?.can?.manageAudiences ?? false) ? \"your role in this space does not let you set its audiences\" : len(list) \u003e 20 ? \"a space has at most 20 audiences\" : len(bad) \u003e 0 ? \"an audience is {who, role}: who is members or role:\u003cid\u003e, role is viewer, writer or moderator, or one of the tenant's space roles\" : any(auds, !(mine?.gives?.[#.role] ?? false)) ? \"you may not give one of these roles in this space\" : len(uniq(map(auds, #.who))) != len(auds) ? \"name each audience once\" : \"\",\n set: {audiences: auds}, expect: seen?._seq}\n",
         "type": "json"
       }
     },
@@ -217,16 +249,6 @@
     },
     {
       "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
         "node": "plan",
         "pin": "value"
       },
@@ -343,6 +365,66 @@
       "to": {
         "node": "w",
         "pin": "expect"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "mine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "mineR",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
       }
     }
   ]

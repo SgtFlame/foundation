@@ -27,10 +27,20 @@
         {
           "id": "moderator",
           "name": "Moderator"
+        },
+        {
+          "id": "custom",
+          "name": "Custom role"
         }
       ],
       "default": "writer",
-      "description": "The role a joiner gets: viewer or writer; moderator only on a personal invite from the space's owner"
+      "description": "The role a joiner gets: viewer or writer; moderator only on a personal invite from the space's owner. custom (forge 68x-2) names a role of the tenant in customRole"
+    },
+    {
+      "id": "customRole",
+      "name": "Custom role",
+      "type": "text",
+      "description": "Forge 68x-2: the id of the tenant's custom role, when role is custom"
     },
     {
       "id": "spaces",

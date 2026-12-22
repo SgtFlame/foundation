@@ -30,7 +30,7 @@ func followAccess(args features.ServiceArgs, deps Deps) error {
 	}
 	tenant := args.Principal.TenantID
 	t := live.Target{Area: live.AreaDefinitions, Type: TargetType, ID: "*"}
-	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, AccessFollower, []string{t.Subjects(tenant)}, func(e live.Event) error {
+	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, AccessFollower, "Keeps installed apps' roles in step.", []string{t.Subjects(tenant)}, func(e live.Event) error {
 		ctx := context.Background()
 		app := e.Target.ID
 		if e.Type == EventUninstalled {
