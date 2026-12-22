@@ -37,8 +37,11 @@ function MaintenanceNotice() {
       live.probe()
       setSilent(live.getStatus() !== 'open' || at - live.lastHeard() > silentAfter)
     }
+    // at once too: the page may have been open for hours without a tick
+    const first = setTimeout(tick, 0)
     const timer = setInterval(tick, 1000)
     return () => {
+      clearTimeout(first)
       clearInterval(timer)
       setSilent(false)
     }
