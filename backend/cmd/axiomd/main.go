@@ -22,6 +22,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/daemon"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/hostd"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/packages"
+	"github.com/SgtFlame/foundation/backend/features/maintenance"
 )
 
 const defaultConfig = "/etc/axiomd/axiomd.json"
@@ -45,6 +46,8 @@ func main() {
 			os.Exit(2)
 		}
 		err = agent.AskLocal("", os.Args[2]) // forge 20d-2: run by axiom-serve-creds@<unit>
+	case "notice":
+		err = notice(os.Args[2:])
 	case "version":
 		fmt.Println(daemon.Version)
 	default:
@@ -64,6 +67,8 @@ func usage() {
   axiomd host [--config f] [--lxd-socket path]
   axiomd agent [--config f]
   axiomd unit-credentials <unit>
+  axiomd notice --reason backup|deploy|upgrade [--in 5m] [--for 1m] [--message text] [--config f]
+  axiomd notice --clear [--config f]
   axiomd repo-serve [--config f] [--listen addr]
   axiomd version`)
 }
@@ -156,5 +161,34 @@ func repoServe(args []string) error {
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	return nil
+}
+
+// notice tells everyone with Axiom open of a planned pause (forge 23d-7b),
+// or with --clear that it is over; only a host's daemon may. It prints when
+// the pause starts, in Unix seconds, for the script that waits for it.
+func notice(args []string) error {
+	fs := flag.NewFlagSet("notice", flag.ExitOnError)
+	config := fs.String("config", defaultConfig, "the config file")
+	reason := fs.String("reason", "", "why: backup, deploy or upgrade")
+	in := fs.Duration("in", 5*time.Minute, "how long until the pause")
+	lasts := fs.Duration("for", time.Minute, "how long the pause is expected to last")
+	message := fs.String("message", "", "a sentence shown with it")
+	over := fs.Bool("clear", false, "the pause is over, or called off")
+	_ = fs.Parse(args)
+	c, err := daemon.LoadConfig(*config)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if *over {
+		return daemon.ClearNotice(ctx, c)
+	}
+	n := maintenance.Notice{Reason: *reason, StartsAt: time.Now().Add(*in).UTC().Truncate(time.Second), ExpectedSeconds: int(lasts.Seconds()), Message: *message}
+	if err := daemon.Notify(ctx, c, n); err != nil {
+		return err
+	}
+	fmt.Println(n.StartsAt.Unix())
 	return nil
 }
