@@ -720,3 +720,4 @@ A page asks which screen it is on with `client.formFactor` (87a); prefer these, 
 
 - **`feedback.action`** `{message, status}`: *Make a task* on a post, *Tasks…* once it became one. A press opens the one feedback panel the workbench mounts (`src/feedback/FeedbackPanel.tsx`), which speaks to the `nexus.feedback.*` calls about the post in the tenant its page is of. A client that mounts no panel, as the guest client, draws nothing.
 - **`feedback.status`** `{message, status, can}`: the chip *Open*, *In progress*, *Done* or *Closed*; pressing it opens the panel for those who `can`.
+- **`feedback.crm`** `{message, quiet}` (forge 68n-2): *Add to CRM* on a post, for a reader whose role in their own tenant's CRM may add contacts and activities; nothing for others and in the guest client. Once the post is a note there it says *In CRM* and opens the contact. `quiet` keeps it from following the note, for a button on every row of a long list.

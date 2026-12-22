@@ -16,6 +16,8 @@ const (
 	CallLinkTask = "nexus.feedback.linkTask"
 	CallUnlink   = "nexus.feedback.unlink"
 	CallBoard    = "nexus.feedback.board"
+	CallCRMLook  = "nexus.feedback.crmLook"
+	CallAddToCRM = "nexus.feedback.addToCrm"
 )
 
 // Contribute registers the calls. None is a guest's: they have no tenant
@@ -91,6 +93,24 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 			b, fail := d.SetBoard(c.ServiceArgs, p.Tenant, p.Message, req.Project)
 			if fail == nil {
 				c.Emit("board", b)
+			}
+			return fail
+		})
+	add(CallCRMLook, "Look for a post's author in the CRM",
+		"The post's author, the contacts of the caller's CRM with their email, each with its company and open deals, and the note the post became there: {tenant?, message}. The caller must also be able to add contacts and activities (forge 68n-2). Ends with one crm event.",
+		func(c live.CallRun, d Deps, p post) *features.ServiceResponse {
+			v, fail := d.CRMLook(c.ServiceArgs, p.Tenant, p.Message)
+			if fail == nil {
+				c.Emit("crm", v)
+			}
+			return fail
+		})
+	add(CallAddToCRM, "Add a post to the CRM",
+		"Logs a post as a note on its author's contact as the caller, once, and adds the contact when the CRM has none with their email: {tenant?, message, contact?, deal?, note?, name?}. Records no consent to marketing. Ends with one note event.",
+		func(c live.CallRun, d Deps, p post) *features.ServiceResponse {
+			n, fail := d.AddToCRM(c.ServiceArgs, p.Tenant, p.Message, decode[AddCRM](c.Args))
+			if fail == nil {
+				c.Emit("note", n)
 			}
 			return fail
 		})

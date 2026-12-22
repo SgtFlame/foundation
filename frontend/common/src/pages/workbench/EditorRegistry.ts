@@ -54,6 +54,16 @@ export class EditorRegistry {
     )
   }
 
+  // Opens the object as edit does, but an open tab shows it afresh, for a
+  // link to a place inside it. The tab keeps its place: closing it and
+  // adding one of the same id at once would leave it blank (forge
+  // 099-031), since the layout keeps the closed tab's content for the id.
+  reopen(object: EditableObject) {
+    const tabId = tabIdOf(object)
+    if (this.model.getNodeById(tabId)) this.model.doAction(Actions.updateNodeAttributes(tabId, { config: { object } }))
+    this.edit(object)
+  }
+
   // Focuses an open editor tab; false when there is no such tab
   focus(tabId: string): boolean {
     if (!this.model.getNodeById(tabId)) return false

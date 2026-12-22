@@ -4,18 +4,24 @@ import (
 	"context"
 
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/live/project"
 	"github.com/SgtFlame/foundation/backend/features/live/services/liveservice"
 	"github.com/SgtFlame/foundation/backend/features/nexus/feedback"
 )
 
-// Posts that become tasks (forge 68n-1): the members' nexus.feedback.*
+// Posts that become tasks (forge 68n-1) and CRM notes (forge 68n-2): the members' nexus.feedback.*
 // calls, and the follower that keeps a post's status in step with its task,
 // also when the post is in a global space.
 func init() {
 	var env *Env
 	deps := func() feedback.Deps {
-		return feedback.Deps{Records: env.RecordDeps(), Member: liveservice.MemberArgs}
+		return feedback.Deps{Records: env.RecordDeps(), Member: liveservice.MemberArgs, Person: func(ctx context.Context, user uint64) (string, string) {
+			if env.Identity == nil {
+				return "", ""
+			}
+			return identity.UserEmail(ctx, env.Identity.DB, user)
+		}}
 	}
 	Register(Feature{
 		Name: "nexusfeedback",
