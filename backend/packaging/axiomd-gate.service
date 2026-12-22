@@ -1,0 +1,14 @@
+[Unit]
+Description=Axiom monitoring gate, in front of the log and metric stores (forge 72a-1)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=axiomd-gate
+EnvironmentFile=/etc/axiomd/gate.env
+ExecStart=/usr/bin/axiomd gate
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

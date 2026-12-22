@@ -40,6 +40,9 @@ type Config struct {
 	// ScriptKeys are the script signing keys trusted until desired state
 	// names its own (scriptKeys; forge 20c-3), base64 Ed25519 public keys.
 	ScriptKeys []string `json:"scriptKeys,omitempty"`
+	// ShipLogs sends the machine's journal to the monitoring gate, over
+	// NATS (forge 72a-1).
+	ShipLogs bool `json:"shipLogs,omitempty"`
 	// Creds is the creds file's path (/var/lib/axiomd/creds), State the
 	// directory of its own state (/var/lib/axiomd).
 	Creds string `json:"creds"`

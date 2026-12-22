@@ -199,3 +199,7 @@ A person runs a signed script by making a record, and sees it run as records:
 The live query `infra.shellcheck {id}` (`controlplane/Shellcheck.go`, wired by `wiring/infrascripts.go`, `infra.read` in the root tenant) answers an `infraScript` record's shellcheck findings, `{available, findings: [{line, column, endLine, endColumn, severity, message, code}], error?}`, as `doc.code`'s `markers` take them, and again 0.6 s after its `content` stops changing. shellcheck runs as a child process (`shellcheck --format=json1 --shell=bash --exclude=SC1091 -`, the script on stdin, ten seconds at most, output bounded); where it is not installed `available` is false and there are no findings. `controlplane.Shellcheck(ctx, script)` is the same check for Go.
 
 Signing (`SignScripts`) now names the record's sequence in its update's command id, so a script back at an earlier text (a reset) has its hash reported again rather than dropped as a duplicate command.
+
+## Changed in forge 72a-1: the monitoring gate
+
+`axiomd gate` and the daemons' shipping of their machine's journal, both over the control account's `ctl.mon.>`, are in [Monitoring.md](Monitoring.md). A daemon's user may publish on `ctl.mon.put.<its key>.logs` and `.metrics`; one enrolled earlier may not until it is enrolled again. `axiomd.json` and an enrollment file may say `shipLogs`; `axiomd-gate.service` is in the `axiomd` package, not enabled, and runs as the user `axiomd-gate` with `/etc/axiomd/gate.creds` and `gate.env`.
