@@ -101,3 +101,7 @@ A client approves a content item (the Clients app asks for its drafts as items),
 **Not done**: images are not sent to the chat; a decision made in Axiom or on the review page is not announced in the outside thread; two people pressing at the same instant on a request that any one approver settles may both be told their verdict counted, though only the first settled it.
 
 Tested by `TestPostsShown` (`features/social/nodes`), `TestPostsPerNetwork`, `TestAskedDocsPage` and `TestCardImages` (`features/approvals/public`), and forge's crm `TestApprovalsKeepPosts` and `TestApprovalsInChat`.
+
+## Changed in forge 099-019: decisions read back
+
+After *Approve all*, or one *Approve* or *Ask for changes*, the review page is shown again only once the guest's own decisions can be read (`readBack`, at most 3 s): a decision is committed before the records' projection shows it, so the page could list what was just decided under *Waiting for you* until it was reloaded. A request that refused its decision still waits, as before. Tested by `public` `TestDecisionsReadBack`, whose decisions become readable 400 ms after they are committed.
