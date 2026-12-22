@@ -141,6 +141,7 @@ import (
 	connectorsimpl "github.com/SgtFlame/foundation/backend/features/connectors/services/connectorsservice/impl"
 	"github.com/SgtFlame/foundation/backend/features/controlplane"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/gate"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/issuer"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/natsauth"
 	"github.com/SgtFlame/foundation/backend/features/conversation"
@@ -276,6 +277,7 @@ var (
 	serveLogFormat    string
 	serveLogLevel     string
 	serveVLogsURL     string
+	serveMonitor      bool
 	serveVaultAddr    string
 	serveVaultMount   string
 	serveVaultRole    string
@@ -382,6 +384,13 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		vlogsTarget, err := targetFrom(vlogsURL)
 		if err != nil {
 			return err
+		}
+		// forge 72a-1: the deployment's store is reached over NATS, from
+		// when that is connected; until then records wait
+		var monitor *gate.Transport
+		if serveMonitor || os.Getenv("FOUNDATION_MONITOR") == "1" {
+			monitor = &gate.Transport{}
+			vlogsTarget = logging.Target{URL: gate.URL, Via: monitor}
 		}
 		victoria.SetTarget(vlogsTarget) // early, so startup is stored too
 
@@ -513,6 +522,16 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			if natsOptions.CredsData, err = natsKeys.Get("serve.creds"); err != nil {
 				return log.Wrapf(err, "read serve's NATS creds from Vault")
 			}
+		}
+		if monitor != nil {
+			conn, err := natsauth.AccountConn(natsOptions, serveNatsKeys, natsauth.Control, "serve-monitor")
+			if err != nil {
+				return err
+			}
+			if conn == nil {
+				return log.Code("no_keys").Errorf("--monitor needs --nats-keys and --nats-url: the monitoring gate is in the control account")
+			}
+			monitor.Use(conn.Conn()) // never closed: the last records leave after everything else has stopped
 		}
 		nats, err := natsd.Start(ctx, natsOptions)
 		if err != nil {
@@ -1651,6 +1670,7 @@ func init() {
 	serveCmd.Flags().StringVar(&serveNatsPlaces, "nats-placements", "", "tenants placed in clusters of the supercluster, as <tenant>=<cluster>,… (default $FOUNDATION_NATS_PLACEMENTS)")
 	serveCmd.Flags().IntVar(&serveNatsReps, "nats-replicas", 0, "replicas of every stream, bucket and object store this server makes: 3 on a cluster (default $FOUNDATION_NATS_REPLICAS, else 1)")
 	serveCmd.Flags().StringVar(&serveVLogsURL, "vlogs-url", "", "VictoriaLogs to store logs in, e.g. http://localhost:9428 (default $FOUNDATION_VLOGS_URL); wins over Settings")
+	serveCmd.Flags().BoolVar(&serveMonitor, "monitor", false, "store and read logs in the deployment's own store, over NATS through its monitoring gate, in place of --vlogs-url; needs --nats-keys (default $FOUNDATION_MONITOR=1)")
 }
 
 // targetFrom reads a VictoriaLogs URL, whose user info becomes its

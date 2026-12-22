@@ -34,7 +34,7 @@ export const pipes = [
 
 const statsFunctions = ['count', 'count_uniq', 'sum', 'avg', 'min', 'max', 'median', 'quantile', 'uniq_values', 'values', 'rate']
 
-const streamFields = ['app', 'source', 'instance', 'tenant.id']
+const streamFields = ['app', 'source', 'instance', 'tenant.id', 'machine']
 
 let registered = false
 

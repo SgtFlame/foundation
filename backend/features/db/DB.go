@@ -91,7 +91,7 @@ func Open(opts ...Option) (*gorm.DB, error) {
 		dsn = c.path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
 	}
 
-	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Warn)})
+	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: queryLog{}})
 	if err != nil {
 		return nil, fmt.Errorf("db: open %s: %w", c.path, err)
 	}
@@ -135,7 +135,7 @@ func openPostgres(url, password, schema string) (*gorm.DB, error) {
 		}
 		cfg.RuntimeParams["search_path"] = schema
 	}
-	gdb, err := gorm.Open(postgres.New(postgres.Config{Conn: stdlib.OpenDB(*cfg)}), &gorm.Config{Logger: logger.Default.LogMode(logger.Warn)})
+	gdb, err := gorm.Open(postgres.New(postgres.Config{Conn: stdlib.OpenDB(*cfg)}), &gorm.Config{Logger: queryLog{}})
 	if err != nil {
 		return nil, fmt.Errorf("db: open %s: %w", where, err)
 	}

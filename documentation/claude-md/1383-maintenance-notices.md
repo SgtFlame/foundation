@@ -1,0 +1,1 @@
+**Maintenance notices** (forge 23d-7b, `documentation/ControlPlane.md` › *Maintenance notices*): work that takes the whole server down tells people first, with `axiomd notice` on the host (`--clear` when it is over); a client that keeps its own live connection mounts `MaintenanceNotice` once, and nothing else announces a pause.
