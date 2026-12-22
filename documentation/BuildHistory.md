@@ -2371,6 +2371,10 @@ Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copi
 
 `mui.actions`, `mui.text`'s `oneLine`, `mui.drawer`'s `beside`, and no tab strip for a single tab in a compact `layout.flex` ([ServerUI.md](../ServerUI.md) › *Changed in forge 68w-2*). Forge's Messaging uses them for a channel on a phone.
 
+### Forge 60a: the support library app (2026-12-22)
+
+`features/support/app` holds tickets, their entries and teams ([Support.md](../Support.md)). A records filter now takes a computed field (`records/data/Find.go`): a ticket is found by its autoNumber, where before *is computed and cannot be set* refused every value.
+
 ### Forge 68w-3: pinning, and guests who moderate (2026-12-22)
 
 `space.pin` is a moderator's and an owner's, and `nexus.message.pin` asks it; the `channelGuest` role holds what a guest moderator's commands write; `records.get` reads an empty id as null ([Nexus.md](../Nexus.md) › *Changed in forge 68w-3*). A later command a guest may send with a space permission needs its records in `channelGuest` too, or the permission is held and the write refused.
