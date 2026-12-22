@@ -2335,6 +2335,10 @@ A planned pause of the whole server is announced by its host's `axiomd` (`axiomd
 
 `features/controlplane/gate` (`axiomd gate`, the only way into VictoriaLogs and VictoriaMetrics, over NATS), `features/controlplane/ship` (each daemon ships its machine's journal), `serve --monitor`, `logging.Target.Via`, slow and failed queries logged without their values (`db.queryLog`), `machine` in the Log Explorer, `scripts/victoriametrics.sh` ([Monitoring.md](../Monitoring.md)). No new dependency. Later parts: services on different machines or containers talk over NATS, never HTTP to each other's address.
 
+### Forge 88g: people invited to a tenant of their own (2026-12-22)
+
+`invitationservice` makes a tenant for a person invited by email, sets it up in the background (applications offered and installed, favorites pinned) and mails a link that lets them choose how they sign in ([MultiTenant.md](../MultiTenant.md) › *Built in forge 88g*). Presets are contributed on `identity.invitePreset`. Later parts: work that must finish after a request, in any process, can follow its setup's lease in the row, with attempts and a sweep.
+
 ### Forge 72a-2: figures of machines and services (2026-12-22)
 
 `features/metrics` (declaring, the catalog, `Pusher`), `features/controlplane/collect` (the collectors `axiomd` runs), `lxd.Client.Metrics`, `shipMetrics` in `axiomd.json` ([Monitoring.md](../Monitoring.md)). New dependency: `github.com/VictoriaMetrics/metrics` (MIT). Later parts: measure only through `features/metrics`, with a label from its list; add a machine's figure as a collector that finds its own subject.
