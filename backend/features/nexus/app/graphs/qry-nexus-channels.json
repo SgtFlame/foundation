@@ -128,15 +128,6 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The caller's tenant roles, for audiences",
-      "position": {
-        "x": 0,
-        "y": 800
-      }
-    },
-    {
       "id": "cq",
       "type": "data.expression",
       "position": {
@@ -161,6 +152,15 @@
       }
     },
     {
+      "id": "all",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in each space",
+      "position": {
+        "x": 1360,
+        "y": 800
+      }
+    },
+    {
       "id": "out",
       "type": "data.expression",
       "position": {
@@ -169,7 +169,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let names = fromPairs(map(dms ?? [], [#._id, string(#.owner ?? \"\") == me ? string(#._expanded?.peer?._title ?? \"\") : string(#._expanded?.owner?._title ?? \"\")]));\nlet rows = map(filter(mine ?? [], #._expanded?.channel != nil), { let c = #._expanded.channel;\n  ({id: c._id, name: c.name ?? \"\", topic: c.topic ?? \"\", kind: c.kind ?? \"channel\", style: c.kind == \"direct\" || string(c.style ?? \"\") == \"\" ? \"chat\" : c.style, space: c.space ?? \"\", dmSpace: c.dmSpace ?? \"\", announcements: c.announcements ?? false, postRole: c.postRole ?? \"\", private: c.private ?? false, archived: c.archived ?? false,\n    peer: string(c.owner ?? \"\") == me ? string(c.peer ?? \"\") : string(c.owner ?? \"\"), peerName: names[c._id] ?? \"\", role: #.role ?? \"member\", seen: #.seen ?? 0}) });\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet rnames = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet aud = fromPairs(map(spaces ?? [], let sp = #; [string(sp._id), max(concat([0], map(filter(sp.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))))]));\nlet own = fromPairs(map(filter(smine ?? [], string(#.via ?? \"\") != \"audience\"), [string(#.space ?? \"\"), rank[string(#.role ?? \"\")] ?? 2]));\nlet joined = map(smine ?? [], string(#.space ?? \"\"));\nlet eff = fromPairs(map(spaces ?? [], [string(#._id), max(own[string(#._id)] ?? 0, (aud[string(#._id)] ?? 0))]));\nlet roles = fromPairs(map(filter(spaces ?? [], string(#._id) in joined \u0026\u0026 eff[string(#._id)] \u003e 0), [string(#._id), rnames[eff[string(#._id)]]]));\nlet asked = fromPairs(map(filter(smine ?? [], string(#.askedAt ?? \"\") != \"\"), [string(#.space ?? \"\"), string(#.askedAt)]));\nlet live = filter(spaces ?? [], !(#.archived ?? false));\n{channels: concat(sortBy(filter(rows, #.kind != \"direct\"), #.name), filter(rows, #.kind == \"direct\")),\n spaces: sortBy(map(filter(live, roles[#._id] != nil), ({id: #._id, name: #.name ?? \"\", description: #.description ?? \"\", icon: #.icon ?? \"\", private: #.private ?? false, role: roles[#._id] ?? \"\", asked: string(asked[string(#._id)] ?? \"\") != \"\", library: len(#.volumes ?? []) \u003e 0, community: string(#.community ?? \"\"), dms: (let sp = #; let cd = string((first(filter(comms ?? [], string(#._id) == string(sp.community ?? \"\"))) ?? {}).dms ?? \"\"); let sd = string(sp.dms ?? \"\"); sd == \"off\" || cd == \"off\" ? \"off\" : sd == \"members\" || cd == \"members\" ? \"members\" : \"everyone\")})), #.name),\n others: sortBy(map(filter(live, roles[#._id] == nil \u0026\u0026 !(string(#._id) in joined \u0026\u0026 (eff[string(#._id)] ?? 0) \u003e 0) \u0026\u0026 (!(#.private ?? false) || (aud[string(#._id)] ?? 0) \u003e 0)), ({id: #._id, name: #.name ?? \"\", description: #.description ?? \"\", icon: #.icon ?? \"\", private: #.private ?? false, role: (aud[string(#._id)] ?? 0) \u003e 0 ? rnames[(aud[string(#._id)] ?? 0)] : \"writer\"})), #.name),\n communities: let mineS = map(filter(live, roles[#._id] != nil), string(#._id)); map(filter(comms ?? [], any(#.spaces ?? [], string(#) in mineS)), ({id: #._id, name: #.name ?? \"\", icon: #.icon ?? \"\", description: #.description ?? \"\", spaces: filter(map(#.spaces ?? [], string(#)), # in mineS)}))}"
+        "expr": "let names = fromPairs(map(dms ?? [], [#._id, string(#.owner ?? \"\") == me ? string(#._expanded?.peer?._title ?? \"\") : string(#._expanded?.owner?._title ?? \"\")]));\nlet rows = map(filter(mine ?? [], #._expanded?.channel != nil), { let c = #._expanded.channel;\n  ({id: c._id, name: c.name ?? \"\", topic: c.topic ?? \"\", kind: c.kind ?? \"channel\", style: c.kind == \"direct\" || string(c.style ?? \"\") == \"\" ? \"chat\" : c.style, space: c.space ?? \"\", dmSpace: c.dmSpace ?? \"\", announcements: c.announcements ?? false, postRole: c.postRole ?? \"\", private: c.private ?? false, archived: c.archived ?? false,\n    peer: string(c.owner ?? \"\") == me ? string(c.peer ?? \"\") : string(c.owner ?? \"\"), peerName: names[c._id] ?? \"\", role: #.role ?? \"member\", seen: #.seen ?? 0}) });\nlet joined = map(smine ?? [], string(#.space ?? \"\"));\nlet role = fromPairs(map(spaces ?? [], [string(#._id), string(all?.[string(#._id)]?.role ?? \"\")]));\nlet roles = fromPairs(map(filter(spaces ?? [], string(#._id) in joined \u0026\u0026 role[string(#._id)] != \"\"), [string(#._id), role[string(#._id)]]));\nlet asked = fromPairs(map(filter(smine ?? [], string(#.askedAt ?? \"\") != \"\"), [string(#.space ?? \"\"), string(#.askedAt)]));\nlet live = filter(spaces ?? [], !(#.archived ?? false));\n{channels: concat(sortBy(filter(rows, #.kind != \"direct\"), #.name), filter(rows, #.kind == \"direct\")),\n spaces: sortBy(map(filter(live, roles[#._id] != nil), ({id: #._id, name: #.name ?? \"\", description: #.description ?? \"\", icon: #.icon ?? \"\", private: #.private ?? false, role: roles[#._id] ?? \"\", roleName: string(all?.[string(#._id)]?.roleName ?? \"\"), can: all?.[string(#._id)]?.can ?? {}, asked: string(asked[string(#._id)] ?? \"\") != \"\", library: len(#.volumes ?? []) \u003e 0, community: string(#.community ?? \"\"), dms: (let sp = #; let cd = string((first(filter(comms ?? [], string(#._id) == string(sp.community ?? \"\"))) ?? {}).dms ?? \"\"); let sd = string(sp.dms ?? \"\"); sd == \"off\" || cd == \"off\" ? \"off\" : sd == \"members\" || cd == \"members\" ? \"members\" : \"everyone\")})), #.name),\n others: sortBy(map(filter(live, roles[#._id] == nil \u0026\u0026 (!(#.private ?? false) || role[string(#._id)] != \"\")), ({id: #._id, name: #.name ?? \"\", description: #.description ?? \"\", icon: #.icon ?? \"\", private: #.private ?? false, role: role[string(#._id)] != \"\" ? role[string(#._id)] : \"writer\"})), #.name),\n communities: let mineS = map(filter(live, roles[#._id] != nil), string(#._id)); map(filter(comms ?? [], any(#.spaces ?? [], string(#) in mineS)), ({id: #._id, name: #.name ?? \"\", icon: #.icon ?? \"\", description: #.description ?? \"\", spaces: filter(map(#.spaces ?? [], string(#)), # in mineS)}))}"
       }
     },
     {
@@ -323,26 +323,6 @@
     },
     {
       "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "out",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "out",
-        "pin": "tmember"
-      }
-    },
-    {
-      "from": {
         "node": "cq",
         "pin": "value"
       },
@@ -359,6 +339,36 @@
       "to": {
         "node": "out",
         "pin": "comms"
+      }
+    },
+    {
+      "from": {
+        "node": "spaces",
+        "pin": "records"
+      },
+      "to": {
+        "node": "all",
+        "pin": "spaces"
+      }
+    },
+    {
+      "from": {
+        "node": "smine",
+        "pin": "records"
+      },
+      "to": {
+        "node": "all",
+        "pin": "members"
+      }
+    },
+    {
+      "from": {
+        "node": "all",
+        "pin": "all"
+      },
+      "to": {
+        "node": "out",
+        "pin": "all"
       }
     }
   ]

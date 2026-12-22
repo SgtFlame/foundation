@@ -130,7 +130,7 @@ func TenantRoleChoices(ctx context.Context, tenant uint64) []RoleChoice {
 		}
 	}
 	for id, r := range roles {
-		if r.Scope != OnTenant || r.App != "" || (r.TenantID != 0 && r.TenantID != tenant) || (r.Pinned != 0 && r.Pinned != tenant) || !pol.heldIn(r, tenant) {
+		if r.Scope != OnTenant || r.App != "" || (r.TenantID != 0 && r.TenantID != tenant) || (r.Pinned != 0 && r.Pinned != tenant) || !pol.heldIn(r, tenant) || pol.onlyNamed(r) {
 			continue
 		}
 		out = append(out, RoleChoice{ID: strconv.FormatUint(id, 10), Name: r.Name, People: len(people[id])})

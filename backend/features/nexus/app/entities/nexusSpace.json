@@ -46,6 +46,12 @@
       "description": "Forge 68a-2: who in the tenant is in the space without being added, a list of {who, role}: who is members (everyone who is a member of the tenant, never a guest) or role:<id> (everyone holding that tenant role); role is viewer, writer or moderator. A person's role is the higher of their own and their audiences', worked out at each request; an audience reaches a private space too. Set only by space.setAudiences"
     },
     {
+      "id": "rolePermissions",
+      "name": "Role permissions",
+      "type": "json",
+      "description": "Forge 68x-2: what this space's owner turned on or off for a role here, {<role>: {<permission>: bool}}, the roles as the tenant has them otherwise. Set only by space.setPermissions"
+    },
+    {
       "id": "subject",
       "name": "Subject",
       "type": "json",
@@ -139,7 +145,7 @@
     }
   ],
   "access": {
-    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || principal.hasRole('spaceModerator', record._id) || (!principal.guest && (principal.owner || principal.hasRole('admin', 'tenant')))))",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || (principal.may('space.editDocument', record._id) || principal.may('space.manageDirectMessages', record._id) || principal.may('space.manageAudiences', record._id) || principal.may('space.manageRoles', record._id) || principal.may('space.manageLibrary', record._id)) || (!principal.guest && (principal.owner || principal.hasRole('admin', 'tenant')))))",
     "delete": "principal.kind == 'app' || principal.kind == 'service'",
     "commands": [
       "nexus.space.create",
@@ -148,7 +154,8 @@
       "nexus.space.setDoc",
       "nexus.space.setVolumes",
       "nexus.community.setSpaces",
-      "nexus.space.setDMs"
+      "nexus.space.setDMs",
+      "nexus.space.setPermissions"
     ]
   },
   "indexes": [

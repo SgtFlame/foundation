@@ -52,6 +52,10 @@ type Action struct {
 	// 15a: volume.read, so an agent never reads a Volume its maker could
 	// not; a run's own Volume list narrows it further).
 	AsMaker bool
+	// Named is held only through a role that names it (forge 68x-1: what a
+	// person does in a Nexus space), never by a built-in tenant role taking
+	// its class: a tenant's Editor does not post in every space.
+	Named bool
 }
 
 // ResourceType is a kind of resource and its actions, contributed by the
@@ -74,7 +78,10 @@ type ResourceType struct {
 	// the root tenant): its actions hold only on resources in that tenant,
 	// and only through grants made in it, so neither a role granted in
 	// another tenant nor the Super Administrator's grant on app reaches.
-	Tenant  uint64
+	Tenant uint64
+	// Under is the path between the tenant and the type's resources, when
+	// they live in an app ("app:nexus"); see ResourceOf.
+	Under   string
 	Actions []Action
 }
 

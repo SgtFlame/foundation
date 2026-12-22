@@ -142,7 +142,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let email = lower(trim(string(args.email ?? \"\") != \"\" ? string(args.email) : string(gmail ?? \"\")));\nlet mrole = string(mine?.role ?? \"\");\n{problem: state == nil || seen == nil ? \"there is no space \" + target : !(mrole in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator blocks an address\" : !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? (string(args.user ?? \"\") != \"\" ? \"only a guest's address is blocked by naming them\" : \"name the email address to block\") : len(string(args.reason ?? \"\")) \u003e 500 ? \"a reason is at most 500 characters\" : \"\",\n values: {email: email, space: target, by: me, reason: string(args.reason ?? \"\")}}\n"
+        "expr": "let email = lower(trim(string(args.email ?? \"\") != \"\" ? string(args.email) : string(gmail ?? \"\")));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : !(mine?.can?.block ?? false) ? \"your role in this space does not let you block an address\" : !(email matches \"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\") ? (string(args.user ?? \"\") != \"\" ? \"only a guest's address is blocked by naming them\" : \"name the email address to block\") : len(string(args.reason ?? \"\")) \u003e 500 ? \"a reason is at most 500 characters\" : \"\",\n values: {email: email, space: target, by: me, reason: string(args.reason ?? \"\")}}\n"
       }
     },
     {
@@ -222,25 +222,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 600
-      }
-    },
-    {
       "id": "mineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1360,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -312,7 +299,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -322,27 +309,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {
@@ -358,7 +325,7 @@
     {
       "from": {
         "node": "mineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",

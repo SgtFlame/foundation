@@ -131,14 +131,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the channel's space",
       "position": {
         "x": 1360,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "manageChangelog"
       }
     },
     {
@@ -150,7 +150,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\n{problem: state == nil || state.deleted ?? false ? \"there is no draft \" + target : string(state.release ?? \"\") == \"\" ? \"the message is not a changelog draft\" : !(state.proposed ?? false) || answered != nil ? \"the draft was already published or discarded\" : !lead ? \"only the channel's owner, its space's moderators or a tenant administrator publish its changelog\" : \"\",\n added: [{id: target, values: {message: target, channel: string(state?.channel ?? \"\"), user: me, approve: args.publish ?? true, private: state?.private ?? false}}]}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\n{problem: state == nil || state.deleted ?? false ? \"there is no draft \" + target : string(state.release ?? \"\") == \"\" ? \"the message is not a changelog draft\" : !(state.proposed ?? false) || answered != nil ? \"the draft was already published or discarded\" : !lead ? \"only the channel's owner, those its space lets manage its changelog or a tenant administrator publish its changelog\" : \"\",\n added: [{id: target, values: {message: target, channel: string(state?.channel ?? \"\"), user: me, approve: args.publish ?? true, private: state?.private ?? false}}]}\n"
       }
     },
     {
@@ -318,7 +318,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -374,7 +374,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "plan",

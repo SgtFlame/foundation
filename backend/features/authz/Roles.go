@@ -201,7 +201,7 @@ func Builtins(reg *extensions.Registry) []Role {
 					if a.On == "" {
 						a.On = OnTenant
 					}
-					if a.Class != ClassSelf && b.takes(t, a) {
+					if a.Class != ClassSelf && !a.Named && b.takes(t, a) {
 						r.Permissions = append(r.Permissions, Permission(t.ID, a.Name))
 					}
 				}

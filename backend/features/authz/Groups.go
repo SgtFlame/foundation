@@ -233,6 +233,25 @@ func (pol *Policy) heldIn(role Role, tenant uint64) bool {
 	return len(role.Permissions) == 0
 }
 
+// Named tells whether a permission is held only through roles that name it
+// (Action.Named).
+func (pol *Policy) Named(perm string) bool {
+	_, act, ok := actionOf(pol.registry, perm)
+	return ok && act.Named
+}
+
+// onlyNamed tells whether every permission of a role is a Named one (forge
+// 68x-1: Space moderator), so holding it on the tenant says nothing of who
+// someone is there and an audience does not name it.
+func (pol *Policy) onlyNamed(role Role) bool {
+	for _, perm := range role.Permissions {
+		if _, act, ok := actionOf(pol.registry, perm); !ok || !act.Named {
+			return false
+		}
+	}
+	return len(role.Permissions) > 0
+}
+
 // JoinGroups adds a new member of a tenant to the groups that take every
 // new member, inside tx; the caller calls Changed once it commits.
 func (pol *Policy) JoinGroups(ctx context.Context, tx *gorm.DB, tenant, user, by uint64) error {

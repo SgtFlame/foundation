@@ -72,6 +72,84 @@
       }
     },
     {
+      "id": "chanId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.channel ?? \"\") != \"\" ? string(state.channel) : \"none\""
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "spcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") != \"\" ? string(chan.space) : \"none\""
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "smineId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + me"
+      }
+    },
+    {
+      "id": "smine",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "smineR",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
+      "position": {
+        "x": 1700,
+        "y": 600
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -80,7 +158,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let want = args?.pinned ?? true;\nlet text = string(state?.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : (state.deleted ?? false) && want ? \"the message was deleted\" : me == \"\" && !(string(kind ?? \"\") == \"agent\" && string(state?.agent ?? \"\") != \"\" && string(state?.agent ?? \"\") == string(agentId ?? \"\")) ? \"only a person, or an agent its own message, pins a message\" : \"\",\n added: want && pin == nil ? [{id: \"pin-\" + target, values: {channel: string(state?.channel ?? \"\"), message: target, by: me != \"\" ? me : \"agent:\" + string(agentId ?? \"\"), text: len(text) > 280 ? text[:280] + \"…\" : text, author: string(state?.authorName ?? \"\"), authorUser: state?.author, private: state?.private ?? false, sentAt: string(state?.outsideAt ?? \"\") != \"\" ? string(state.outsideAt) : string(state?.createdAt ?? \"\")}}] : [],\n removed: !want && pin != nil ? [{id: \"pin-\" + target}] : []}\n"
+        "expr": "let want = args?.pinned ?? true;\nlet text = string(state?.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : (state.deleted ?? false) && want ? \"the message was deleted\" : me == \"\" && !(string(kind ?? \"\") == \"agent\" && string(state?.agent ?? \"\") != \"\" && string(state?.agent ?? \"\") == string(agentId ?? \"\")) ? \"only a person, or an agent its own message, pins a message\" : kind == \"user\" && smine != nil && !(smine?.can?.pin ?? false) ? \"your role in this space does not let you pin messages\" : \"\",\n added: want && pin == nil ? [{id: \"pin-\" + target, values: {channel: string(state?.channel ?? \"\"), message: target, by: me != \"\" ? me : \"agent:\" + string(agentId ?? \"\"), text: len(text) > 280 ? text[:280] + \"…\" : text, author: string(state?.authorName ?? \"\"), authorUser: state?.author, private: state?.private ?? false, sentAt: string(state?.outsideAt ?? \"\") != \"\" ? string(state.outsideAt) : string(state?.createdAt ?? \"\")}}] : [],\n removed: !want && pin != nil ? [{id: \"pin-\" + target}] : []}\n"
       }
     },
     {
@@ -513,6 +591,106 @@
       "to": {
         "node": "plan",
         "pin": "agentId"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spcId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "smineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "smine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "smineR",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "smine"
       }
     }
   ]

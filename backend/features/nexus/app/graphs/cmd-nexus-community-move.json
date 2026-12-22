@@ -204,6 +204,22 @@
       }
     },
     {
+      "id": "canFrom",
+      "type": "nexus.spacePermissions",
+      "position": {
+        "x": 1360,
+        "y": 600
+      }
+    },
+    {
+      "id": "canTo",
+      "type": "nexus.spacePermissions",
+      "position": {
+        "x": 1360,
+        "y": 800
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -212,7 +228,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let u = string(args?.user ?? \"\");\nlet f = string(args?.from ?? \"\");\nlet t = string(args?.to ?? \"\");\nlet r0 = string(args?.role ?? \"\");\nlet role = r0 == \"\" ? (string(theirFrom?.role ?? \"writer\") in [\"viewer\", \"writer\", \"moderator\"] ? string(theirFrom?.role ?? \"writer\") : \"writer\") : r0;\nlet ids = map(state?.spaces ?? [], string(#));\nlet modFrom = kind == \"user\" \u0026\u0026 (string(spFrom?.owner ?? \"\") == me || string(myFrom?.role ?? \"\") in [\"owner\", \"moderator\"]);\nlet modTo = kind == \"user\" \u0026\u0026 (string(spTo?.owner ?? \"\") == me || string(myTo?.role ?? \"\") in [\"owner\", \"moderator\"]);\nlet ownsTo = kind == \"user\" \u0026\u0026 (string(spTo?.owner ?? \"\") == me || string(myTo?.role ?? \"\") == \"owner\");\n{problem: state == nil ? \"there is no community \" + target : u == \"\" || f == \"\" || t == \"\" ? \"name the person, the cohort they leave and the cohort they join\" : f == t ? \"they would leave and join the same space\" : !(f in ids) || !(t in ids) ? \"both cohorts must be spaces of the community\" : spFrom == nil || spTo == nil || (spTo.archived ?? false) ? \"there is no such space\" : !(modFrom \u0026\u0026 modTo) ? \"only someone moderating both spaces moves people between them\" : theirFrom == nil || string(theirFrom.status ?? \"active\") == \"requested\" ? \"they are not in the space they leave\" : string(theirFrom.role ?? \"\") == \"owner\" ? \"the space's owner stays in it\" : theirTo != nil \u0026\u0026 string(theirTo.role ?? \"\") == \"owner\" ? \"they own the space they join\" : !(role in [\"viewer\", \"writer\", \"moderator\"]) ? \"a cohort's role is viewer, writer or moderator\" : role == \"moderator\" \u0026\u0026 !ownsTo ? \"only the space's owner makes moderators\" : \"\",\n leave: [{id: theirFrom?._id ?? \"\"}],\n make: theirTo == nil ? [{id: t + \"-\" + u, values: {space: t, user: u, role: role, via: \"community\", status: \"active\", private: spTo?.private ?? false, owner: spTo?.owner}}] : [],\n change: theirTo != nil ? [{id: theirTo._id, set: {role: role, status: \"active\", via: \"community\"}}] : []}\n"
+        "expr": "let u = string(args?.user ?? \"\");\nlet f = string(args?.from ?? \"\");\nlet t = string(args?.to ?? \"\");\nlet r0 = string(args?.role ?? \"\");\nlet had = (string(theirFrom?.customRole ?? \"\") != \"\" ? \"role:\" + string(theirFrom?.customRole) : string(theirFrom?.role ?? \"\") in [\"\", \"member\"] ? \"writer\" : string(theirFrom?.role));\nlet role = r0 == \"\" ? had : r0;\nlet ids = map(state?.spaces ?? [], string(#));\nlet modFrom = kind == \"user\" \u0026\u0026 (canFrom?.can?.manageMembers ?? false);\nlet modTo = kind == \"user\" \u0026\u0026 (canTo?.can?.manageMembers ?? false);\n{problem: state == nil ? \"there is no community \" + target : u == \"\" || f == \"\" || t == \"\" ? \"name the person, the cohort they leave and the cohort they join\" : f == t ? \"they would leave and join the same space\" : !(f in ids) || !(t in ids) ? \"both cohorts must be spaces of the community\" : spFrom == nil || spTo == nil || (spTo.archived ?? false) ? \"there is no such space\" : !(modFrom \u0026\u0026 modTo) ? \"only someone who manages the people of both spaces moves them between the two\" : theirFrom == nil || string(theirFrom.status ?? \"active\") == \"requested\" ? \"they are not in the space they leave\" : string(theirFrom.role ?? \"\") == \"owner\" ? \"the space's owner stays in it\" : theirTo != nil \u0026\u0026 string(theirTo.role ?? \"\") == \"owner\" ? \"they own the space they join\" : role == \"owner\" || !(role in (canTo?.gives ?? {})) ? \"a cohort's role is viewer, writer or moderator, or one of the tenant's space roles\" : !(canTo?.gives?.[role] ?? false) ? \"you may not give the role \" + role + \" in the space they join\" : had in (canFrom?.gives ?? {}) \u0026\u0026 !(canFrom?.gives?.[had] ?? false) ? \"you may not take away the role \" + had + \" in the space they leave\" : \"\",\n leave: [{id: theirFrom?._id ?? \"\"}],\n make: theirTo == nil ? [{id: t + \"-\" + u, values: {space: t, user: u, role: role startsWith \"role:\" ? \"custom\" : role, customRole: role startsWith \"role:\" ? role[5:] : \"\", via: \"community\", status: \"active\", private: spTo?.private ?? false, owner: spTo?.owner}}] : [],\n change: theirTo != nil ? [{id: theirTo._id, set: {role: role startsWith \"role:\" ? \"custom\" : role, customRole: role startsWith \"role:\" ? role[5:] : \"\", reach: nil, status: \"active\", via: \"community\"}}] : []}\n"
       }
     },
     {
@@ -424,16 +440,6 @@
     }
   ],
   "edges": [
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "me"
-      }
-    },
     {
       "from": {
         "node": "me",
@@ -672,26 +678,6 @@
       "to": {
         "node": "plan",
         "pin": "theirTo"
-      }
-    },
-    {
-      "from": {
-        "node": "myFrom",
-        "pin": "record"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "myFrom"
-      }
-    },
-    {
-      "from": {
-        "node": "myTo",
-        "pin": "record"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "myTo"
       }
     },
     {
@@ -982,6 +968,66 @@
       "to": {
         "node": "w2W",
         "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "spFrom",
+        "pin": "record"
+      },
+      "to": {
+        "node": "canFrom",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "myFrom",
+        "pin": "record"
+      },
+      "to": {
+        "node": "canFrom",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "canFrom",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "canFrom"
+      }
+    },
+    {
+      "from": {
+        "node": "spTo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "canTo",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "myTo",
+        "pin": "record"
+      },
+      "to": {
+        "node": "canTo",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "canTo",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "canTo"
       }
     }
   ]

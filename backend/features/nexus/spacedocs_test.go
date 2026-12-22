@@ -86,7 +86,7 @@ func TestSpaceDocuments(t *testing.T) {
 	}
 
 	// The title: the owner and moderators set it
-	s.refused(bo, "space.setDoc", "hub", map[string]any{"title": "Mine"}, "only the space's owner and moderators")
+	s.refused(bo, "space.setDoc", "hub", map[string]any{"title": "Mine"}, "does not let you edit its document")
 	s.ok(cy, "space.setDoc", "hub", map[string]any{"title": "House rules"})
 	until(t, "the new title", func() bool { return s.query(bo, "doc", map[string]any{"space": "hub"})["title"] == "House rules" })
 

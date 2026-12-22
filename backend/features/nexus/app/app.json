@@ -180,14 +180,21 @@
       "graph": "cmd-nexus-space-addMember",
       "action": "entity:nexusSpace.read",
       "title": "Add someone to a space",
-      "description": "Adds a person (args.user, a user id) to the target space (forge 26k-1) with a role (args.role, forge 68a-1): viewer (reads and reacts, never posts), writer (the default) or moderator (only the space's owner makes moderators); the app then makes them a member of its channels. Only the space's owner or a moderator adds people; adding someone again changes nothing (space.setRole changes a role)."
+      "description": "Adds a person (args.user, a user id) to the target space (forge 26k-1) with a role (args.role, forge 68a-1): viewer (reads and reacts, never posts), writer (the default), moderator, or role:<id>, a custom role of the tenant that holds space permissions (forge 68x-2); the app then makes them a member of its channels. It takes manageMembers in the space, and gives only a role whose permissions the caller holds; adding someone again changes nothing (space.setRole changes a role)."
     },
     {
       "type": "space.setRole",
       "graph": "cmd-nexus-space-setRole",
       "action": "entity:nexusSpace.read",
       "title": "Change someone's role in a space",
-      "description": "Changes a person's role in the target space (forge 68a-1): args.user and args.role, viewer, writer or moderator. The space's owner changes anyone's but their own; a moderator moves viewers and writers between those two. Nobody becomes owner, and a guest is at most a moderator."
+      "description": "Changes a person's role in the target space (forge 68a-1): args.user and args.role, viewer, writer, moderator, or role:<id>, a custom role of the tenant (forge 68x-2). It takes manageMembers in the space; nobody gives or takes away a role that holds more than they do, one that manages the space takes manageRoles, and nobody becomes owner."
+    },
+    {
+      "type": "space.setPermissions",
+      "graph": "cmd-nexus-space-setPermissions",
+      "action": "entity:nexusSpace.read",
+      "title": "Change what a role may do in a space",
+      "description": "Turns single permissions on or off for a role in the target space (forge 68x-2): args.role (viewer, writer, moderator or role:<id>), args.permissions {<permission>: true or false}, or args.reset to go back to the role as the tenant has it. Holding manageRoles there, and only permissions the caller holds; the owner's own role never changes. Other spaces keep the role as it is."
     },
     {
       "type": "space.setAudiences",
@@ -811,7 +818,7 @@
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
         "nexusMember": "!(record.private ?? false) || principal.hasRole('member', record.channel) || string(record.user ?? '') == principal.user || string(record.owner ?? '') == principal.user",
-        "nexusMessage": "(!(record.private ?? false) || principal.hasRole('member', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.hasRole('spaceModerator', record.lessonSpace ?? '')))",
+        "nexusMessage": "(!(record.private ?? false) || principal.hasRole('member', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.may('space.manageLessons', record.lessonSpace ?? '')))",
         "nexusReaction": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusVote": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusApproval": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
@@ -826,10 +833,10 @@
         "nexusTopicMark": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusTopicRead": "string(record.user) == principal.user",
         "nexusWatch": "string(record.user) == principal.user",
-        "nexusModAction": "!(record.private ?? false) || principal.hasRole('member', record.channel) || (string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space))",
+        "nexusModAction": "!(record.private ?? false) || principal.hasRole('member', record.channel) || (string(record.space ?? '') != '' && (principal.may('space.manageTopics', record.space) || principal.may('space.removePosts', record.space)))",
         "nexusReport": "string(record.by ?? '') == principal.user || principal.user in map(record.mods ?? [], string(#))",
-        "nexusInvite": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)",
-        "nexusBlock": "string(record.by ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)",
+        "nexusInvite": "string(record.by ?? '') == principal.user || principal.may('space.invite', record.space)",
+        "nexusBlock": "string(record.by ?? '') == principal.user || principal.may('space.block', record.space)",
         "nexusUserBlock": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
         "nexusDmAsk": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
         "nexusLessonSection": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
@@ -863,7 +870,7 @@
       "rowRules": {
         "nexusChannel": "principal.hasRole('member', record._id)",
         "nexusMember": "principal.hasRole('member', record.channel)",
-        "nexusMessage": "(principal.hasRole('member', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.hasRole('spaceModerator', record.lessonSpace ?? '')))",
+        "nexusMessage": "(principal.hasRole('member', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.may('space.manageLessons', record.lessonSpace ?? '')))",
         "nexusReaction": "principal.hasRole('member', record.channel)",
         "nexusVote": "principal.hasRole('member', record.channel)",
         "nexusApproval": "principal.hasRole('member', record.channel)",
@@ -904,7 +911,7 @@
         "nexusSpaceMember": "false",
         "nexusChannel": "principal.hasRole('channelAgent', record._id)",
         "nexusMember": "principal.hasRole('channelAgent', record.channel)",
-        "nexusMessage": "(principal.hasRole('channelAgent', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.hasRole('spaceModerator', record.lessonSpace ?? '')))",
+        "nexusMessage": "(principal.hasRole('channelAgent', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.may('space.manageLessons', record.lessonSpace ?? '')))",
         "nexusVote": "principal.hasRole('channelAgent', record.channel)",
         "nexusBoard": "principal.hasRole('channelAgent', record.channel)",
         "nexusPin": "principal.hasRole('channelAgent', record.channel)",
@@ -961,8 +968,8 @@
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceModerator', record._id)",
         "nexusSpaceMember": "principal.hasRole('spaceModerator', record.space)",
-        "nexusInvite": "principal.hasRole('spaceModerator', record.space)",
-        "nexusBlock": "principal.hasRole('spaceModerator', record.space)",
+        "nexusInvite": "principal.may('space.invite', record.space)",
+        "nexusBlock": "principal.may('space.block', record.space)",
         "nexusDocSeen": "string(record.user) == principal.user",
         "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceModerator', #))"
       },
@@ -1020,7 +1027,7 @@
       "rowRules": {
         "nexusChannel": "principal.hasRole('channelGuest', record._id)",
         "nexusMember": "principal.hasRole('channelGuest', record.channel)",
-        "nexusMessage": "(principal.hasRole('channelGuest', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.hasRole('spaceModerator', record.lessonSpace ?? '')))",
+        "nexusMessage": "(principal.hasRole('channelGuest', record.channel)) && (!(record.draft ?? false) || string(record.author ?? '') == principal.user || (string(record.lessonSpace ?? '') != '' && principal.may('space.manageLessons', record.lessonSpace ?? '')))",
         "nexusReaction": "principal.hasRole('channelGuest', record.channel)",
         "nexusVote": "principal.hasRole('channelGuest', record.channel)",
         "nexusPin": "principal.hasRole('channelGuest', record.channel)",
@@ -1184,6 +1191,12 @@
       "title": "Audience memberships are kept current",
       "description": "Every hour, as the app (forge 68a-2), removes the space memberships an audience gave that no audience reaches any more (someone lost the tenant role, or the owner changed the audiences) and gives the others the role their audiences give now.",
       "graph": "nexus-onAudienceSweep"
+    },
+    {
+      "id": "onSpacePermissions",
+      "title": "A role's permissions in a space changed",
+      "description": "When a space's owner turns a permission on or off for a role there (forge 68x-2), notes on its members what the role now lets them do, so those who begin or stop managing the space get or lose Space moderator and the moderators' channels.",
+      "graph": "nexus-onSpacePermissions"
     },
     {
       "id": "onSpaceChannel",

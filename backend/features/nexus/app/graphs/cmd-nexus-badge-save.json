@@ -149,51 +149,27 @@
       }
     },
     {
-      "id": "mineId",
+      "id": "commSpaces",
       "type": "data.expression",
-      "position": {
-        "x": 680,
-        "y": 400
-      },
-      "config": {
-        "type": "string",
-        "expr": "spid + \"-\" + me"
-      }
-    },
-    {
-      "id": "mine",
-      "type": "records.get",
-      "title": "The caller's membership of the badge's space",
       "position": {
         "x": 1020,
-        "y": 0
-      },
-      "config": {
-        "entity": "nexusSpaceMember"
-      }
-    },
-    {
-      "id": "myq",
-      "type": "data.expression",
-      "position": {
-        "x": 340,
         "y": 600
       },
       "config": {
         "type": "json",
-        "expr": "{where: {user: me}, limit: 1000}"
+        "expr": "comm?.spaces ?? []"
       }
     },
     {
-      "id": "mym",
-      "type": "records.query",
-      "title": "The caller's memberships",
+      "id": "mayBadge",
+      "type": "nexus.maySpace",
+      "title": "Where the caller manages badges",
       "position": {
-        "x": 680,
+        "x": 1360,
         "y": 600
       },
       "config": {
-        "entity": "nexusSpaceMember"
+        "permission": "manageBadges"
       }
     },
     {
@@ -205,7 +181,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet sp = string(state?.space ?? args?.space ?? \"\");\nlet cm = string(state?.community ?? args?.community ?? \"\");\nlet modOf = filter(mym ?? [], string(#.role ?? \"\") in [\"owner\", \"moderator\"] \u0026\u0026 string(#.status ?? \"active\") != \"requested\");\nlet modSpaces = map(modOf, string(#.space ?? \"\"));\nlet cspaces = map(comm?.spaces ?? [], string(#));\nlet mods = sp != \"\" ? (string(space?.owner ?? \"\") == me || string(mine?.role ?? \"\") in [\"owner\", \"moderator\"]) : (string(comm?.owner ?? \"\") == me || any(cspaces, # in modSpaces));\nlet may = kind == \"user\" \u0026\u0026 (tadmin || mods);\nlet name = trim(string(args?.name ?? \"\"));\nlet color = string(args?.color ?? \"\") == \"\" ? string(state?.color ?? \"primary\") : string(args.color);\nlet icon = \"icon\" in (args ?? {}) ? trim(string(args.icon ?? \"\")) : string(state?.icon ?? \"\");\n{problem: (sp == \"\") == (cm == \"\") ? \"a badge belongs to one space or one community\" : sp != \"\" \u0026\u0026 (space == nil || (space.archived ?? false)) ? \"there is no space \" + sp : cm != \"\" \u0026\u0026 comm == nil ? \"there is no community \" + cm : !may ? \"only the space's moderators, the community's owner or a tenant administrator manage its badges\" : name == \"\" || len(name) \u003e 30 ? \"a badge's name is 1 to 30 characters\" : !(color in [\"primary\", \"secondary\", \"success\", \"warning\", \"info\", \"error\"]) ? \"a badge's color is primary, secondary, success, warning, info or error\" : \"\",\n make: state == nil ? [{id: target, values: {name: name, icon: icon, color: color, space: sp, community: cm, by: me}}] : [],\n set: state != nil ? [{id: target, set: {name: name, icon: icon, color: color}}] : []}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet sp = string(state?.space ?? args?.space ?? \"\");\nlet cm = string(state?.community ?? args?.community ?? \"\");\nlet mods = sp != \"\" ? (mayHere ?? false) : (string(comm?.owner ?? \"\") == me || len(mayIn ?? []) \u003e 0);\nlet may = kind == \"user\" \u0026\u0026 (tadmin || mods);\nlet name = trim(string(args?.name ?? \"\"));\nlet color = string(args?.color ?? \"\") == \"\" ? string(state?.color ?? \"primary\") : string(args.color);\nlet icon = \"icon\" in (args ?? {}) ? trim(string(args.icon ?? \"\")) : string(state?.icon ?? \"\");\n{problem: (sp == \"\") == (cm == \"\") ? \"a badge belongs to one space or one community\" : sp != \"\" \u0026\u0026 (space == nil || (space.archived ?? false)) ? \"there is no space \" + sp : cm != \"\" \u0026\u0026 comm == nil ? \"there is no community \" + cm : !may ? \"only those the space lets manage badges, the community's owner or a tenant administrator manage its badges\" : name == \"\" || len(name) \u003e 30 ? \"a badge's name is 1 to 30 characters\" : !(color in [\"primary\", \"secondary\", \"success\", \"warning\", \"info\", \"error\"]) ? \"a badge's color is primary, secondary, success, warning, info or error\" : \"\",\n make: state == nil ? [{id: target, values: {name: name, icon: icon, color: color, space: sp, community: cm, by: me}}] : [],\n set: state != nil ? [{id: target, set: {name: name, icon: icon, color: color}}] : []}\n"
       }
     },
     {
@@ -535,56 +511,6 @@
     },
     {
       "from": {
-        "node": "spId",
-        "pin": "value"
-      },
-      "to": {
-        "node": "mineId",
-        "pin": "spid"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "mineId",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "mineId",
-        "pin": "value"
-      },
-      "to": {
-        "node": "mine",
-        "pin": "id"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "myq",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "myq",
-        "pin": "value"
-      },
-      "to": {
-        "node": "mym",
-        "pin": "query"
-      }
-    },
-    {
-      "from": {
         "node": "space",
         "pin": "record"
       },
@@ -601,26 +527,6 @@
       "to": {
         "node": "plan",
         "pin": "comm"
-      }
-    },
-    {
-      "from": {
-        "node": "mine",
-        "pin": "record"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "mine"
-      }
-    },
-    {
-      "from": {
-        "node": "mym",
-        "pin": "records"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "mym"
       }
     },
     {
@@ -851,6 +757,56 @@
       "to": {
         "node": "w1W",
         "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "comm",
+        "pin": "record"
+      },
+      "to": {
+        "node": "commSpaces",
+        "pin": "comm"
+      }
+    },
+    {
+      "from": {
+        "node": "spId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayBadge",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "commSpaces",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayBadge",
+        "pin": "spaces"
+      }
+    },
+    {
+      "from": {
+        "node": "mayBadge",
+        "pin": "may"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mayHere"
+      }
+    },
+    {
+      "from": {
+        "node": "mayBadge",
+        "pin": "spaces"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mayIn"
       }
     }
   ]

@@ -268,6 +268,11 @@ func (pol *Policy) decide(ctx context.Context, p features.Principal, action, res
 		}
 		return Decision{Allowed: true, Reason: reason + " on " + g.CreatedAt.Format("2006-01-02"), GrantID: g.ID, RoleID: g.RoleID}
 	}
+	for _, role := range derived(ctx, p, typ, path) {
+		if role.HoldsOn(action, path) {
+			return Decision{Allowed: true, Reason: role.Name + " in " + path[len(path)-1], RoleID: role.ID}
+		}
+	}
 	d := Decision{Reason: fmt.Sprintf("no grant gives %s on %s", action, resource)}
 	if audit && changes(act.Class) {
 		pol.audit(ctx, AccessAudit{Kind: AuditDenied, UserID: p.UserID, AgentID: p.AgentID, TenantID: p.TenantID, Action: action, Resource: resource, Reason: d.Reason})

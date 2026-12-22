@@ -126,14 +126,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the channel's space",
       "position": {
         "x": 1020,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "manageChangelog"
       }
     },
     {
@@ -145,7 +145,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet c = trim(string(args.connection ?? \"\"));\nlet r = string(args.rule ?? \"tag\");\nlet pub = string(args.publish ?? \"\") == \"\" ? \"hold\" : string(args.publish);\n{problem: state == nil || chan == nil ? \"there is no channel \" + target : !lead ? \"only the channel's owner, its space's moderators or a tenant administrator set its changelog\" : string(chan.style ?? \"chat\") != \"posts\" ? \"a changelog goes to a posts channel\" : chan.archived ?? false ? \"the channel is archived\" : c != \"\" \u0026\u0026 !(r in [\"tag\", \"merged\"]) ? \"rule is tag or merged\" : !(pub in [\"hold\", \"now\"]) ? \"publish is hold or now\" : \"\",\n set: [{id: target, set: c == \"\" ? {changelogConnection: nil, changelogRule: nil, changelogPublish: nil} : {changelogConnection: c, changelogRule: r, changelogPublish: pub}}]}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet c = trim(string(args.connection ?? \"\"));\nlet r = string(args.rule ?? \"tag\");\nlet pub = string(args.publish ?? \"\") == \"\" ? \"hold\" : string(args.publish);\n{problem: state == nil || chan == nil ? \"there is no channel \" + target : !lead ? \"only the channel's owner, those its space lets manage its changelog or a tenant administrator set its changelog\" : string(chan.style ?? \"chat\") != \"posts\" ? \"a changelog goes to a posts channel\" : chan.archived ?? false ? \"the channel is archived\" : c != \"\" \u0026\u0026 !(r in [\"tag\", \"merged\"]) ? \"rule is tag or merged\" : !(pub in [\"hold\", \"now\"]) ? \"publish is hold or now\" : \"\",\n set: [{id: target, set: c == \"\" ? {changelogConnection: nil, changelogRule: nil, changelogPublish: nil} : {changelogConnection: c, changelogRule: r, changelogPublish: pub}}]}\n"
       }
     },
     {
@@ -283,7 +283,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -339,7 +339,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "plan",

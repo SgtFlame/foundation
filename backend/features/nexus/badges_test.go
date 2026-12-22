@@ -29,7 +29,7 @@ func TestBadges(t *testing.T) {
 	until(t, "the spaces name their community", func() bool { return str(s.get(ana, nexus.EntitySpace, "beta"), "community") == "ax" })
 
 	// Making them
-	s.refused(bo, "badge.save", "tester", map[string]any{"name": "Beta tester", "space": "beta"}, "only the space's moderators")
+	s.refused(bo, "badge.save", "tester", map[string]any{"name": "Beta tester", "space": "beta"}, "only those the space lets manage badges")
 	s.refused(ana, "badge.save", "tester", map[string]any{"name": "Beta tester", "space": "beta", "community": "ax"}, "one space or one community")
 	s.refused(ana, "badge.save", "tester", map[string]any{"name": "Beta tester", "space": "beta", "color": "pink"}, "a badge's color")
 	s.refused(ana, "badge.save", "tester", map[string]any{"name": "", "space": "beta"}, "1 to 30 characters")
@@ -88,7 +88,7 @@ func TestBadges(t *testing.T) {
 	// Giving and taking
 	s.refused(ana, "badge.give", "tester", map[string]any{"user": "77"}, "not in the badge's space")
 	s.refused(ana, "badge.give", "tester", map[string]any{"user": fmt.Sprint(dee)}, "already have this badge")
-	s.refused(bo, "badge.take", "tester", map[string]any{"user": fmt.Sprint(dee)}, "only the space's moderators")
+	s.refused(bo, "badge.take", "tester", map[string]any{"user": fmt.Sprint(dee)}, "only those the space lets manage badges")
 	s.ok(ana, "badge.take", "tester", map[string]any{"user": fmt.Sprint(dee)})
 	until(t, "taken", func() bool { return strings.Contains(shown(ana, "beta"), `"50":["staff"]`) })
 	s.refused(ana, "badge.take", "tester", map[string]any{"user": fmt.Sprint(dee)}, "they do not have this badge")

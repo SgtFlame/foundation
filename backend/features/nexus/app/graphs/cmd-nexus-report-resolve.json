@@ -207,7 +207,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"] || (me != \"\" \u0026\u0026 me in map(board?.moderators ?? [], string(#)));\nlet act = string(args.action ?? \"\");\nlet note = trim(string(args.note ?? \"\"));\nlet status = act == \"remove\" ? \"removed\" : \"dismissed\";\nlet open = filter(others ?? [], string(#.status ?? \"\") == \"open\");\n{problem: state == nil ? \"there is no report \" + target : !isMod ? \"only the forum's moderators, or the space's, resolve reports\" : !(act in [\"remove\", \"dismiss\"]) ? \"resolve it with remove or dismiss\" : string(state.status ?? \"\") != \"open\" ? \"the report is already resolved\" : \"\",\n reports: map(open, ({id: string(#._id), set: {status: status, resolvedBy: me, note: note}})),\n actions: act == \"remove\" \u0026\u0026 ((msg != nil \u0026\u0026 !(msg.deleted ?? false)) || (msg == nil \u0026\u0026 string(state?.board ?? \"\") == \"\" \u0026\u0026 string(state?.space ?? \"\") != \"\")) ? [{id: target + \"-m\" + string(now().UnixNano()), values: {action: \"remove\", channel: string(state?.channel ?? \"\"), private: state?.private ?? false, topic: string(state?.topic ?? \"\"), message: string(state?.message ?? \"\"), space: string(state?.space ?? \"\"), text: note != \"\" ? note : string(state?.reason ?? \"\"), by: me}}] : []}\n",
+        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || (smine?.can?.resolveReports ?? false) || (me != \"\" \u0026\u0026 me in map(board?.moderators ?? [], string(#)));\nlet act = string(args.action ?? \"\");\nlet note = trim(string(args.note ?? \"\"));\nlet status = act == \"remove\" ? \"removed\" : \"dismissed\";\nlet open = filter(others ?? [], string(#.status ?? \"\") == \"open\");\n{problem: state == nil ? \"there is no report \" + target : !isMod ? \"only the forum's moderators, or the space's, resolve reports\" : !(act in [\"remove\", \"dismiss\"]) ? \"resolve it with remove or dismiss\" : string(state.status ?? \"\") != \"open\" ? \"the report is already resolved\" : \"\",\n reports: map(open, ({id: string(#._id), set: {status: status, resolvedBy: me, note: note}})),\n actions: act == \"remove\" \u0026\u0026 ((msg != nil \u0026\u0026 !(msg.deleted ?? false)) || (msg == nil \u0026\u0026 string(state?.board ?? \"\") == \"\" \u0026\u0026 string(state?.space ?? \"\") != \"\")) ? [{id: target + \"-m\" + string(now().UnixNano()), values: {action: \"remove\", channel: string(state?.channel ?? \"\"), private: state?.private ?? false, topic: string(state?.topic ?? \"\"), message: string(state?.message ?? \"\"), space: string(state?.space ?? \"\"), text: note != \"\" ? note : string(state?.reason ?? \"\"), by: me}}] : []}\n",
         "type": "json"
       }
     },
@@ -400,25 +400,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "smineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1700,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -516,7 +503,7 @@
     {
       "from": {
         "node": "smineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",
@@ -530,7 +517,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -540,27 +527,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {

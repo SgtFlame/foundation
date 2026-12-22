@@ -256,7 +256,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "{entity: \"nexusSpaceMember\", values: {space: string(rec.space), user: member, role: string(rec.role ?? \"writer\"), invite: string(rec._id), private: space?.private ?? false, owner: space?.owner}}"
+        "expr": "{entity: \"nexusSpaceMember\", values: {space: string(rec.space), user: member, role: string(rec.role ?? \"writer\"), customRole: string(rec.customRole ?? \"\"), invite: string(rec._id), private: space?.private ?? false, owner: space?.owner}}"
       }
     },
     {

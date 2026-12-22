@@ -75,7 +75,7 @@ func TestSpaces(t *testing.T) {
 
 	// A channel of its own, private, inside the space
 	s.ok(ana, "channel.create", "bio-staff", map[string]any{"name": "staff", "space": "bio", "private": true})
-	s.refused(bo, "channel.create", "bio-x", map[string]any{"name": "x", "space": "bio"}, "owner or a moderator")
+	s.refused(bo, "channel.create", "bio-x", map[string]any{"name": "x", "space": "bio"}, "your role in this space")
 
 	// Bo sees it among the spaces to join, and joins
 	others := s.query(bo, "channels", map[string]any{})["others"].([]any)
@@ -122,7 +122,7 @@ func TestPrivateSpaces(t *testing.T) {
 		return s.get(bo, nexus.EntitySpace, "team") != nil && s.get(bo, nexus.EntityChannel, "team-general") != nil
 	})
 	s.ok(bo, "message.post", "m1", map[string]any{"channel": "team-general", "text": "hi"})
-	s.refused(bo, "space.addMember", "team", map[string]any{"user": fmt.Sprint(cy)}, "owner or a moderator")
+	s.refused(bo, "space.addMember", "team", map[string]any{"user": fmt.Sprint(cy)}, "your role in this space")
 
 	// Ana makes Cy a moderator; Cy removes Bo, who loses the channels
 	s.ok(ana, "space.addMember", "team", map[string]any{"user": fmt.Sprint(cy), "role": "moderator"})

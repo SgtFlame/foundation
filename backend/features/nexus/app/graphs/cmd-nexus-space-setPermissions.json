@@ -1,0 +1,554 @@
+{
+  "id": "cmd-nexus-space-setPermissions",
+  "name": "nexus.space.setPermissions",
+  "description": "Turns single permissions on or off for a role in the target space (forge 68x-2): args.role (viewer, writer, moderator or role:\u003cid\u003e), args.permissions {\u003cpermission\u003e: true or false}, or args.reset to go back to the role as the tenant has it. Holding manageRoles there, and only permissions the caller holds; the owner's own role never changes. Other spaces keep the role as it is.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:nexus",
+  "spec": {
+    "command": "space.setPermissions",
+    "title": "Change what a role may do in a space",
+    "description": "Turns single permissions on or off for a role in the target space (forge 68x-2): args.role (viewer, writer, moderator or role:\u003cid\u003e), args.permissions {\u003cpermission\u003e: true or false}, or args.reset to go back to the role as the tenant has it. Holding manageRoles there, and only permissions the caller holds; the owner's own role never changes. Other spaces keep the role as it is.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "description": "viewer, writer, moderator, or role:\u003cid\u003e, a custom role of the tenant"
+        },
+        "permissions": {
+          "type": "object",
+          "description": "What to change: {post: false, invite: true}. Permissions left out stay as they are",
+          "additionalProperties": {
+            "type": "boolean"
+          }
+        },
+        "reset": {
+          "type": "boolean",
+          "description": "Forget every change of this role in the space first"
+        }
+      },
+      "required": [
+        "role"
+      ]
+    },
+    "area": "rec",
+    "targetType": "nexusSpace",
+    "projection": "records.record",
+    "action": "record.read",
+    "events": [
+      "created",
+      "updated",
+      "deleted"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "tenantId",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"tenant\""
+      }
+    },
+    {
+      "id": "isAdmin",
+      "type": "authz.hasRole",
+      "title": "Holds Nexus administrator",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "role": "admin"
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "title": "The space as the caller may see it",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "mId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "target + \"-\" + me"
+      }
+    },
+    {
+      "id": "m",
+      "type": "records.get",
+      "title": "The caller's membership",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "mineR",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "rolesR",
+      "type": "nexus.spaceRoles",
+      "title": "The roles and what each may do here",
+      "position": {
+        "x": 1360,
+        "y": 600
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let r = string(args.role ?? \"\");\nlet hit = first(filter(all ?? [], #.id == r));\nlet names = map(perms ?? [], #.id);\nlet want = args.permissions ?? {};\nlet bad = filter(keys(want), !(# in names));\nlet old = spc?.rolePermissions ?? {};\nlet mineOf = (args.reset ?? false) ? {} : (old?.[r] ?? {});\nlet touched = uniq(concat(keys(want), (args.reset ?? false) ? keys(old?.[r] ?? {}) : []));\nlet next = fromPairs(filter(map(names, [#, # in want ? want[#] : mineOf?.[#]]), #[1] != nil \u0026\u0026 #[1] != (hit?.base?.[#[0]] ?? false)));\nlet others = filter(toPairs(old), #[0] != r);\n{problem: state == nil || spc == nil ? \"there is no space \" + target : spc.archived ?? false ? \"the space is archived\" : kind != \"user\" || !(mine?.can?.manageRoles ?? false) ? \"your role in this space does not let you change what roles may do\" : r == \"owner\" ? \"the owner's role never changes\" : hit == nil ? \"there is no space role \" + r : len(bad) \u003e 0 ? \"there is no permission \" + bad[0] : any(touched, !(mine?.can?.[#] ?? false)) ? \"you change only permissions you hold yourself\" : len(keys(want)) == 0 \u0026\u0026 !(args.reset ?? false) ? \"name the permissions to change\" : \"\",\n set: [{id: target, set: {rolePermissions: fromPairs(len(keys(next)) \u003e 0 ? concat(others, [[r, next]]) : others)}}]}\n"
+      }
+    },
+    {
+      "id": "refused",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "expr": "plan.problem != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.problem",
+        "type": "string"
+      }
+    },
+    {
+      "id": "no",
+      "type": "live.reject",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "w0List",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 400
+      },
+      "config": {
+        "expr": "plan.set ?? []",
+        "type": "json"
+      }
+    },
+    {
+      "id": "w0",
+      "type": "flow.forEach",
+      "title": "The space",
+      "position": {
+        "x": 2380,
+        "y": 200
+      }
+    },
+    {
+      "id": "w0Id",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "expr": "item.id",
+        "type": "string"
+      }
+    },
+    {
+      "id": "w0W",
+      "type": "records.update",
+      "position": {
+        "x": 3060,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "w0V",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "expr": "item.set",
+        "type": "json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "tenantId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "isAdmin",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "mId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "mId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "mId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "m",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "m",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mineR",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "spc"
+      }
+    },
+    {
+      "from": {
+        "node": "mineR",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mine"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "refused",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "why",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "no",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "no",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0List",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0List",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0Id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "body"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "w0Id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "w0",
+        "pin": "item"
+      },
+      "to": {
+        "node": "w0V",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "w0V",
+        "pin": "value"
+      },
+      "to": {
+        "node": "w0W",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "rolesR",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "rolesR",
+        "pin": "roles"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "all"
+      }
+    },
+    {
+      "from": {
+        "node": "rolesR",
+        "pin": "permissions"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "perms"
+      }
+    }
+  ]
+}

@@ -111,14 +111,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the channel's space",
       "position": {
         "x": 1360,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "manageLessons"
       }
     },
     {
@@ -190,7 +190,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet after = string(args.after ?? \"\");\nlet before = string(args.before ?? \"\");\nlet c = string(state?.channel ?? \"\");\n{problem: state == nil ? \"there is no section \" + target : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, its space's moderators or a tenant administrator move sections\" : after == \"\" \u0026\u0026 before == \"\" ? \"say which section it goes after or before\" : after == target || before == target ? \"a section cannot go next to itself\" : after != \"\" \u0026\u0026 string(aSec?.channel ?? \"\") != c ? \"there is no section \" + after + \" in its channel\" : before != \"\" \u0026\u0026 string(bSec?.channel ?? \"\") != c ? \"there is no section \" + before + \" in its channel\" : \"\",\n after: after, before: before}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet after = string(args.after ?? \"\");\nlet before = string(args.before ?? \"\");\nlet c = string(state?.channel ?? \"\");\n{problem: state == nil ? \"there is no section \" + target : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, those its space lets manage lessons or a tenant administrator move sections\" : after == \"\" \u0026\u0026 before == \"\" ? \"say which section it goes after or before\" : after == target || before == target ? \"a section cannot go next to itself\" : after != \"\" \u0026\u0026 string(aSec?.channel ?? \"\") != c ? \"there is no section \" + after + \" in its channel\" : before != \"\" \u0026\u0026 string(bSec?.channel ?? \"\") != c ? \"there is no section \" + before + \" in its channel\" : \"\",\n after: after, before: before}\n"
       }
     },
     {
@@ -308,7 +308,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -374,7 +374,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "plan",

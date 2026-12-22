@@ -46,7 +46,7 @@ func TestSpaceAudiences(t *testing.T) {
 		t.Fatalf("Bo's membership: %s", m)
 	}
 	until(t, "Bo in general", func() bool { return s.get(bo, nexus.EntityChannel, "ps-general") != nil })
-	s.refused(bo, "message.post", "m-bo-1", map[string]any{"channel": "ps-general", "text": "hi"}, "only the space's writers start messages")
+	s.refused(bo, "message.post", "m-bo-1", map[string]any{"channel": "ps-general", "text": "hi"}, "does not let you start messages")
 
 	// Every member of the tenant writes: the higher role counts at once
 	s.ok(ana, "space.setAudiences", "ps", map[string]any{"audiences": []any{map[string]any{"who": editor, "role": "viewer"}, map[string]any{"who": "members", "role": "writer"}}})
@@ -59,7 +59,7 @@ func TestSpaceAudiences(t *testing.T) {
 	// Editors moderate: Bo adds people without being added himself
 	s.ok(ana, "space.setAudiences", "ps", map[string]any{"audiences": []any{map[string]any{"who": editor, "role": "moderator"}, map[string]any{"who": "members", "role": "writer"}}})
 	s.ok(bo, "space.addMember", "ps", map[string]any{"user": fmt.Sprint(dee), "role": "viewer"})
-	s.refused(bo, "space.setAudiences", "ps", map[string]any{"audiences": []any{}}, "only the space's owner sets its audiences")
+	s.refused(bo, "space.setAudiences", "ps", map[string]any{"audiences": []any{}}, "does not let you set its audiences")
 
 	// The sweep gives Bo the moderator role his audience gives now
 	s.tick("onAudienceSweep")

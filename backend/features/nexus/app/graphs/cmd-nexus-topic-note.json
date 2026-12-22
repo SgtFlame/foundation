@@ -155,7 +155,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"] || (me != \"\" \u0026\u0026 me in map(board?.moderators ?? [], string(#)));\nlet text = trim(string(args.text ?? \"\"));\n{problem: state == nil ? \"there is no topic \" + target : string(state.parent ?? \"\") != \"\" || string(chan?.style ?? \"chat\") != \"forum\" || string(state.board ?? \"\") == \"\" ? \"only a forum's topics are noted\" : !isMod ? \"only moderators add notes\" : text == \"\" ? \"write the note\" : \"\",\n actions: [{id: target + \"-m\" + string(now().UnixNano()), values: {action: \"note\", channel: string(state?.channel ?? \"\"), private: state?.private ?? false, topic: target, by: me, text: text}}]}\n",
+        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || (smine?.can?.manageTopics ?? false) || (me != \"\" \u0026\u0026 me in map(board?.moderators ?? [], string(#)));\nlet text = trim(string(args.text ?? \"\"));\n{problem: state == nil ? \"there is no topic \" + target : string(state.parent ?? \"\") != \"\" || string(chan?.style ?? \"chat\") != \"forum\" || string(state.board ?? \"\") == \"\" ? \"only a forum's topics are noted\" : !isMod ? \"only moderators add notes\" : text == \"\" ? \"write the note\" : \"\",\n actions: [{id: target + \"-m\" + string(now().UnixNano()), values: {action: \"note\", channel: string(state?.channel ?? \"\"), private: state?.private ?? false, topic: target, by: me, text: text}}]}\n",
         "type": "json"
       }
     },
@@ -280,25 +280,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "smineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1700,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -396,7 +383,7 @@
     {
       "from": {
         "node": "smineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",
@@ -410,7 +397,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -420,27 +407,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {

@@ -129,25 +129,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The caller's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "mineR",
-      "type": "data.expression",
-      "title": "The caller's role in the space, with its audiences",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1360,
         "y": 200
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud || string(m?.status ?? \"active\") == \"requested\" ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {role: names[r]}\n"
       }
     },
     {
@@ -255,7 +242,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let u = string(args.user ?? \"\");\nlet sid = string(args.space ?? \"\");\nlet lo = me \u003c u ? me : u;\nlet hi = me \u003c u ? u : me;\nlet id = \"dm-\" + lo + \"-\" + hi;\nlet theyIn = (theirs != nil \u0026\u0026 string(theirs.status ?? \"active\") != \"requested\") || (spc != nil \u0026\u0026 string(spc.owner ?? \"\") == u);\nlet sd = string(spc?.dms ?? \"\");\nlet cd = string(com?.dms ?? \"\");\nlet isGuest = guest ?? false;\nlet allowed = sd != \"off\" \u0026\u0026 cd != \"off\" \u0026\u0026 (!isGuest || ((sd == \"\" || sd == \"everyone\") \u0026\u0026 cd != \"members\"));\n{problem: kind != \"user\" || me == \"\" ? \"only a person starts a direct conversation\" : u == \"\" || u == me ? \"name someone else\" : target != id ? \"a direct conversation's id is \" + id : spc == nil ? \"there is no space \" + sid : mine == nil ? \"you are not in that space\" : !theyIn ? \"they are not in that space\" : !allowed ? (isGuest ? \"this space does not let guests start direct messages\" : \"this space does not allow direct messages\") : mineBlock != nil ? \"you blocked them: unblock them first\" : theirBlock != nil ? \"they do not take direct messages from you\" : \"\",\n asks: chan != nil || state != nil ? [] : [{id: id, values: {space: sid, by: me, user: u, channel: id}}]}\n"
+        "expr": "let u = string(args.user ?? \"\");\nlet sid = string(args.space ?? \"\");\nlet lo = me \u003c u ? me : u;\nlet hi = me \u003c u ? u : me;\nlet id = \"dm-\" + lo + \"-\" + hi;\nlet theyIn = (theirs != nil \u0026\u0026 string(theirs.status ?? \"active\") != \"requested\") || (spc != nil \u0026\u0026 string(spc.owner ?? \"\") == u);\nlet sd = string(spc?.dms ?? \"\");\nlet cd = string(com?.dms ?? \"\");\nlet isGuest = guest ?? false;\nlet allowed = sd != \"off\" \u0026\u0026 cd != \"off\" \u0026\u0026 (!isGuest || ((sd == \"\" || sd == \"everyone\") \u0026\u0026 cd != \"members\"));\n{problem: kind != \"user\" || me == \"\" ? \"only a person starts a direct conversation\" : u == \"\" || u == me ? \"name someone else\" : target != id ? \"a direct conversation's id is \" + id : spc == nil ? \"there is no space \" + sid : mine == nil || string(mine?.role ?? \"\") == \"\" ? \"you are not in that space\" : !(mine?.can?.directMessage ?? false) ? \"your role in this space does not let you start direct messages\" : !theyIn ? \"they are not in that space\" : !allowed ? (isGuest ? \"this space does not let guests start direct messages\" : \"this space does not allow direct messages\") : mineBlock != nil ? \"you blocked them: unblock them first\" : theirBlock != nil ? \"they do not take direct messages from you\" : \"\",\n asks: chan != nil || state != nil ? [] : [{id: id, values: {space: sid, by: me, user: u, channel: id}}]}\n"
       }
     },
     {
@@ -433,7 +420,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -443,27 +430,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {
@@ -669,7 +636,7 @@
     {
       "from": {
         "node": "mineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",

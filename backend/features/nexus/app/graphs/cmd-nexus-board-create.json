@@ -172,7 +172,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"];\nlet name = trim(string(args.name ?? \"\"));\nlet hasParent = string(args.parent ?? \"\") != \"\";\n{problem: state != nil ? \"there is already a board \" + target : chan == nil ? \"there is no channel \" + string(args.channel ?? \"\") : string(chan.style ?? \"chat\") != \"forum\" ? \"boards are only in a forum channel\" : chan.archived ?? false ? \"the channel is archived\" : !isMod ? \"only the channel's owner and admins and its space's owner and moderators make boards\" : name == \"\" ? \"give the board a name\" : hasParent \u0026\u0026 (parent == nil || string(parent.channel) != string(chan._id)) ? \"the parent board is not in this channel\" : \"\",\n boards: [{id: target, values: {channel: chan?._id ?? \"\", name: name, description: trim(string(args.description ?? \"\")), parent: hasParent ? string(args.parent) : \"\", position: args.position ?? now().Unix(), locked: false, private: chan?.private ?? false, topics: 0, posts: 0}}]}\n",
+        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || (smine?.can?.manageBoards ?? false);\nlet name = trim(string(args.name ?? \"\"));\nlet hasParent = string(args.parent ?? \"\") != \"\";\n{problem: state != nil ? \"there is already a board \" + target : chan == nil ? \"there is no channel \" + string(args.channel ?? \"\") : string(chan.style ?? \"chat\") != \"forum\" ? \"boards are only in a forum channel\" : chan.archived ?? false ? \"the channel is archived\" : !isMod ? \"only the channel's owner and admins and its space's owner and moderators make boards\" : name == \"\" ? \"give the board a name\" : hasParent \u0026\u0026 (parent == nil || string(parent.channel) != string(chan._id)) ? \"the parent board is not in this channel\" : \"\",\n boards: [{id: target, values: {channel: chan?._id ?? \"\", name: name, description: trim(string(args.description ?? \"\")), parent: hasParent ? string(args.parent) : \"\", position: args.position ?? now().Unix(), locked: false, private: chan?.private ?? false, topics: 0, posts: 0}}]}\n",
         "type": "json"
       }
     },
@@ -297,25 +297,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "smineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1700,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -413,7 +400,7 @@
     {
       "from": {
         "node": "smineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",
@@ -427,7 +414,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -437,27 +424,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {

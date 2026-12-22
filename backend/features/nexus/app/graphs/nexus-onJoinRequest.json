@@ -45,24 +45,38 @@
       }
     },
     {
-      "id": "entity",
+      "id": "pq",
       "type": "data.expression",
       "position": {
-        "x": 0,
-        "y": 200
+        "x": 340,
+        "y": 600
       },
       "config": {
-        "type": "string",
-        "expr": "\"nexusSpace\""
+        "type": "json",
+        "expr": "{where: {space: sid}, limit: 2000}"
       }
     },
     {
-      "id": "held",
-      "type": "authz.grants",
-      "title": "Who moderates the space",
+      "id": "people",
+      "type": "records.query",
       "position": {
         "x": 680,
-        "y": 200
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "leads",
+      "type": "nexus.whoMay",
+      "title": "Who may answer it",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "permission": "approve"
       }
     },
     {
@@ -74,7 +88,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let waiting = string(record?.status ?? \"\") == \"requested\";\nlet mods = uniq(concat(map(filter(grants ?? [], #.role == \"spaceModerator\"), string(#.user ?? \"\")), [string(space?.owner ?? \"\")]));\n{to: waiting ? filter(mods, # != \"\") : [],\n title: \"Someone asks to join \" + string(space?.name ?? \"a space\"),\n body: \"They joined with an invite that needs a moderator's approval.\",\n link: \"workbench:nexusSpace/\" + sid,\n key: \"nexus:\" + sid + \":join:\" + string(record?.user ?? \"\")}"
+        "expr": "let waiting = string(record?.status ?? \"\") == \"requested\";\nlet mods = map(leads ?? [], string(#));\n{to: waiting ? filter(mods, # != \"\") : [],\n title: \"Someone asks to join \" + string(space?.name ?? \"a space\"),\n body: \"They joined with an invite that needs a moderator's approval.\",\n link: \"workbench:nexusSpace/\" + sid,\n key: \"nexus:\" + sid + \":join:\" + string(record?.user ?? \"\")}"
       }
     },
     {
@@ -193,26 +207,6 @@
     },
     {
       "from": {
-        "node": "entity",
-        "pin": "value"
-      },
-      "to": {
-        "node": "held",
-        "pin": "entity"
-      }
-    },
-    {
-      "from": {
-        "node": "sid",
-        "pin": "value"
-      },
-      "to": {
-        "node": "held",
-        "pin": "record"
-      }
-    },
-    {
-      "from": {
         "node": "event",
         "pin": "record"
       },
@@ -229,16 +223,6 @@
       "to": {
         "node": "plan",
         "pin": "space"
-      }
-    },
-    {
-      "from": {
-        "node": "held",
-        "pin": "grants"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "grants"
       }
     },
     {
@@ -389,6 +373,56 @@
       "to": {
         "node": "notify",
         "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pq",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "pq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "people",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "space",
+        "pin": "record"
+      },
+      "to": {
+        "node": "leads",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "people",
+        "pin": "records"
+      },
+      "to": {
+        "node": "leads",
+        "pin": "members"
+      }
+    },
+    {
+      "from": {
+        "node": "leads",
+        "pin": "users"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "leads"
       }
     }
   ]

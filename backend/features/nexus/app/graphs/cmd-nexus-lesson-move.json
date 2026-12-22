@@ -115,14 +115,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the channel's space",
       "position": {
         "x": 1360,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "manageLessons"
       }
     },
     {
@@ -194,7 +194,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet after = string(args.after ?? \"\");\nlet before = string(args.before ?? \"\");\nlet others = filter(lessons ?? [], string(#._id) != target \u0026\u0026 string(#.channel ?? \"\") == string(state?.channel ?? \"\") \u0026\u0026 !(#.deleted ?? false));\nlet ids = map(others, string(#._id));\nlet ranked = sortBy(filter(others, string(#.lessonRank ?? \"\") != \"\"), string(#.lessonRank));\nlet moved = string(sec?._id ?? \"\") != string(state?.lessonSection ?? \"\");\nlet toEnd = after == \"\" \u0026\u0026 before == \"\";\n{problem: state == nil || string(state.lessonKind ?? \"\") == \"\" ? \"there is no lesson \" + target : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, its space's moderators or a tenant administrator move lessons\" : sec == nil || string(sec.channel ?? \"\") != string(state.channel ?? \"\") ? \"choose a section of this channel\" : toEnd \u0026\u0026 !moved ? \"say which lesson it goes after or before, or another section\" : after == target || before == target ? \"a lesson cannot go next to itself\" : after != \"\" \u0026\u0026 !(after in ids) ? \"there is no lesson \" + after + \" in that section\" : before != \"\" \u0026\u0026 !(before in ids) ? \"there is no lesson \" + before + \" in that section\" : \"\",\n after: toEnd \u0026\u0026 len(ranked) \u003e 0 ? string(ranked[len(ranked) - 1]._id) : after, before: before,\n set: moved ? {lessonSection: string(sec?._id ?? \"\")} : {}}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet after = string(args.after ?? \"\");\nlet before = string(args.before ?? \"\");\nlet others = filter(lessons ?? [], string(#._id) != target \u0026\u0026 string(#.channel ?? \"\") == string(state?.channel ?? \"\") \u0026\u0026 !(#.deleted ?? false));\nlet ids = map(others, string(#._id));\nlet ranked = sortBy(filter(others, string(#.lessonRank ?? \"\") != \"\"), string(#.lessonRank));\nlet moved = string(sec?._id ?? \"\") != string(state?.lessonSection ?? \"\");\nlet toEnd = after == \"\" \u0026\u0026 before == \"\";\n{problem: state == nil || string(state.lessonKind ?? \"\") == \"\" ? \"there is no lesson \" + target : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, those its space lets manage lessons or a tenant administrator move lessons\" : sec == nil || string(sec.channel ?? \"\") != string(state.channel ?? \"\") ? \"choose a section of this channel\" : toEnd \u0026\u0026 !moved ? \"say which lesson it goes after or before, or another section\" : after == target || before == target ? \"a lesson cannot go next to itself\" : after != \"\" \u0026\u0026 !(after in ids) ? \"there is no lesson \" + after + \" in that section\" : before != \"\" \u0026\u0026 !(before in ids) ? \"there is no lesson \" + before + \" in that section\" : \"\",\n after: toEnd \u0026\u0026 len(ranked) \u003e 0 ? string(ranked[len(ranked) - 1]._id) : after, before: before,\n set: moved ? {lessonSection: string(sec?._id ?? \"\")} : {}}\n"
       }
     },
     {
@@ -324,7 +324,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -390,7 +390,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "plan",
