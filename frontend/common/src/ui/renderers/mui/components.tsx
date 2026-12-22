@@ -77,6 +77,7 @@ import { useMembers } from '../../../people/usePeople.ts'
 import { PeopleName } from '../../../people/PeopleName.tsx'
 import { useUiHost } from '../../UiHostContext.ts'
 import { useCompact } from '../../compact.ts'
+import { useInPressedRow } from '../../rowContext.ts'
 
 // The least a finger can hit on a phone (forge 87a-2)
 const TOUCH = 44
@@ -156,7 +157,11 @@ export function MuiDivider(p: P) {
 function OneLine({ p }: { p: P }) {
   const [open, setOpen] = useState(false)
   const compact = useCompact()
+  const inRow = useInPressedRow()
   if (!str(p.props.text)) return null
+  if (inRow) {
+    return <Typography variant={(p.props.variant as 'body1') ?? 'body1'} color={p.props.color as string} noWrap title={str(p.props.text)} sx={sxOf(p)}>{str(p.props.text)}</Typography>
+  }
   return (
     <Box component="button" type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
       sx={{ display: 'block', width: '100%', minWidth: 0, minHeight: compact ? TOUCH : undefined, p: 0, border: 0, bgcolor: 'transparent', textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', ...sxOf(p) }}>
