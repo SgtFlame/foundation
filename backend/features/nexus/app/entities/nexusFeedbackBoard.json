@@ -1,0 +1,63 @@
+{
+  "name": "Feedback board",
+  "owner": "app:nexus",
+  "titleField": "name",
+  "description": "Forge 68n-1: the Tasks project a space's feedback goes to in one tenant, its id <space>-<tenant>. Set only by the app (feedback.setBoard) for someone the space lets manage feedback",
+  "fields": [
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The space's id",
+      "required": true
+    },
+    {
+      "id": "tenant",
+      "name": "Tenant",
+      "type": "text",
+      "description": "The tenant the project is in",
+      "required": true
+    },
+    {
+      "id": "project",
+      "name": "Project",
+      "type": "text",
+      "description": "The Tasks project's id",
+      "required": true
+    },
+    {
+      "id": "name",
+      "name": "Name",
+      "type": "text",
+      "description": "The project's name when it was chosen"
+    },
+    {
+      "id": "by",
+      "name": "Chosen by",
+      "type": "relation",
+      "description": "Who chose it",
+      "relation": {
+        "entity": "user"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_space",
+      "fields": [
+        "space"
+      ]
+    },
+    {
+      "id": "by_project",
+      "fields": [
+        "project"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

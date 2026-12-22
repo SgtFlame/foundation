@@ -29,6 +29,7 @@ import { useFormFactor } from '../../ui/formFactor.ts'
 import { registerLayout } from '../../guides/index.ts'
 import WorkHeldNotice from '../../hold/WorkHeldNotice.tsx'
 import MaintenanceNotice from '../../maintenance/MaintenanceNotice.tsx'
+import FeedbackPanel from '../../feedback/FeedbackPanel.tsx'
 import GuidePlayer from '../../guides/player/GuidePlayer.tsx'
 
 const wbLog = log.In('workbench').Tags('layout')
@@ -316,6 +317,7 @@ function Workbench() {
       <MaintenanceNotice />
       <WorkHeldNotice />
       <GuidePlayer />
+      <FeedbackPanel registry={registry} />
       {asking && (
         <Dialog open onClose={() => setAsking(undefined)} maxWidth="xs">
           <DialogTitle>Switch to {target?.name ?? 'the other workspace'}?</DialogTitle>

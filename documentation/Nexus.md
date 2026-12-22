@@ -644,7 +644,7 @@ What a person may do in a space was a comparison of four ranks in some 35 comman
 |---|---|
 | Space viewer (130) | `react`, `reply` (in threads), `directMessage`, `openFiles`, `pin` |
 | Space writer (131) | `post` (messages, posts, topics), `attach` |
-| Space moderator (132) | `announce` (where only moderators post), `moderatorChannels`, `invite`, `approve`, `manageMembers`, `block`, `makeChannels`, `editDocument`, `manageBoards`, `manageTopics`, `removePosts`, `resolveReports`, `manageLessons`, `manageChangelog`, `manageBadges`, `manageDirectMessages` |
+| Space moderator (132) | `announce` (where only moderators post), `moderatorChannels`, `invite`, `approve`, `manageMembers`, `block`, `makeChannels`, `editDocument`, `manageBoards`, `manageTopics`, `removePosts`, `resolveReports`, `manageFeedback`, `manageLessons`, `manageChangelog`, `manageBadges`, `manageDirectMessages` |
 | Space owner (133) | `manageRoles`, `manageAudiences`, `manageLibrary`; never a guest's, whatever their role |
 
 - **A command asks `can.<permission>`** from the pure *Space permissions* node (`nexus.spacePermissions`), given the space and membership it read itself, so it decides on what it read. A row rule asks `principal.may('space.invite', record.space)`, Go `authz.Check` at `tenant:<t>/app:nexus/space:<id>`. A new thing to do in a space is a new row in `spaceaccess.permissions`, never a comparison of roles. A channel's owner and admins and a tenant administrator keep the ways in they had.

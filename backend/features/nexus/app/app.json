@@ -39,7 +39,10 @@
     "nexusLessonDone",
     "nexusLessonDraft",
     "nexusCardOut",
-    "nexusCardPress"
+    "nexusCardPress",
+    "nexusFeedback",
+    "nexusFeedbackBoard",
+    "nexusFeedbackItem"
   ],
   "commands": [
     {
@@ -608,6 +611,41 @@
       "action": "entity:nexusMessage.update",
       "title": "Remove a lesson",
       "description": "Removes the target lesson (forge 170j-2): it leaves the lessons list, its thread kept. Only the channel's owner, its space's moderators (whose role holds space.manageLessons) or a tenant administrator."
+    },
+    {
+      "type": "feedback.link",
+      "graph": "cmd-nexus-feedback-link",
+      "action": "entity:nexusFeedback.create",
+      "title": "Link feedback to its work",
+      "description": "Links the target message to a piece of work it became, a task in any tenant (forge 68n-1), and sets what its readers see of it, the least finished status of all it became. Linking the same item again changes nothing. Sent only by the Nexus app, for someone whose role in the space holds space.manageFeedback."
+    },
+    {
+      "type": "feedback.setStatus",
+      "graph": "cmd-nexus-feedback-setStatus",
+      "action": "entity:nexusFeedback.update",
+      "title": "Keep feedback in step with its work",
+      "description": "Keeps the target message's link to a piece of work in step with it (forge 68n-1): its title, reference, kind and status, and with a new status what the message's readers see. A reading older than the one kept changes nothing. Sent only by the Nexus app."
+    },
+    {
+      "type": "feedback.unlink",
+      "graph": "cmd-nexus-feedback-unlink",
+      "action": "entity:nexusFeedback.delete",
+      "title": "Unlink feedback",
+      "description": "Takes away the target message's link to a piece of work (forge 68n-1); with no link left, its readers see no status. Sent only by the Nexus app, for someone whose role in the space holds space.manageFeedback."
+    },
+    {
+      "type": "feedback.setBoard",
+      "graph": "cmd-nexus-feedback-setBoard",
+      "action": "entity:nexusFeedbackBoard.create",
+      "title": "Set a space's feedback board",
+      "description": "Sets the Tasks project a space's feedback goes to in one tenant (forge 68n-1), its target <space>-<tenant>. Sent only by the Nexus app, for someone whose role in the space holds space.manageFeedback."
+    },
+    {
+      "type": "feedback.keepItem",
+      "graph": "cmd-nexus-feedback-keepItem",
+      "action": "entity:nexusFeedbackItem.create",
+      "title": "Keep a feedback item",
+      "description": "Keeps what a space's moderators see of one task on its feedback board (forge 68n-1), its target <space>-<tenant>-<task>: made, changed, or taken away with gone once the task leaves the board. A reading older than the one kept changes nothing. Sent only by the Nexus app."
     }
   ],
   "queries": [
@@ -716,7 +754,10 @@
         "entity:nexusLessonDone.*",
         "entity:nexusLessonDraft.*",
         "entity:nexusCardOut.*",
-        "entity:nexusCardPress.*"
+        "entity:nexusCardPress.*",
+        "entity:nexusFeedback.*",
+        "entity:nexusFeedbackBoard.*",
+        "entity:nexusFeedbackItem.*"
       ]
     },
     {
@@ -813,7 +854,10 @@
         "entity:nexusLessonDone.create",
         "entity:nexusLessonDone.delete",
         "entity:nexusLessonDraft.read",
-        "entity:nexusLessonDraft.update"
+        "entity:nexusLessonDraft.update",
+        "entity:nexusFeedback.read",
+        "entity:nexusFeedbackBoard.read",
+        "entity:nexusFeedbackItem.read"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -841,7 +885,10 @@
         "nexusDmAsk": "string(record.by ?? '') == principal.user || string(record.user ?? '') == principal.user",
         "nexusLessonSection": "!(record.private ?? false) || principal.hasRole('member', record.channel)",
         "nexusLessonDone": "string(record.user ?? '') == principal.user",
-        "nexusLessonDraft": "string(record.channel ?? '') != ''"
+        "nexusLessonDraft": "string(record.channel ?? '') != ''",
+        "nexusFeedback": "principal.may('space.manageFeedback', record.space)",
+        "nexusFeedbackBoard": "principal.may('space.manageFeedback', record.space)",
+        "nexusFeedbackItem": "principal.may('space.manageFeedback', record.space)"
       }
     },
     {
@@ -963,7 +1010,10 @@
         "entity:nexusDocSeen.read",
         "entity:nexusDocSeen.create",
         "entity:nexusDocSeen.update",
-        "entity:nexusCommunity.read"
+        "entity:nexusCommunity.read",
+        "entity:nexusFeedback.read",
+        "entity:nexusFeedbackBoard.read",
+        "entity:nexusFeedbackItem.read"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceModerator', record._id)",
@@ -971,7 +1021,10 @@
         "nexusInvite": "principal.may('space.invite', record.space)",
         "nexusBlock": "principal.may('space.block', record.space)",
         "nexusDocSeen": "string(record.user) == principal.user",
-        "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceModerator', #))"
+        "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceModerator', #))",
+        "nexusFeedback": "principal.may('space.manageFeedback', record.space)",
+        "nexusFeedbackBoard": "principal.may('space.manageFeedback', record.space)",
+        "nexusFeedbackItem": "principal.may('space.manageFeedback', record.space)"
       },
       "guests": true
     },
@@ -1287,6 +1340,12 @@
       "title": "Count a lesson's readers who finished it",
       "description": "Keeps a lesson's doneCount when a reader marks it done or not done (forge 170j-2), as the app.",
       "graph": "nexus-onLessonDone"
+    },
+    {
+      "id": "onFeedbackDone",
+      "title": "Feedback was finished",
+      "description": "Tells a message's author once that what they reported is done (forge 68n-1), as the app: when the last of the work it became is done. Keyed nexus:<message>:feedback:done, so a task opened again and finished again tells nobody twice. A bridged author has no account and is told nothing.",
+      "graph": "nexus-onFeedbackDone"
     }
   ],
   "tools": [

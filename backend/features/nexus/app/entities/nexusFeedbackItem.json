@@ -1,0 +1,113 @@
+{
+  "name": "Feedback item",
+  "owner": "app:nexus",
+  "titleField": "title",
+  "description": "Forge 68n-1: one task on a space's feedback board as the space's moderators may see it, its id <space>-<tenant>-<task>: every task there, those added by hand too, kept in step by the app (feedback.keepItem), so duplicates are looked for without reading Tasks",
+  "fields": [
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The space whose board it is on",
+      "required": true
+    },
+    {
+      "id": "tenant",
+      "name": "Tenant",
+      "type": "text",
+      "description": "The tenant the task is in",
+      "required": true
+    },
+    {
+      "id": "item",
+      "name": "Task",
+      "type": "text",
+      "description": "The task's id",
+      "required": true
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "The task's title",
+      "searchable": true
+    },
+    {
+      "id": "ref",
+      "name": "Reference",
+      "type": "text",
+      "description": "What people call the task by, such as AX-42"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What the feedback is",
+      "options": [
+        {
+          "id": "bug",
+          "name": "Bug"
+        },
+        {
+          "id": "idea",
+          "name": "Idea"
+        },
+        {
+          "id": "question",
+          "name": "Question"
+        }
+      ]
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "How the task stands",
+      "options": [
+        {
+          "id": "open",
+          "name": "Open"
+        },
+        {
+          "id": "doing",
+          "name": "In progress"
+        },
+        {
+          "id": "done",
+          "name": "Done"
+        },
+        {
+          "id": "closed",
+          "name": "Closed"
+        }
+      ],
+      "default": "open"
+    },
+    {
+      "id": "rev",
+      "name": "Task version",
+      "type": "number",
+      "description": "The task's version it was read at"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_space",
+      "fields": [
+        "space",
+        "status"
+      ]
+    },
+    {
+      "id": "by_item",
+      "fields": [
+        "item"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}
