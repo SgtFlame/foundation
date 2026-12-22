@@ -2354,3 +2354,7 @@ A planned pause of the whole server is announced by its host's `axiomd` (`axiomd
 ## Forge 23d-7c: backups as records
 
 Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copies in a second region*). A host's daemon reports its backups and their settings in its facts, and the control plane keeps them as `infraBackup` and `infraBackupSettings` records of the `infrastructure` app. A run's events are kept on the host until NATS takes them, so a script may stop NATS; a request that reaches a starting daemon twice runs once. `infra.compute@1` has `storage.setCopies` (Azure). The icon `backup` is in the icon map.
+
+### Forge 72b-1: NATS, stream by stream (2026-12-22)
+
+`features/monitoring` (`Push`, `WatchNATS`), `features/monitoring/natsmon` (the collector, the names, `monitoring.nats`), `ctl.NewLease` over KV `ctl_leases`, `serve --vmetrics-url`, `wiring.Env.Control` ([Monitoring.md](../Monitoring.md)). `Projections.Follow` and `FollowNew` take an `about` after the name. Later parts: describe each stream, bucket and consumer; do the control plane's one-place work under a `ctl` lease; read NATS's detail from `mon_nats` through the query, never by asking the system account again.
