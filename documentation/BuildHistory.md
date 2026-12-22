@@ -2371,6 +2371,10 @@ Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copi
 
 `mui.actions`, `mui.text`'s `oneLine`, `mui.drawer`'s `beside`, and no tab strip for a single tab in a compact `layout.flex` ([ServerUI.md](../ServerUI.md) › *Changed in forge 68w-2*). Forge's Messaging uses them for a channel on a phone.
 
+### Forge 68w-3: pinning, and guests who moderate (2026-12-22)
+
+`space.pin` is a moderator's and an owner's, and `nexus.message.pin` asks it; the `channelGuest` role holds what a guest moderator's commands write; `records.get` reads an empty id as null ([Nexus.md](../Nexus.md) › *Changed in forge 68w-3*). A later command a guest may send with a space permission needs its records in `channelGuest` too, or the permission is held and the write refused.
+
 ### Forge 72c-1: figures to look at
 
 Built 2026-12-22 (`documentation/Monitoring.md` › *Built in forge 72c-1*). `features/monitoring/figures`: the live queries `monitoring.range`, `monitoring.table` and `monitoring.health` over VictoriaMetrics, one read shared by everyone looking, and the made-up deployment `figurestest.Demo`. Primitives `mui.panel`, `mui.gauge`, `mui.busMap`, `chart.states` and `chart.timeSeries` (`ServerUI.md` › *Changed in forge 72c-1*), `mui.grid`'s `minWidth`, a table column's `align`, the subject opener `logs`. Forge holds the pages.
