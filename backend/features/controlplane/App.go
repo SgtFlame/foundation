@@ -45,6 +45,7 @@ const (
 	EntityScript      = "infraScript"
 	EntityAptSource   = "infraAptSource"
 	EntityWorkerPool  = "infraWorkerPool"
+	EntityContact     = "monContact" // forge 72d-2: who a host mails
 )
 
 //go:embed infra

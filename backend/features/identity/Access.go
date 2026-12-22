@@ -29,6 +29,8 @@ func ContributeAccess(reg *extensions.Registry) {
 			{Name: "list", Title: "List users", Class: authz.ClassAdmin, On: authz.OnApp},
 			{Name: "create", Title: "Create users", Class: authz.ClassAdmin, On: authz.OnApp},
 			{Name: "update", Title: "Change, disable or reset users", Class: authz.ClassAdmin, On: authz.OnApp},
+			// forge 88g: with tenant.create and appCatalog.offer, which inviting does too
+			{Name: "invite", Title: "Invite people by email to a tenant made for them", Class: authz.ClassAdmin, On: authz.OnApp},
 		},
 	})
 	authz.ResourceTypes.Register(reg, authz.ResourceType{

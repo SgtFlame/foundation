@@ -38,9 +38,7 @@ func (s *service) signedIn(args features.ServiceArgs) *features.ServiceResponse 
 
 // account is u's account in tenant.
 func (s *service) account(tx *gorm.DB, u identity.User, tenant uint64) (identityservice.Account, error) {
-	var tenants []identity.Tenant
-	err := tx.Joins("JOIN memberships ON memberships.tenant_id = tenants.id").
-		Where("memberships.user_id = ? AND memberships.kind <> ?", u.ID, identity.KindGuest).Order("tenants.name").Find(&tenants).Error
+	tenants, err := identity.TenantsOf(tx, u.ID)
 	if err == nil {
 		users := []identity.User{u}
 		err = identity.MarkSuperAdmins(tx, users)

@@ -72,7 +72,7 @@ func Start(ctx context.Context, deps func() Deps) error {
 		}
 	}
 	var subjects []string
-	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout} {
+	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout, EntityContact} {
 		subjects = append(subjects, "evt."+strconv.FormatUint(features.RootTenantID, 10)+".rec."+e+".>")
 	}
 	err := d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.desired", subjects, func(e live.Event) error {
@@ -165,7 +165,7 @@ func Resolve(ctx context.Context, d Deps, actor string) error {
 		return log.Wrap(err)
 	}
 	read := map[string]map[string]map[string]json.RawMessage{}
-	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout} {
+	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout, EntityContact} {
 		rs, err := all(ctx, d, e)
 		if err != nil {
 			return err
@@ -173,6 +173,11 @@ func Resolve(ctx context.Context, d Deps, actor string) error {
 		read[e] = rs
 	}
 	docs := map[ctl.Target]any{}
+	contacts := []map[string]json.RawMessage{} // forge 72d-2: whom each host mails
+	for _, c := range read[EntityContact] {
+		contacts = append(contacts, desired(c))
+	}
+	sortByID(contacts)
 	for id, h := range read[EntityHost] {
 		doc := desired(h)
 		var instances []map[string]json.RawMessage
@@ -188,7 +193,7 @@ func Resolve(ctx context.Context, d Deps, actor string) error {
 			}
 		}
 		sortByID(instances)
-		docs[ctl.Target{Kind: ctl.KindHost, ID: id}] = map[string]any{"host": doc, "instances": instances, "profiles": profiles}
+		docs[ctl.Target{Kind: ctl.KindHost, ID: id}] = map[string]any{"host": doc, "instances": instances, "profiles": profiles, "contacts": contacts}
 	}
 	for id, in := range read[EntityInstance] {
 		doc := desired(in)

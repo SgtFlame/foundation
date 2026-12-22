@@ -30,7 +30,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let r = record ?? {};\nlet author = string(r.author ?? \"\");\nlet assignee = string(r.assignee ?? \"\");\nlet newAssignee = assignee != \"\" \u0026\u0026 assignee != string((old ?? {}).assignee ?? \"\") \u0026\u0026 assignee != string(r.assignedBy ?? \"\");\nlet body = string(r.body ?? \"\");\n{mentions: filter(uniq(map(r.mentions ?? [], string(#))), # != author \u0026\u0026 # != \"\"),\n assignee: kind == \"created\" ? (assignee != \"\" \u0026\u0026 assignee != author ? [assignee] : []) : (newAssignee ? [assignee] : []),\n body: len(body) \u003e 140 ? body[:140] + \"…\" : body,\n link: \"workbench:docsPage/\" + string(r.page ?? \"\") + \"?comment=\" + id,\n mentionKey: \"docs:\" + id + \":mention\", assignKey: \"docs:\" + id + \":assigned\"}"
+        "expr": "let r = record ?? {};\nlet author = string(r.author ?? \"\");\nlet assignee = string(r.assignee ?? \"\");\nlet newAssignee = assignee != \"\" \u0026\u0026 assignee != string((old ?? {}).assignee ?? \"\") \u0026\u0026 assignee != string(r.assignedBy ?? \"\");\nlet body = string(r.body ?? \"\");\n{mentions: filter(uniq(map(r.mentions ?? [], string(#))), # != author \u0026\u0026 # != \"\"),\n assignee: kind == \"created\" ? (assignee != \"\" \u0026\u0026 assignee != author ? [assignee] : []) : (newAssignee ? [assignee] : []),\n body: body,\n link: \"workbench:docsPage/\" + string(r.page ?? \"\") + \"?comment=\" + id,\n mentionKey: \"docs:\" + id + \":mention\", assignKey: \"docs:\" + id + \":assigned\"}"
       }
     },
     {
@@ -87,6 +87,17 @@
       "config": {
         "type": "string",
         "expr": "plan.body"
+      }
+    },
+    {
+      "id": "bodyPlain",
+      "type": "text.plain",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "max": 140
       }
     },
     {
@@ -267,6 +278,16 @@
     },
     {
       "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bodyPlain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
         "node": "plan",
         "pin": "value"
       },
@@ -367,8 +388,8 @@
     },
     {
       "from": {
-        "node": "body",
-        "pin": "value"
+        "node": "bodyPlain",
+        "pin": "text"
       },
       "to": {
         "node": "notifyMention",
@@ -457,8 +478,8 @@
     },
     {
       "from": {
-        "node": "body",
-        "pin": "value"
+        "node": "bodyPlain",
+        "pin": "text"
       },
       "to": {
         "node": "notifyAssigned",

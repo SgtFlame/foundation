@@ -84,3 +84,7 @@ Notifications reach people's browsers and phones as Web Push (forge `plans/068l-
 **Tests.** `go test ./features/notifications/push` (`TestWebPush`: signature, TTL, a short body, one push per notification, a read one not pushed, a 410 dropping the browser; `TestBusyServiceRetries`; `TestLevelsAndQuietHours`; `TestOnlyPushServices`; `TestPublishAndServe`) and nexus `TestPushes`.
 
 **Not built yet.** Subscribing from the guest and Axiom clients, their service worker and the levels on the account page and per space (68l-2); native push in the native apps (87d).
+
+## Changed in forge 68w-1: plain bodies
+
+A notification's body is plain text: the bell, the toast, web push and the digest all show it as it is, and a push is drawn by the browser itself. So the graphs that notify about something written (`nexus-onMessage`, `nexus-onPostReply`, `nexus-onForumWatch`, `nexus-onReport`, `tasks-onComment`, `docs-onComment`) pass it through *Plain text* with `max: 140` (`Cognition.md` › *Changed in forge 68w-1*) on its way to *Notify* or *Push*.

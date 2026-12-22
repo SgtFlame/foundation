@@ -48,8 +48,9 @@ func Write(d live.Decision, deps Deps, typ, id string, args json.RawMessage) ([]
 		return nil, "", problem("id", fmt.Sprintf("%q is not a record id", id), "")
 	}
 	resource := records.Resource(d.Principal, a.Entity)
-	if err := authz.Check(d.Context(), d.Principal, s.action, resource).Err(s.action, resource); err != nil {
-		return nil, "", []live.Problem{{Code: "forbidden", Path: "entity", Message: err.Error()}}
+	if !authz.Check(d.Context(), d.Principal, s.action, resource).Allowed {
+		// a page shows the message as it is (forge 68w-1); the fix tells a model what is missing
+		return nil, "", []live.Problem{{Code: "forbidden", Path: "entity", Message: authz.Refusal(s.action), Fix: fmt.Sprintf("it needs a role holding %s on %s records", s.action, a.Entity)}}
 	}
 	if err := tools.CheckArgs(json.RawMessage(s.args), args); err != nil {
 		return nil, "", problem("args", err.Error(), "")

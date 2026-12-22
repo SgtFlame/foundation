@@ -29,3 +29,44 @@ How a deployment watches itself: every machine's logs, and later its metrics and
 - **The Log Explorer** has `machine` beside the other stream fields, and `source` offers `machine`. These records have no tenant, so only who holds `logs.readAll` sees them.
 - **Development**: `backend/scripts/victorialogs.sh` (v1.56.0) and `backend/scripts/victoriametrics.sh` (v1.159.0). Neither needs a gate: `--vlogs-url` reaches the first directly.
 - **Tests**: `go test ./features/controlplane/gate ./features/controlplane/ship ./features/db`. With `VICTORIA_BIN` naming a folder that holds `victoria-logs-prod` and `victoria-metrics-prod`, `TestRealDatabases` runs the gate in front of the real ones. `FOUNDATION_TEST_POSTGRES` runs the logger's test on PostgreSQL.
+
+## Built in forge 72a-2: figures of machines and services
+
+- **`features/metrics` is the one way to measure**, as `logging` is the one way to log. A metric is declared once, at package level, with its description: `metrics.Counter`, `Gauge` and `Histogram` for what this program does, `metrics.Read` for a figure read from elsewhere each time it is sent. Over [`VictoriaMetrics/metrics`](https://github.com/VictoriaMetrics/metrics), whose histograms choose their own buckets.
+  - **Names** are `axiom_<area>_<what>_<unit>`: seconds and bytes, counters (and only they) ending in `_total`. **Labels** only from `metrics.Labels`, and never a user, a record, a trace, a file's name, an address or an error's text; `machine` is the gate's to set. A declaration outside the rules panics at start, so its package's first test fails.
+  - A metric keeps at most 2,000 sets of label values; the rest count under `other`. Counting takes under 0.1 µs.
+  - `metrics.Catalog()` lists every metric with its description (Forge's `forge metrics list`).
+- **`metrics.Pusher`** sends everything every 15 seconds, each batch with the time it was taken, through a `Send` such as `gate.Put`. What cannot be sent waits: in memory up to an hour, or with `Dir` on disk up to 50 MB and across a restart. `serve` gets one with 72b-2, which gives it something to send.
+- **The collectors** (`features/controlplane/collect`) run in `axiomd host` and `axiomd agent` when `axiomd.json` says `shipMetrics` (an enrollment file may, as with `shipLogs`). Each finds out by itself whether its subject is on the machine, so nothing else is configured. A batch waits 5 seconds for them; one that is slow or fails is counted in `axiom_collect_errors_total{type}`, said once in the log, and keeps nothing back from the others.
+
+  | Collector | Where | From |
+  |---|---|---|
+  | machine | host | `/proc`, `statfs`, `adjtimex` |
+  | containers | host | LXD's `GET /1.0/metrics`, summed per container |
+  | units | everywhere | `systemctl show` of Axiom's, NATS's, Vault's, PostgreSQL's, nginx's and the stores' units; the agent's own health checks |
+  | packages | everywhere, every 6 h | `apt-get --simulate dist-upgrade`, `/run/reboot-required` |
+  | postgres | where its socket is | statistics views, as the role `axiomd` in `pg_monitor`, which reads no table's rows; sizes every 5 min |
+  | vault | where `/etc/vault.d/vault.hcl` is | `sys/seal-status`, which needs no token |
+  | nginx | where Forge's `axiom-status.conf` is | `stub_status`; requests per site counted from its lines in the journal |
+  | certificates | host, every 10 min | the files nginx's configuration names |
+  | backups | host | `/var/lib/axiom-backup/last.json` |
+  | stores | beside the two databases | their `/metrics` |
+
+  - `axiom_up{unit}` is 1 while a unit runs and its health check passes; a unit that runs once (`oneshot`) is 1 unless its last run failed; a disabled unit that is not running has none.
+  - A web address's name comes from nginx's configuration (`$server_name`), never from the `Host` a visitor sends.
+- **Reading them**: until the Health page (72c-1), `forge metrics query` against a VictoriaMetrics in reach. `serve` may read through `gate.Transport` already.
+- **Tests**: `go test ./features/metrics ./features/controlplane/collect ./cmd/axiomd`. `FOUNDATION_TEST_POSTGRES` runs the PostgreSQL collector on a real one, and `VICTORIA_BIN` the gate's test in which figures taken while the gate was away arrive with their own times.
+
+## Built in forge 72d-2: the host mails when Axiom is down
+
+`features/controlplane/watch`, run by `axiomd host --watch /etc/axiomd/watch.json` (a machine without that file watches nothing). It is for what Axiom cannot say itself, so it needs only the host: no NATS, no Vault, no database.
+
+- **What it looks at** is a file the deploy writes: `{name, mailFile, quietFile, checks: [{id, title, help, logs: {container, unit}, …}]}`, each check exactly one of: `container` (running, and with `command` one that answers 0 in it, through LXD), `nats` (its greeting), `vault` (unsealed), `ready` (an address's bootstrap status, reached `via` this machine's own nginx, with its certificate checked), `disk` with `over`, `backup` with `hours`. Every 30 seconds, all at once, 15 seconds each.
+- **When it mails**: failing for two minutes is one mail to each person told, with what failed, since when, the last 20 lines of its journal and the command that usually helps; its return is another. At most six an hour, what was held back said in the next. A letter the mail server did not take is tried again for a day.
+- **When it does not**: until the Unix time in the quiet file, at most an hour ahead (deploys, upgrades and backups set it), and for six minutes after a boot.
+- **State** (`<state>/watch.json`) survives a restart, so nobody is told twice of one outage and its end is not forgotten.
+- **Who is told** are the root tenant's `monContact` records of the `infrastructure` app (`name`, `email`, `order`, `enabled`, `testAsked`, `azureEmail`). They reach every host in its desired state (`contacts`), and the last ones known are kept on its disk. With nobody enabled, the last who were are still told. A new `testAsked` sends that person a test; `cli infra contacts` (`infracli.ContactsCommand`) keeps the first two and waits for it.
+- **The mail server** (`{host, port, username, password, from}`) is a file on tmpfs, read again for each mail; TLS is required, by STARTTLS or on 465. Without it the host says so in its facts.
+- **What it found** is in the host's facts, `alerts`: `{checks, failing: [{id, title, since, error}], tests: {<contact>: {asked, sentAt, error}}, waiting, problem}`, and in `axiom_check_up{type}`.
+- **`axiomd host` now starts without NATS** and keeps trying, or a host rebooted with NATS down would watch nothing.
+- **Tests**: `go test ./features/controlplane/watch ./features/controlplane/hostd ./cmd/axiomd`; `TestWatch` stops NATS and sees the mail leave.

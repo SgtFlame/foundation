@@ -100,7 +100,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let author = string(record?.author ?? \"\");\nlet ids = map(members ?? [], string(#.user ?? \"\"));\nlet priv = chan?.private ?? false;\nlet agents = map(filter(members ?? [], string(#.agent ?? \"\") != \"\"), string(#.agent));\nlet blockedBy = map(blocks ?? [], string(#.by ?? \"\"));\nlet to = filter(record?.mentions ?? [], !(# in blockedBy) \u0026\u0026 # != author \u0026\u0026 !(# in agents) \u0026\u0026 (!priv || # in ids));\nlet where = chan == nil ? \"a channel\" : (chan.kind ?? \"\") == \"direct\" ? \"a direct message\" : \"#\" + (chan.name ?? \"\");\nlet text = record?.text ?? \"\";\n{to: to, title: \"You were mentioned in \" + where, body: len(text) \u003e 140 ? text[:140] + \"…\" : text,\n link: \"workbench:nexusChannel/\" + cid + \"?message=\" + id, key: \"nexus:\" + id + \":mention\"}"
+        "expr": "let author = string(record?.author ?? \"\");\nlet ids = map(members ?? [], string(#.user ?? \"\"));\nlet priv = chan?.private ?? false;\nlet agents = map(filter(members ?? [], string(#.agent ?? \"\") != \"\"), string(#.agent));\nlet blockedBy = map(blocks ?? [], string(#.by ?? \"\"));\nlet to = filter(record?.mentions ?? [], !(# in blockedBy) \u0026\u0026 # != author \u0026\u0026 !(# in agents) \u0026\u0026 (!priv || # in ids));\nlet where = chan == nil ? \"a channel\" : (chan.kind ?? \"\") == \"direct\" ? \"a direct message\" : \"#\" + (chan.name ?? \"\");\nlet text = string(record?.text ?? \"\");\n{to: to, title: \"You were mentioned in \" + where, body: text,\n link: \"workbench:nexusChannel/\" + cid + \"?message=\" + id, key: \"nexus:\" + id + \":mention\"}"
       }
     },
     {
@@ -157,6 +157,17 @@
       "config": {
         "type": "string",
         "expr": "plan.body"
+      }
+    },
+    {
+      "id": "bodyPlain",
+      "type": "text.plain",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "max": 140
       }
     },
     {
@@ -218,7 +229,7 @@
       "title": "Who gets this message pushed (forge 68l-1): the channel's people but the author, those it mentions (they get the mention) and those who blocked the author; their level decides",
       "config": {
         "type": "json",
-        "expr": "let author = string(record?.author ?? \"\");\nlet skip = (record?.proposed ?? false) || (record?.deleted ?? false);\nlet direct = chan != nil \u0026\u0026 (chan?.kind ?? \"\") == \"direct\";\nlet blockedBy = map(blocks ?? [], string(#.by ?? \"\"));\nlet people = map(filter(members ?? [], string(#.agent ?? \"\") == \"\"), string(#.user ?? \"\"));\nlet to = filter(uniq(people), # != \"\" \u0026\u0026 # != \"0\" \u0026\u0026 # != author \u0026\u0026 !(# in blockedBy) \u0026\u0026 !(# in plan.to));\nlet mine = first(filter(members ?? [], string(#.user ?? \"\") == author \u0026\u0026 author != \"\"));\nlet who = string(record?.authorName ?? \"\") != \"\" ? string(record.authorName) : string(mine?._expanded?.user?._title ?? \"Someone\");\nlet text = string(record?.text ?? \"\");\n{to: skip || chan == nil ? [] : to, kind: direct ? \"dm\" : \"message\",\n title: direct ? who : who + \" in #\" + string(chan?.name ?? \"\"),\n body: len(text) \u003e 140 ? text[:140] + \"…\" : text, link: plan.link, key: \"nexus:\" + id + \":push\"}"
+        "expr": "let author = string(record?.author ?? \"\");\nlet skip = (record?.proposed ?? false) || (record?.deleted ?? false);\nlet direct = chan != nil \u0026\u0026 (chan?.kind ?? \"\") == \"direct\";\nlet blockedBy = map(blocks ?? [], string(#.by ?? \"\"));\nlet people = map(filter(members ?? [], string(#.agent ?? \"\") == \"\"), string(#.user ?? \"\"));\nlet to = filter(uniq(people), # != \"\" \u0026\u0026 # != \"0\" \u0026\u0026 # != author \u0026\u0026 !(# in blockedBy) \u0026\u0026 !(# in plan.to));\nlet mine = first(filter(members ?? [], string(#.user ?? \"\") == author \u0026\u0026 author != \"\"));\nlet who = string(record?.authorName ?? \"\") != \"\" ? string(record.authorName) : string(mine?._expanded?.user?._title ?? \"Someone\");\nlet text = string(record?.text ?? \"\");\n{to: skip || chan == nil ? [] : to, kind: direct ? \"dm\" : \"message\",\n title: direct ? who : who + \" in #\" + string(chan?.name ?? \"\"),\n body: text, link: plan.link, key: \"nexus:\" + id + \":push\"}"
       }
     },
     {
@@ -279,6 +290,17 @@
       "config": {
         "type": "string",
         "expr": "pushPlan.body"
+      }
+    },
+    {
+      "id": "pBodyPlain",
+      "type": "text.plain",
+      "position": {
+        "x": 2140,
+        "y": 700
+      },
+      "config": {
+        "max": 140
       }
     },
     {
@@ -471,6 +493,16 @@
     },
     {
       "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bodyPlain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
         "node": "plan",
         "pin": "value"
       },
@@ -531,8 +563,8 @@
     },
     {
       "from": {
-        "node": "body",
-        "pin": "value"
+        "node": "bodyPlain",
+        "pin": "text"
       },
       "to": {
         "node": "notify",
@@ -731,6 +763,16 @@
     },
     {
       "from": {
+        "node": "pBody",
+        "pin": "value"
+      },
+      "to": {
+        "node": "pBodyPlain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
         "node": "pushPlan",
         "pin": "value"
       },
@@ -831,8 +873,8 @@
     },
     {
       "from": {
-        "node": "pBody",
-        "pin": "value"
+        "node": "pBodyPlain",
+        "pin": "text"
       },
       "to": {
         "node": "push",

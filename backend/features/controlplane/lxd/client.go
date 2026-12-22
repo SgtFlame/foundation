@@ -332,3 +332,25 @@ func (c *Client) Networks(ctx context.Context) ([]Network, error) {
 	_, err := c.do(ctx, http.MethodGet, "/1.0/networks?recursion=1", nil, &out)
 	return out, err
 }
+
+// Metrics are the server's own figures of its instances (GET /1.0/metrics),
+// in Prometheus' text format (forge 72a-2).
+func (c *Client) Metrics(ctx context.Context) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.base+"/1.0/metrics", nil)
+	if err != nil {
+		return "", log.Wrap(err)
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		return "", log.Wrapf(err, "reach LXD")
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		return "", log.Wrap(err)
+	}
+	if res.StatusCode != http.StatusOK {
+		return "", &Error{Status: res.StatusCode, Message: "no metrics"}
+	}
+	return string(raw), nil
+}

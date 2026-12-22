@@ -2327,6 +2327,22 @@ A planned pause of the whole server is announced by its host's `axiomd` (`axiomd
 
 `jobs.Runner.Start` looks for new tenants every `Options.Discover` (5 s), as `Discover` always said, instead of every twelfth of it (a minute). A tenant made after the runner first listed them, such as the global tenant on a server's first start, had no triggers for up to a minute, so roles that apps grant by trigger came that late ([Jobs.md](../Jobs.md)). Later parts: anything that makes a tenant and then relies on its apps' triggers waits for what the trigger does, never for a fixed time.
 
+### Forge 68w-1: plain notifications and refusals (2026-12-22)
+
+*Plain text* (`text.plain`, `features/text/Plain.go`) strips Markdown and then cuts, and the six graphs that notify about a message or comment use it ([Notifications.md](../Notifications.md), [Cognition.md](../Cognition.md)). A record write refused by access reads *You may not do that here* (`authz.Refusal`, [RBAC.md](../RBAC.md)) in place of the check's internal text; its `fix` names the action for a model. `nexus-takeOn` now retries on the refusal's code (`forbidden`) in place of the word *denied*, and the assignments fixture contributes *Readable Volumes*, so its eight Nexus tests run again (forge cleanup 0624). Later parts: a graph decides on a problem's `code`, never on its words; a fixture that seeds the Nexus, Tasks or Docs app contributes `textnodes`; a test that looked for `denied` in a refused write's message looks for the sentence or the `fix`.
+
 ### Forge 72a-1: logs from every machine (2026-12-22)
 
 `features/controlplane/gate` (`axiomd gate`, the only way into VictoriaLogs and VictoriaMetrics, over NATS), `features/controlplane/ship` (each daemon ships its machine's journal), `serve --monitor`, `logging.Target.Via`, slow and failed queries logged without their values (`db.queryLog`), `machine` in the Log Explorer, `scripts/victoriametrics.sh` ([Monitoring.md](../Monitoring.md)). No new dependency. Later parts: services on different machines or containers talk over NATS, never HTTP to each other's address.
+
+### Forge 88g: people invited to a tenant of their own (2026-12-22)
+
+`invitationservice` makes a tenant for a person invited by email, sets it up in the background (applications offered and installed, favorites pinned) and mails a link that lets them choose how they sign in ([MultiTenant.md](../MultiTenant.md) › *Built in forge 88g*). Presets are contributed on `identity.invitePreset`. Later parts: work that must finish after a request, in any process, can follow its setup's lease in the row, with attempts and a sweep.
+
+### Forge 72a-2: figures of machines and services (2026-12-22)
+
+`features/metrics` (declaring, the catalog, `Pusher`), `features/controlplane/collect` (the collectors `axiomd` runs), `lxd.Client.Metrics`, `shipMetrics` in `axiomd.json` ([Monitoring.md](../Monitoring.md)). New dependency: `github.com/VictoriaMetrics/metrics` (MIT). Later parts: measure only through `features/metrics`, with a label from its list; add a machine's figure as a collector that finds its own subject.
+
+### Forge 72d-2: the host mails when Axiom is down (2026-12-22)
+
+`features/controlplane/watch` (checks, mail, state), the entity type `monContact` in the `infrastructure` app and in every host's desired state, `axiomd host --watch`, `cli infra contacts` ([Monitoring.md](../Monitoring.md)). `axiomd host` no longer exits while NATS is away at its start. Later parts: 72d-1 adds its fields to `monContact` rather than a second list of people.

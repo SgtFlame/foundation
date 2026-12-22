@@ -2,7 +2,7 @@
   "id": "infrastructure",
   "name": "Infrastructure",
   "icon": "dns",
-  "description": "The deployment's desired state as records, installed only in the root tenant: hosts, profiles, instances, units, package pins, enrollments, NATS accounts and clusters, signed scripts, their runs, backups and their settings and approved apt sources. axiomd daemons read it resolved from the control account; Forge's Infrastructure app shows it.",
+  "description": "The deployment's desired state as records, installed only in the root tenant: hosts, profiles, instances, units, package pins, enrollments, NATS accounts and clusters, signed scripts, their runs, backups and their settings, approved apt sources and who is told of an outage. axiomd daemons read it resolved from the control account; Forge's Infrastructure app shows it.",
   "entities": [
     "infraHost",
     "infraProfile",
@@ -20,7 +20,8 @@
     "infraRun",
     "infraRunMachine",
     "infraBackup",
-    "infraBackupSettings"
+    "infraBackupSettings",
+    "monContact"
   ],
   "roles": [
     {
@@ -44,7 +45,8 @@
         "entity:infraRun.*",
         "entity:infraRunMachine.read",
         "entity:infraBackup.read",
-        "entity:infraBackupSettings.*"
+        "entity:infraBackupSettings.*",
+        "entity:monContact.*"
       ],
       "installer": true
     },
@@ -74,7 +76,8 @@
         "entity:infraRun.create",
         "entity:infraRunMachine.read",
         "entity:infraBackup.read",
-        "entity:infraBackupSettings.read"
+        "entity:infraBackupSettings.read",
+        "entity:monContact.read"
       ]
     },
     {
@@ -98,7 +101,8 @@
         "entity:infraRun.read",
         "entity:infraRunMachine.read",
         "entity:infraBackup.read",
-        "entity:infraBackupSettings.read"
+        "entity:infraBackupSettings.read",
+        "entity:monContact.read"
       ]
     }
   ]

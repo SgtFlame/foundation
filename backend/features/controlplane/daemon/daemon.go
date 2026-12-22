@@ -43,6 +43,8 @@ type Config struct {
 	// ShipLogs sends the machine's journal to the monitoring gate, over
 	// NATS (forge 72a-1).
 	ShipLogs bool `json:"shipLogs,omitempty"`
+	// ShipMetrics sends the machine's figures there (forge 72a-2).
+	ShipMetrics bool `json:"shipMetrics,omitempty"`
 	// Creds is the creds file's path (/var/lib/axiomd/creds), State the
 	// directory of its own state (/var/lib/axiomd).
 	Creds string `json:"creds"`
