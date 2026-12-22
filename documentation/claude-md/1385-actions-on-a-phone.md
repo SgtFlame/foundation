@@ -1,0 +1,1 @@
+**Actions on a phone** (forge 68w-2, `documentation/ServerUI.md` › *Changed in forge 68w-2*): put the buttons for what can be done with a message, a row or a page's header in one `mui.actions`, which is a row on a desktop and a sheet behind ⋮ on a phone, never in a second menu listing them again.
