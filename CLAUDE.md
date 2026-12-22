@@ -396,4 +396,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 **Permissions in spaces** (forge 68x, `documentation/Nexus.md` and `RBAC.md` › *Changed in forge 68x*): whatever a person does in a Nexus space asks a `space.<action>` permission (*Space permissions*' `can`, `principal.may`, `authz.Check`), never their role's name or rank; a new action is a row in `spaceaccess.permissions`, and a feature whose resources say who holds what answers through `authz.DeriveRoles`, never by copying grants. A message's files (forge 68v-1) go only through `features/nexus/files`, their kind read from their bytes (`records/files/kind`).
 
+**Actions on a phone** (forge 68w-2, `documentation/ServerUI.md` › *Changed in forge 68w-2*): put the buttons for what can be done with a message, a row or a page's header in one `mui.actions`, which is a row on a desktop and a sheet behind ⋮ on a phone, never in a second menu listing them again.
+
 **Work held after a restore** (forge 23d-7d, `documentation/ControlPlane.md` › *Work held after a restore*): a server restored from a backup starts with `serve --hold-work` and runs no job, trigger, event source or outside change until an administrator releases it; a feature that does work of its own outside jobs, or sends something outside without a connector, waits for `wiring.Env.Work.Wait` or skips while `Work.Held()`.

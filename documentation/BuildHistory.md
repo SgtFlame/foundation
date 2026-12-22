@@ -2366,3 +2366,7 @@ Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copi
 ### Forge 23d-7d: a restored server's work held (2026-12-22)
 
 `features/hold` with `serve --hold-work`, the workbench's banner and *Release* dialog, `jobs.Held` with what fell due, `Runner.mend` for delayed jobs whose schedule a killed NATS lost, and the last drill's fields on `infraBackupSettings` ([ControlPlane.md](../ControlPlane.md) › *Work held after a restore*, [Jobs.md](../Jobs.md)). Later parts: work outside jobs and connectors waits for `wiring.Env.Work`.
+
+### Forge 68w-2: pages on a small screen (2026-12-22)
+
+`mui.actions`, `mui.text`'s `oneLine`, `mui.drawer`'s `beside`, and no tab strip for a single tab in a compact `layout.flex` ([ServerUI.md](../ServerUI.md) › *Changed in forge 68w-2*). Forge's Messaging uses them for a channel on a phone.
