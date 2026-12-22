@@ -204,6 +204,7 @@ import (
 	logsimpl "github.com/SgtFlame/foundation/backend/features/logs/services/logsservice/impl"
 	logssettings "github.com/SgtFlame/foundation/backend/features/logs/settings"
 	"github.com/SgtFlame/foundation/backend/features/monitoring"
+	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
@@ -960,6 +961,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithEnv(aisettings.ProvidersID, "openai.apiKey", os.Getenv("OPENAI_API_KEY")),
 			)
 		})
+		wiringEnv.Figures = figures.NewStore(metricsTarget) // the monitoring pages (forge 72c-1)
 		wiringEnv.Config = configService                                                   // features read settings (features/wiring: forms)
 		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
 			s, err := config.Read[notifications.Settings](configService, args, notifications.SectionID)

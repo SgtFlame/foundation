@@ -105,6 +105,19 @@ export function MuiStack(p: P) {
 }
 
 export function MuiGrid(p: P) {
+  const min = p.props.minWidth as number
+  if (min > 0) {
+    // As many a row as fit (forge 72c-1): a child's size is its share of the
+    // row, and how much wider than the others it stays
+    return (
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: (p.props.spacing as number) ?? 2, alignItems: 'stretch', ...sxOf(p) }}>
+        {(p.node.children ?? []).map((c) => {
+          const size = (c.props?.size as number) || 1
+          return <Box key={c.key} sx={{ flex: `${size} 1 min(100%, ${min * size}px)`, minWidth: 0 }}>{p.renderChild(c.key)}</Box>
+        })}
+      </Box>
+    )
+  }
   return (
     <Grid container spacing={(p.props.spacing as number) ?? 2} columns={(p.props.columns as number) ?? 12} sx={sxOf(p)}>
       {(p.node.children ?? []).map((c) => (
@@ -538,6 +551,7 @@ export function MuiBottomNav(p: P) {
 }
 
 export interface Column {
+  align?: 'left' | 'right'
   field: string
   title?: string
   width?: number
@@ -762,7 +776,7 @@ function TableGrid(p: P) {
         <TableHead>
           <TableRow>
             {columns.map((c) => (
-              <TableCell key={c.field} sx={{ width: c.width }}>
+              <TableCell key={c.field} align={c.align} sx={{ width: c.width }}>
                 {c.sortable ? (
                   <TableSortLabel active={sort?.field === (c.sortField ?? c.field)} direction={sort?.field === (c.sortField ?? c.field) ? sort.direction : 'asc'}
                     onClick={() => {
@@ -784,7 +798,7 @@ function TableGrid(p: P) {
             return (
               <TableRow key={key} hover selected={selected.has(key)} onClick={() => select(key)} onDoubleClick={() => p.emit('open', { key })} sx={{ cursor: selection !== 'none' ? 'pointer' : undefined }}>
                 {columns.map((c) => (
-                  <TableCell key={c.field}><TableCellValue column={c} row={row} rowKey={key} emit={p.emit} /></TableCell>
+                  <TableCell key={c.field} align={c.align} sx={c.align === 'right' ? { fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } : undefined}><TableCellValue column={c} row={row} rowKey={key} emit={p.emit} /></TableCell>
                 ))}
               </TableRow>
             )
