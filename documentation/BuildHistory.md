@@ -2358,3 +2358,7 @@ Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copi
 ### Forge 72b-1: NATS, stream by stream (2026-12-22)
 
 `features/monitoring` (`Push`, `WatchNATS`), `features/monitoring/natsmon` (the collector, the names, `monitoring.nats`), `ctl.NewLease` over KV `ctl_leases`, `serve --vmetrics-url`, `wiring.Env.Control` ([Monitoring.md](../Monitoring.md)). `Projections.Follow` and `FollowNew` take an `about` after the name. Later parts: describe each stream, bucket and consumer; do the control plane's one-place work under a `ctl` lease; read NATS's detail from `mon_nats` through the query, never by asking the system account again.
+
+### Forge 72b-2: Axiom's own figures (2026-12-22)
+
+`metrics.Operation`, `metrics.Panicked`, `metrics/metricstest`, `rest.Recovery`, `monitoring.Collect`, and the measuring of requests, commands, live queries, projections, followers, live connections, pages, jobs, blueprints, paid calls, searches, database queries, pushes, web hooks and the process ([Monitoring.md](../Monitoring.md)). Later parts: a new kind of work that passes one point is an `Operation` there; a test reads figures with `metricstest`; a panic that is caught is `metrics.Panicked`.
