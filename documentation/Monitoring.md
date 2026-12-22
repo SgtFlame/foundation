@@ -112,3 +112,21 @@ Measured where all work of a kind passes one point, so a feature is measured wit
 - **Size**: a `serve` that seeded five tenants with every library app had about 2,900 series, most of them the buckets of commands and followers. More tenants add a few each.
 - **In tests**, `metricstest.Read(t)` gives this process's figures by series and `Since` how much one grew.
 - **Tests**: `go test ./features/metrics/... ./features/live/... ./features/jobs ./features/rest ./features/db ./features/ui/hello`; `TestTheFiguresTellWhatWasDone` compares commands, jobs, blueprints and queries with what was done.
+
+## Built in forge 72c-1: reading the figures, and the pieces the pages are drawn with
+`features/monitoring/figures` reads VictoriaMetrics through the gate as `monitoring.nats` does (`wiring.Env.Figures`, a `Store` over `serve`'s client; `--vmetrics-url` in development). There is no REST service: the figures are live queries, held by `infra.read` on the root tenant, which neither a member of another tenant nor a Super Administrator without an infrastructure role has.
+
+| Query | Asks | Gives |
+|---|---|---|
+| `monitoring.range` | `{panels: [{key, expr, legend}], range, vars}`, at most 24 panels | `{from, to, step, live, away, panels: {<key>: {series, problem}}, marks}`: a chart's lines, at most 500 of 1,000 points |
+| `monitoring.table` | `{by, columns: [{key, expr, unit}], range, vars, sort, search, limit}` | a row per value of the label (or labels) `by`, each figure written out in its unit and as a number |
+| `monitoring.health` | nothing | a state per part with why, since when and its last hour; the three gauges; what `mui.busMap` draws |
+
+- **`range`** is `1h`, `1d`, `1w` or `30d` up to now, or two times in Unix seconds, `from-to`. The step is the window cut in about 300, never below 15 seconds, the interval figures are taken at.
+- **In an expression** `$every` is the stretch to take a rate over (the step, at least a minute), `$range` the whole window, and any other `$name` a value of `vars`, quoted for use in a `=~` match; one left out matches everything. An expression that does not parse is that panel's own `problem {message, position}`; the others are drawn.
+- **Again every 15 seconds** while the window ends now, whole rather than as differences: a window that moves changes every line. People looking at the same thing share one read.
+- **Marks**: every start of `serve`, with the release it started, and every infrastructure run (`Deps.Runs`), with its link.
+- **Health's rules are fixed** (`Health.go`), each part a heartbeat, whether it runs, and limits: down when it does not run, `slow` (shown as *Attention*) past a limit, and **no news** when nothing was heard of it for a minute, which is never fine. A new container or service gets its part there.
+- **Trying it**: `figures/figurestest.Demo` makes up a deployment with four tenants, a working day's load, a release and one slow spell that passes; Forge's `forge metrics demo` sends it to a development VictoriaMetrics, parts broken by name.
+- **Primitives** (`ServerUI.md` › *Changed in forge 72c-1*): `mui.panel`, `mui.gauge`, `mui.busMap`, `chart.states`, `chart.timeSeries`.
+- **Tests**: `go test ./features/monitoring/figures`, against a real VictoriaMetrics when `VMETRICS_BIN` names one (every expression Health uses is sent to it), else against a stand-in; `yarn test` in `common` for the lines, the words, the states and the map's layout.
