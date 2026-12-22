@@ -158,13 +158,15 @@ func TestWatch(t *testing.T) {
 	d := h.Daemon(e.cfg)
 	d.Beat = 100 * time.Millisecond
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
 	raw, _ := json.Marshal(map[string]any{"contacts": []watch.Contact{{ID: "main", Email: "one@example.com", Enabled: true, TestAsked: "now"}}})
 	if _, err := e.ctl.PutDesired(ctx, e.host, raw); err != nil {
 		t.Fatal(err)
 	}
-	go w.Run(ctx)
-	go func() { _ = d.Run(ctx) }()
+	var running sync.WaitGroup
+	running.Go(func() { w.Run(ctx) })
+	running.Go(func() { _ = d.Run(ctx) })
+	defer running.Wait() // the watcher keeps its file until it ends
+	defer cancel()
 	next := func(want string) {
 		t.Helper()
 		select {
