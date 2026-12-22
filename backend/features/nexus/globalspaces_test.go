@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +20,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/nexus"
+	nexusfiles "github.com/SgtFlame/foundation/backend/features/nexus/files"
 	"github.com/SgtFlame/foundation/backend/features/nexus/global"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"gorm.io/gorm"
@@ -196,6 +198,21 @@ func TestGlobalSpaces(t *testing.T) {
 	until(t, "Bo's Channel guest role on the space's channel", func() bool {
 		return authz.HasRole(context.Background(), in2(bo, true).Principal, "channelGuest", "town-general")
 	})
+	// He attaches files there, kept in the global tenant (forge 68v-1)
+	files := s.fileServer(nexusfiles.Settings{}, time.Now).d
+	ref, err := files.Upload(t.Context(), in2(bo, true).Principal, "town-general", "a.txt", 5, strings.NewReader("hello"))
+	if err != nil {
+		t.Fatalf("Bo cannot attach a file in the global space: %v", err)
+	}
+	if res := there(in2(bo, true), "message.post", "gm1", map[string]any{"channel": "town-general", "text": "see", "files": []any{ref}}); res.Common.Code >= 300 {
+		t.Fatalf("posting it: %s %+v", res.Common.Message, res.Problems)
+	}
+	_ = s.p.Settle(context.Background(), g, "records.record")
+	if content, _, err := files.Open(t.Context(), in2(bo, true).Principal, "gm1", ref.ID); err != nil {
+		t.Fatalf("opening it: %v", err)
+	} else {
+		content.Close()
+	}
 	m, _, err := data.Get(in2(bo, true), s.data, nexus.EntitySpaceMember, "town-8")
 	if err != nil || m == nil {
 		t.Fatalf("Bo cannot read his membership: %v", err)

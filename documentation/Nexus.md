@@ -635,3 +635,34 @@ A record card (66g-2) in a bridged channel goes out as what its app wrote for pe
 - An account nobody linked decides nothing: the bot says once per card and person how to link it (*link me*, 26j-3a).
 
 An app that wants buttons outside declares Nexus in `requires.optionalApps`, lists the two types in `entities`, and gives its triggers `needs: ["nexus"]`; the approvals app is the model (`Approvals.md`). Tested by `TestCardsOutside`.
+
+## Changed in forge 68x: permissions of a space
+
+What a person may do in a space was a comparison of four ranks in some 35 command graphs. It is now a permission each, held through roles, so a tenant makes its own roles and a space's owner adjusts them. **Where**: `features/nexus/spaceaccess` (the `space` resource type, the roles, who holds them), `authz` (`RBAC.md` › *Changed in forge 68x*), every space command, `nexus.access` and `nexus.channels`.
+
+| Role | Holds, with what the roles before it hold |
+|---|---|
+| Space viewer (130) | `react`, `reply` (in threads), `directMessage`, `openFiles`, `pin` |
+| Space writer (131) | `post` (messages, posts, topics), `attach` |
+| Space moderator (132) | `announce` (where only moderators post), `moderatorChannels`, `invite`, `approve`, `manageMembers`, `block`, `makeChannels`, `editDocument`, `manageBoards`, `manageTopics`, `removePosts`, `resolveReports`, `manageLessons`, `manageChangelog`, `manageBadges`, `manageDirectMessages` |
+| Space owner (133) | `manageRoles`, `manageAudiences`, `manageLibrary`; never a guest's, whatever their role |
+
+- **A command asks `can.<permission>`** from the pure *Space permissions* node (`nexus.spacePermissions`), given the space and membership it read itself, so it decides on what it read. A row rule asks `principal.may('space.invite', record.space)`, Go `authz.Check` at `tenant:<t>/app:nexus/space:<id>`. A new thing to do in a space is a new row in `spaceaccess.permissions`, never a comparison of roles. A channel's owner and admins and a tenant administrator keep the ways in they had.
+- **Roles a tenant makes**: a custom role holding a `space.*` permission may be given in a space as `role:<id>`, wherever `viewer`, `writer` or `moderator` may: `space.addMember|setRole|setAudiences`, `invite.create`. A person gives or takes only a role whose every permission they hold there, and one that *manages* (a moderator's or owner's permission) only with `manageRoles`.
+- **Changes in one space**: `nexus.space.setPermissions {role, permissions: {post: false}, reset?}` (`manageRoles`) keeps what a role gains or loses there in `nexusSpace.rolePermissions`, for permissions the caller holds; the owner's role never changes. The `onSpacePermissions` trigger then gives or takes *Space moderator* and the moderators' channels for the members it touches.
+- **`nexus.access {space}`** gives the caller's `can`, `roleName`, the `spaceRoles` that may be given and, for the Roles table, every permission with who holds it; **`nexus.channels`** gives `can` per space. A client shows what `can` says, never what a role is called.
+- **What changed for people**: a *Super Administrator* and, in the global tenant, a *Global spaces administrator* hold every space permission. Someone who moderates through an audience now counts as a moderator for badges, communities and an invite's extra spaces too. Moving a person between cohorts also takes the right to take away their old role. Everyone else may do what they could before (`TestSpacePermissionMatrix`, each command by each role through a membership and an audience).
+
+## Changed in forge 68v-1: files in messages
+
+People attach files to messages and open the ones others attached, guests too, and members in global spaces. **Where**: `features/nexus/files`, `features/wiring/nexusfiles.go`, `records/files/kind`, `records/data` `GuardFiles`.
+
+- **Routes**, naming the tenant whose space it is: `POST /api/v1/guest/files/<tenant>/upload` (multipart `channel`, `file`) and `GET /api/v1/guest/files/<tenant>/<message>/<file>` for a guest's session, `/api/v1/nexus/files/…` for a member's (`own` for their own tenant; the global tenant for a global space). The bytes go straight into the tenant's object store `FILES_<tenant>` and never travel in a message.
+- **Who**: attaching takes `space.attach` and being in the channel, opening `space.openFiles` and reading the message. In a channel of no space and a direct conversation, being in it decides. Whoever may not read gets 404 *no such file*, and a deleted message's files are gone for everyone at once.
+- **What**: PNG, JPEG, GIF, WebP, MP4, WebM, MOV, PDF, text, CSV, Word, Excel and PowerPoint, by the file's **first bytes** (`kind.Of`, which forms' uploads use too); no archives, HTML or SVG. At most 25 MB each and 10 a message.
+- **What guests may store**, settings of the Nexus app: `guestFilesPerHour` (30), `guestFilesMB` (250, each guest), `guestsFilesGB` (5, all guests); 0 an hour turns guests' uploads off. Counted by compare-and-set in KV `nexus_files_<tenant>` (`f.<file>`, `g.<user>`, `guests`, `sweep`), so every process shares them. Members are not counted.
+- **The guard** (`files.Guard`) holds every way a message is written to the same rules: a file uploaded for a channel goes only on its uploader's message there, by someone who may still attach, and on no other record.
+- **Removing the bytes**: a sweep every 15 minutes in every process, claimed once an hour per tenant, deletes a file no message took after a day, and a deleted or removed message's after seven. A guest's allowance comes back then.
+- **Not covered**: a file a member uploads through the records' own route may still be attached, without the kind check or the sweep. iPhone HEIC pictures are refused (iPhones send JPEG when a web page asks for pictures). A message is still edited by its text only.
+
+A backup must hold the `FILES_` object stores. Tested by `TestGuestFiles` (two processes), `TestGlobalSpaces` and `kind`'s tests.

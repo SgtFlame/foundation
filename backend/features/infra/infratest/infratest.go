@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -356,6 +357,21 @@ func (x *session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 		}
 		h.InboundPorts = ports
 		return json.Marshal(h.ProviderHost)
+	case "storage.setCopies":
+		// forge 23d-7c: any account named here exists, its copies as set
+		var c struct {
+			Account      string `json:"account"`
+			SecondRegion bool   `json:"secondRegion"`
+		}
+		_ = json.Unmarshal(args, &c)
+		if c.Account == "" || strings.HasPrefix(c.Account, "missing") {
+			return nil, connectors.Errorf(connectors.CodeNotFound, "there is no storage account %q", c.Account)
+		}
+		copies := "Standard_LRS"
+		if c.SecondRegion {
+			copies = "Standard_GRS"
+		}
+		return json.Marshal(map[string]any{"account": c.Account, "secondRegion": c.SecondRegion, "copies": copies})
 	case "host.list":
 		var region struct{ Region string }
 		_ = json.Unmarshal(args, &region)

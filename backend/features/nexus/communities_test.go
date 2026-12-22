@@ -59,7 +59,7 @@ func TestCommunities(t *testing.T) {
 	// An invite to Beta places the joiner in Announcements too
 	s.refused(ana, "invite.create", "beta", map[string]any{"email": "dee@outside.org", "spaces": []any{map[string]any{"space": "bos"}}}, "every space of an invite is in its space's community")
 	s.refused(ana, "invite.create", "beta", map[string]any{"email": "dee@outside.org", "spaces": []any{map[string]any{"space": "ann", "role": "moderator"}}}, "as viewer or writer")
-	s.refused(ana, "invite.create", "bos", map[string]any{"email": "dee@outside.org", "spaces": []any{map[string]any{"space": "ann"}}}, "only")
+	s.refused(ana, "invite.create", "bos", map[string]any{"email": "dee@outside.org", "spaces": []any{map[string]any{"space": "ann"}}}, "does not let you invite")
 	s.ok(ana, "invite.create", "beta", map[string]any{"email": "dee@outside.org", "spaces": []any{map[string]any{"space": "ann", "role": "viewer"}}})
 	var invite string
 	until(t, "the invite", func() bool {
@@ -78,7 +78,7 @@ func TestCommunities(t *testing.T) {
 	})
 
 	// Move to cohort: Beta to Early adopters, in one commit
-	s.refused(bo, "community.move", "ax", map[string]any{"user": fmt.Sprint(dee), "from": "beta", "to": "early"}, "only someone moderating both spaces")
+	s.refused(bo, "community.move", "ax", map[string]any{"user": fmt.Sprint(dee), "from": "beta", "to": "early"}, "only someone who manages the people")
 	s.refused(ana, "community.move", "ax", map[string]any{"user": fmt.Sprint(dee), "from": "beta", "to": "bos"}, "both cohorts must be spaces of the community")
 	s.refused(ana, "community.move", "ax", map[string]any{"user": fmt.Sprint(ana), "from": "beta", "to": "early"}, "the space's owner stays in it")
 	s.refused(ana, "community.move", "ax", map[string]any{"user": "77", "from": "beta", "to": "early"}, "not in the space they leave")

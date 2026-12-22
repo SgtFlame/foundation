@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-lessonSection-add",
   "name": "nexus.lessonSection.add",
-  "description": "Adds a section at the end of a lessons channel (forge 170j-2), its target the id the browser made: args.channel and args.title (at most 200 characters). Only the channel's owner, its space's moderators or a tenant administrator add one.",
+  "description": "Adds a section at the end of a lessons channel (forge 170j-2), its target the id the browser made: args.channel and args.title (at most 200 characters). Only the channel's owner, its space's moderators (whose role holds space.manageLessons) or a tenant administrator add one.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "lessonSection.add",
     "title": "Add a lesson section",
-    "description": "Adds a section at the end of a lessons channel (forge 170j-2), its target the id the browser made: args.channel and args.title (at most 200 characters). Only the channel's owner, its space's moderators or a tenant administrator add one.",
+    "description": "Adds a section at the end of a lessons channel (forge 170j-2), its target the id the browser made: args.channel and args.title (at most 200 characters). Only the channel's owner, its space's moderators (whose role holds space.manageLessons) or a tenant administrator add one.",
     "args": {
       "type": "object",
       "properties": {
@@ -115,14 +115,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the channel's space",
       "position": {
         "x": 1360,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "manageLessons"
       }
     },
     {
@@ -191,7 +191,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet t = trim(string(args.title ?? \"\"));\n{problem: state != nil ? \"there is already a section \" + target : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, its space's moderators or a tenant administrator add sections\" : t == \"\" ? \"give the section a title\" : len(t) \u003e 200 ? \"a section's title is at most 200 characters\" : \"\",\n values: {channel: string(chan?._id ?? \"\"), space: string(chan?.space ?? \"\"), private: chan?.private ?? false, title: t, rank: rank}}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet lead = kind == \"user\" \u0026\u0026 (tadmin || (chan != nil \u0026\u0026 string(chan.owner ?? \"\") == me) || (mod ?? false));\nlet isLessons = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"lessons\";\nlet chanBad = chan == nil ? \"there is no lessons channel you may see\" : !isLessons ? \"the channel is not a lessons channel\" : chan.archived ?? false ? \"the channel is archived\" : \"\";\nlet t = trim(string(args.title ?? \"\"));\n{problem: state != nil ? \"there is already a section \" + target : chanBad != \"\" ? chanBad : !lead ? \"only the channel's owner, those its space lets manage lessons or a tenant administrator add sections\" : t == \"\" ? \"give the section a title\" : len(t) \u003e 200 ? \"a section's title is at most 200 characters\" : \"\",\n values: {channel: string(chan?._id ?? \"\"), space: string(chan?.space ?? \"\"), private: chan?.private ?? false, title: t, rank: rank}}\n"
       }
     },
     {
@@ -319,7 +319,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -385,7 +385,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "plan",

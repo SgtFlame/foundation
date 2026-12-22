@@ -75,6 +75,84 @@
       }
     },
     {
+      "id": "chanId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(state?.channel ?? \"\") != \"\" ? string(state.channel) : \"none\""
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "spcId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") != \"\" ? string(chan.space) : \"none\""
+      }
+    },
+    {
+      "id": "spc",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusSpace"
+      }
+    },
+    {
+      "id": "smineId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "sid + \"-\" + me"
+      }
+    },
+    {
+      "id": "smine",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "smineR",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
+      "position": {
+        "x": 1700,
+        "y": 600
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -82,7 +160,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let e = trim(args.emoji ?? \"\");\nlet had = mine?.emoji ?? [];\nlet next = e in had ? filter(had, # != e) : concat(had, [e]);\n{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : e == \"\" ? \"choose an emoji\" : me == \"\" ? \"only a person reacts\" : \"\",\n added: mine != nil ? [] : [{id: target + \"-\" + me, values: {message: target, channel: state?.channel ?? \"\", user: me, emoji: [e], private: state?.private ?? false}}],\n changed: mine != nil \u0026\u0026 len(next) \u003e 0 ? [{id: mine?._id ?? \"\", set: {emoji: next}, expect: mine?._seq}] : [],\n removed: mine != nil \u0026\u0026 len(next) == 0 ? [{id: mine?._id ?? \"\"}] : []}\n",
+        "expr": "let e = trim(args.emoji ?? \"\");\nlet had = mine?.emoji ?? [];\nlet next = e in had ? filter(had, # != e) : concat(had, [e]);\n{problem: state == nil ? \"there is no message \" + target : state.deleted ?? false ? \"the message was deleted\" : e == \"\" ? \"choose an emoji\" : me == \"\" ? \"only a person reacts\" : smine != nil \u0026\u0026 !(smine?.can?.react ?? false) ? \"your role in this space does not let you react\" : \"\",\n added: mine != nil ? [] : [{id: target + \"-\" + me, values: {message: target, channel: state?.channel ?? \"\", user: me, emoji: [e], private: state?.private ?? false}}],\n changed: mine != nil \u0026\u0026 len(next) \u003e 0 ? [{id: mine?._id ?? \"\", set: {emoji: next}, expect: mine?._seq}] : [],\n removed: mine != nil \u0026\u0026 len(next) == 0 ? [{id: mine?._id ?? \"\"}] : []}\n",
         "type": "json"
       }
     },
@@ -706,6 +784,106 @@
       "to": {
         "node": "w2w",
         "pin": "expect"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "chanId",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "spcId",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "spc",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spcId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "smineId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "smineId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "smine",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "spc",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "smine",
+        "pin": "record"
+      },
+      "to": {
+        "node": "smineR",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "smineR",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "smine"
       }
     }
   ]

@@ -109,18 +109,6 @@
       }
     },
     {
-      "id": "space",
-      "type": "records.get",
-      "title": "The badge's space",
-      "position": {
-        "x": 680,
-        "y": 0
-      },
-      "config": {
-        "entity": "nexusSpace"
-      }
-    },
-    {
       "id": "comm",
       "type": "records.get",
       "title": "The badge's community",
@@ -130,54 +118,6 @@
       },
       "config": {
         "entity": "nexusCommunity"
-      }
-    },
-    {
-      "id": "mineId",
-      "type": "data.expression",
-      "position": {
-        "x": 680,
-        "y": 400
-      },
-      "config": {
-        "type": "string",
-        "expr": "spid + \"-\" + me"
-      }
-    },
-    {
-      "id": "mine",
-      "type": "records.get",
-      "title": "The caller's membership of the badge's space",
-      "position": {
-        "x": 1020,
-        "y": 0
-      },
-      "config": {
-        "entity": "nexusSpaceMember"
-      }
-    },
-    {
-      "id": "myq",
-      "type": "data.expression",
-      "position": {
-        "x": 340,
-        "y": 600
-      },
-      "config": {
-        "type": "json",
-        "expr": "{where: {user: me}, limit: 1000}"
-      }
-    },
-    {
-      "id": "mym",
-      "type": "records.query",
-      "title": "The caller's memberships",
-      "position": {
-        "x": 680,
-        "y": 600
-      },
-      "config": {
-        "entity": "nexusSpaceMember"
       }
     },
     {
@@ -205,6 +145,30 @@
       }
     },
     {
+      "id": "commSpaces",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "comm?.spaces ?? []"
+      }
+    },
+    {
+      "id": "mayBadge",
+      "type": "nexus.maySpace",
+      "title": "Where the caller manages badges",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "permission": "manageBadges"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -213,7 +177,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet sp = string(state?.space ?? args?.space ?? \"\");\nlet cm = string(state?.community ?? args?.community ?? \"\");\nlet modOf = filter(mym ?? [], string(#.role ?? \"\") in [\"owner\", \"moderator\"] \u0026\u0026 string(#.status ?? \"active\") != \"requested\");\nlet modSpaces = map(modOf, string(#.space ?? \"\"));\nlet cspaces = map(comm?.spaces ?? [], string(#));\nlet mods = sp != \"\" ? (string(space?.owner ?? \"\") == me || string(mine?.role ?? \"\") in [\"owner\", \"moderator\"]) : (string(comm?.owner ?? \"\") == me || any(cspaces, # in modSpaces));\nlet may = kind == \"user\" \u0026\u0026 (tadmin || mods);\n{problem: state == nil ? \"there is no badge \" + target : !may ? \"only the space's moderators, the community's owner or a tenant administrator take its badges away\" : holder == nil ? \"they do not have this badge\" : \"\",\n gone: [{id: holder?._id ?? \"\"}]}\n"
+        "expr": "let tadmin = kind == \"user\" \u0026\u0026 !(guest ?? false) \u0026\u0026 ((owner ?? false) || (admin ?? false) || \"5\" in (roles ?? []) || \"6\" in (roles ?? []));\nlet sp = string(state?.space ?? args?.space ?? \"\");\nlet cm = string(state?.community ?? args?.community ?? \"\");\nlet mods = sp != \"\" ? (mayHere ?? false) : (string(comm?.owner ?? \"\") == me || len(mayIn ?? []) \u003e 0);\nlet may = kind == \"user\" \u0026\u0026 (tadmin || mods);\n{problem: state == nil ? \"there is no badge \" + target : !may ? \"only those the space lets manage badges, the community's owner or a tenant administrator take its badges away\" : holder == nil ? \"they do not have this badge\" : \"\",\n gone: [{id: holder?._id ?? \"\"}]}\n"
       }
     },
     {
@@ -444,16 +408,6 @@
     },
     {
       "from": {
-        "node": "spId",
-        "pin": "value"
-      },
-      "to": {
-        "node": "space",
-        "pin": "id"
-      }
-    },
-    {
-      "from": {
         "node": "cmId",
         "pin": "value"
       },
@@ -464,92 +418,12 @@
     },
     {
       "from": {
-        "node": "spId",
-        "pin": "value"
-      },
-      "to": {
-        "node": "mineId",
-        "pin": "spid"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "mineId",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "mineId",
-        "pin": "value"
-      },
-      "to": {
-        "node": "mine",
-        "pin": "id"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "myq",
-        "pin": "me"
-      }
-    },
-    {
-      "from": {
-        "node": "myq",
-        "pin": "value"
-      },
-      "to": {
-        "node": "mym",
-        "pin": "query"
-      }
-    },
-    {
-      "from": {
-        "node": "space",
-        "pin": "record"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "space"
-      }
-    },
-    {
-      "from": {
         "node": "comm",
         "pin": "record"
       },
       "to": {
         "node": "plan",
         "pin": "comm"
-      }
-    },
-    {
-      "from": {
-        "node": "mine",
-        "pin": "record"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "mine"
-      }
-    },
-    {
-      "from": {
-        "node": "mym",
-        "pin": "records"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "mym"
       }
     },
     {
@@ -710,6 +584,56 @@
       "to": {
         "node": "w0W",
         "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "comm",
+        "pin": "record"
+      },
+      "to": {
+        "node": "commSpaces",
+        "pin": "comm"
+      }
+    },
+    {
+      "from": {
+        "node": "spId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayBadge",
+        "pin": "space"
+      }
+    },
+    {
+      "from": {
+        "node": "commSpaces",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mayBadge",
+        "pin": "spaces"
+      }
+    },
+    {
+      "from": {
+        "node": "mayBadge",
+        "pin": "may"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mayHere"
+      }
+    },
+    {
+      "from": {
+        "node": "mayBadge",
+        "pin": "spaces"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mayIn"
       }
     }
   ]

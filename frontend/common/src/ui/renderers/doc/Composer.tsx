@@ -1,20 +1,23 @@
 // chat.composer (forge 26d-2): a Markdown message box for a channel. @
 // suggests people and agents from the mentions prop (bound to a query), :
-// suggests emoji, attachments are uploaded as record files of the entity
-// prop, Enter sends and Shift+Enter adds a line. It emits send {text,
-// mentions, files} and, while typing, typing {} at most every three
-// seconds. While the text mentions someone away or on Do not disturb, the
-// away banner shows over the box (forge 26l-3d), but for the people in
-// awayExcept (a direct conversation's peer, shown already).
+// suggests emoji, attachments (the clip, a paste, or a drop on the
+// channel, forge 68v-2) are uploaded for the channel's messages, or with
+// no channel as record files of the entity prop, Enter sends and
+// Shift+Enter adds a line. It emits send {text, mentions, files} and,
+// while typing, typing {} at most every three seconds. While the text
+// mentions someone away or on Do not disturb, the away banner shows over
+// the box (forge 26l-3d), but for the people in awayExcept (a direct
+// conversation's peer, shown already).
 
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { Box, Chip, IconButton, List, ListItemButton, ListItemText, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material'
+import { Box, IconButton, List, ListItemButton, ListItemText, Paper, Stack, TextField, Tooltip } from '@mui/material'
 import SendIcon from '@mui/icons-material/Send'
-import AttachFileIcon from '@mui/icons-material/AttachFile'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
 import type { RendererProps } from '../../points.ts'
 import { AwayBanner } from '../../../people/AwayBanner.tsx'
-import { Records, type FileRef } from '../../../services/Records.ts'
+import { useCompact } from '../../compact.ts'
+import { AttachButton, AttachRow } from './AttachRow.tsx'
+import { useAttachments } from './useAttachments.ts'
 import { complete, mentionedPeople, mentionsIn, suggestEmoji, suggestMentions, tokenAt, typingDue, type Mentionable, type Token } from './composerText.ts'
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
@@ -30,15 +33,16 @@ function mentionables(v: unknown): Mentionable[] {
 export function ChatComposerView(p: RendererProps) {
   const people = mentionables(p.props.mentions)
   const entity = str(p.props.entity)
+  const channel = str(p.props.channel)
   const disabled = p.props.disabled === true
+  const mayAttach = (entity !== '' || channel !== '') && p.props.attach !== false
+  const compact = useCompact()
+  const zone = useRef<HTMLDivElement>(null)
+  const attachments = useAttachments({ entity, channel, enabled: mayAttach && !disabled, zone })
   const [text, setText] = useState('')
   const [token, setToken] = useState<Token | undefined>()
   const [active, setActive] = useState(0)
-  const [files, setFiles] = useState<FileRef[]>([])
-  const [busy, setBusy] = useState(0)
-  const [failed, setFailed] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
-  const picker = useRef<HTMLInputElement>(null)
   const lastTyping = useRef(0)
 
   const mentionList = token?.kind === 'mention' ? suggestMentions(people, token.query) : []
@@ -68,10 +72,10 @@ export function ChatComposerView(p: RendererProps) {
 
   const send = () => {
     const trimmed = text.trim()
-    if ((!trimmed && files.length === 0) || busy > 0 || disabled) return
-    p.emit('send', { text: trimmed, mentions: mentionsIn(trimmed, people), files })
+    if ((!trimmed && attachments.refs.length === 0) || attachments.waiting || disabled) return
+    p.emit('send', { text: trimmed, mentions: mentionsIn(trimmed, people), files: attachments.refs })
     setText('')
-    setFiles([])
+    attachments.clear()
     setToken(undefined)
     lastTyping.current = 0
   }
@@ -89,19 +93,8 @@ export function ChatComposerView(p: RendererProps) {
     }
   }
 
-  const attach = (picked: File[]) => {
-    if (!entity || picked.length === 0) return
-    setBusy((b) => b + picked.length)
-    setFailed('')
-    for (const f of picked) {
-      Records.upload(entity, f)
-        .then((r) => r.file && setFiles((fs) => [...fs, r.file!]), (err) => setFailed((err as Error).message))
-        .finally(() => setBusy((b) => b - 1))
-    }
-  }
-
   return (
-    <Stack sx={{ position: 'relative', width: '100%' }} spacing={0.5}>
+    <Stack ref={zone} data-attach={mayAttach ? '' : undefined} sx={{ position: 'relative', width: '100%' }} spacing={0.5}>
       {count > 0 && (
         <Paper elevation={4} sx={{ position: 'absolute', bottom: '100%', left: 0, mb: 0.5, minWidth: 260, maxHeight: 280, overflow: 'auto', zIndex: 2 }}>
           <List dense disablePadding aria-label={token?.kind === 'mention' ? 'People' : 'Emoji'}>
@@ -121,28 +114,9 @@ export function ChatComposerView(p: RendererProps) {
         </Paper>
       )}
       {away.length > 0 && <AwayBanner people={away} />}
-      {(files.length > 0 || busy > 0 || failed) && (
-        <Stack direction="row" spacing={0.5} sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
-          {files.map((f) => (
-            <Chip key={f.id} size="small" label={f.name} onDelete={() => setFiles((fs) => fs.filter((x) => x.id !== f.id))} />
-          ))}
-          {busy > 0 && <Typography variant="caption" color="text.secondary">Uploading…</Typography>}
-          {failed && <Typography variant="caption" color="error">{failed}</Typography>}
-        </Stack>
-      )}
+      {mayAttach && <AttachRow attachments={attachments} />}
       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-end' }}>
-        {entity && (
-          <>
-            <input ref={picker} type="file" multiple hidden onChange={(e) => { attach(Array.from(e.target.files ?? [])); e.target.value = '' }} />
-            <Tooltip title="Attach files">
-              <span>
-                <IconButton aria-label="Attach files" disabled={disabled} onClick={() => picker.current?.click()}>
-                  <AttachFileIcon />
-                </IconButton>
-              </span>
-            </Tooltip>
-          </>
-        )}
+        {mayAttach && <AttachButton attachments={attachments} disabled={disabled} />}
         <TextField
           fullWidth
           multiline
@@ -167,18 +141,11 @@ export function ChatComposerView(p: RendererProps) {
           }}
           onBlur={() => setToken(undefined)}
           onKeyDown={onKeyDown}
-          onPaste={(e) => {
-            const pasted = Array.from(e.clipboardData.files)
-            if (pasted.length > 0 && entity) {
-              e.preventDefault()
-              attach(pasted)
-            }
-          }}
           slotProps={{ htmlInput: { 'aria-label': str(p.props.label) || 'Message' } }}
         />
         <Tooltip title="Send (Enter)">
           <span>
-            <IconButton color="primary" aria-label="Send" onClick={send} disabled={disabled || busy > 0 || (!text.trim() && files.length === 0)}>
+            <IconButton color="primary" aria-label="Send" onClick={send} disabled={disabled || attachments.waiting || (!text.trim() && attachments.refs.length === 0)} sx={compact ? { width: 44, height: 44 } : undefined}>
               <SendIcon />
             </IconButton>
           </span>

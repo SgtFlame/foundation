@@ -1,0 +1,3 @@
+### Forge 68x-1, 68x-2, 68v-1 and 68v-2: space permissions and files in messages (2026-12-22)
+
+`authz.DeriveRoles`, `Action.Named`, `ResourceType.Under`, `principal.may`; `features/nexus/spaceaccess` (the `space` resource type, roles 130 to 133, *Space permissions*), every space command moved from ranks to permissions, `nexus.space.setPermissions`, custom roles in spaces ([Nexus.md](../Nexus.md), [RBAC.md](../RBAC.md)). `features/nexus/files` (guest and member routes, limits, sweep), `data.GuardFiles`, `records/files/kind`, `chat.attachments` and `chat.attach` ([ServerUI.md](../ServerUI.md)). No new dependency. Later parts: show an action in a space by `can` from `nexus.access` or `nexus.channels`; draw a message's files with `chat.attachments`.

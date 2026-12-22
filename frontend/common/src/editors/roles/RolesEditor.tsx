@@ -395,7 +395,8 @@ function RolesEditor() {
   const tenantPermissions = (perms: Iterable<string>) => {
     const allowed = new Set(types.flatMap((t) => t.actions.filter((a) => a.on === 'tenant' && a.class !== 'self').map((a) => `${t.id}.${a.name}`)))
     const list = [...perms].includes('*') ? [...allowed] : [...perms].filter((p) => allowed.has(p))
-    return new Set(list.filter((p) => can(p)))
+    const named = new Set(types.flatMap((t) => t.actions.filter((a) => a.named).map((a) => `${t.id}.${a.name}`)))
+    return new Set(list.filter((p) => named.has(p) || can(p)))
   }
 
   const save = async () => {

@@ -688,3 +688,9 @@ In the browser, a tab of a guest's or another tenant's channel names its tenant 
 ## Changed in forge 66c-4: text that keeps its lines
 
 `mui.text` takes `lines`: line breaks in the text are kept (and long words wrapped), for a post or a note shown as its author typed it.
+
+## Changed in forge 68v-2: files in messages
+
+- **`chat.attachments`** `{message, files}` draws a message's files: pictures as thumbnails in a box of fixed height, so a list does not jump while they load, opening full size over the page (arrow keys, *Download*); other files as chips with name and size. **`chat.attach`** `{channel}` with `value` and `waiting` bound to `local` is the paper clip for a form, such as a new topic.
+- **`chat.composer`** takes `channel` and `attach` (false hides the clip). Both take files by the clip, a paste or a drop, up to 10, each with its progress, the server's reason when refused, and *Try again*. Sending waits until each file is uploaded or removed. A pasted picture is named *Screenshot* and the time. A JPEG is redrawn in the browser, at most 2560 px, which drops its location; PNG goes as it is.
+- **Addresses** come from `MessageFiles` (`services/MessageFiles.ts`): the tab's tenant (`LiveTenant`) and the client's routes, `MessageFiles.configure({ guest: true })` in the guest client. A prefab never builds one.

@@ -61,6 +61,9 @@ func (s *service) OpenFile(args recordservice.OpenFileArgs) recordservice.OpenFi
 	if !ok || f.Hidden || !slices.ContainsFunc(records.FilesOf(f, r[f.ID]), func(x records.FileRef) bool { return x.ID == args.File }) {
 		return missing()
 	}
+	if err := data.MayOpenFile(args.ServiceArgs, s.deps, args.Entity, r); err != nil {
+		return recordservice.OpenFileResponse{Common: *args.Fail(authz.Status, err)}
+	}
 	content, ref, ok, err := s.files.Open(args.Context(), args.Principal.TenantID, args.File)
 	if err != nil {
 		return recordservice.OpenFileResponse{Common: *args.Fail(http.StatusInternalServerError, err)}

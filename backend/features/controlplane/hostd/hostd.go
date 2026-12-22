@@ -73,8 +73,9 @@ type Host struct {
 	KVM func() bool
 	// Watch mails the desired state's contacts when what the host runs is
 	// down (forge 72d-2); nil on a host with nothing to watch.
-	Watch *watch.Watcher
-	mu    sync.Mutex
+	Watch   *watch.Watcher
+	backups daemon.Backups
+	mu      sync.Mutex
 }
 
 // New makes a host daemon for the config, with its LXD at socket ("" finds it).
@@ -128,6 +129,9 @@ func (h *Host) kvm() bool {
 // Facts adds lxd and capabilities to the host's own.
 func (h *Host) Facts(ctx context.Context) map[string]any {
 	f := daemon.HostFacts(ctx)
+	if b := h.backups.Facts(ctx); b != nil {
+		f["backup"] = b // forge 23d-7c
+	}
 	if h.Watch != nil {
 		f["alerts"] = h.Watch.Report()
 	}

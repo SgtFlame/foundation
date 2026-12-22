@@ -321,8 +321,10 @@ func (c *decision) checkFiles(events []live.NewEvent) []live.Problem {
 	if err != nil || r == nil {
 		return nil
 	}
+	var all, added []records.FileRef
 	for _, f := range fields {
 		had := records.FilesOf(f, c.record[f.ID])
+		all = append(all, records.FilesOf(f, r[f.ID])...)
 		for _, ref := range records.FilesOf(f, r[f.ID]) {
 			if slices.ContainsFunc(had, func(x records.FileRef) bool { return x.ID == ref.ID }) {
 				continue
@@ -337,6 +339,15 @@ func (c *decision) checkFiles(events []live.NewEvent) []live.Problem {
 			if !ok || c.Principal.Kind != features.PrincipalService && user != c.Principal.UserID {
 				return []live.Problem{{Code: "file_not_found", Path: "args", Message: fmt.Sprintf("%s: there is no file %s you uploaded", f.Name, ref.ID), Fix: "upload the file first (POST /records/files/upload, or the Upload file node) and set the reference it gives"}}
 			}
+			added = append(added, ref)
+		}
+	}
+	if len(added) == 0 {
+		return nil
+	}
+	for _, g := range guards() {
+		if err := g.SetFiles(c.ServiceArgs, c.deps, c.entity.ID, r, all, added); err != nil {
+			return []live.Problem{{Code: "file_refused", Path: "args", Message: err.Error()}}
 		}
 	}
 	return nil

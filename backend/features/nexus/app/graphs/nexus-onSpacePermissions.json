@@ -1,0 +1,420 @@
+{
+  "id": "nexus-onSpacePermissions",
+  "name": "Audience memberships are kept current",
+  "description": "When what a role may do in a space changes (forge 68x-2, space.setPermissions), notes on each membership what it now lets the person do (reach), as the app, so onSpaceMember gives or takes Space moderator and the moderators' channels.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpace",
+        "ownChanges": true,
+        "events": [
+          "updated"
+        ]
+      }
+    },
+    {
+      "id": "held",
+      "type": "records.query",
+      "title": "Memberships an audience gave",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusSpaceMember"
+      }
+    },
+    {
+      "id": "list",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "filter(records ?? [], string(#.role ?? \"\") != \"owner\")",
+        "type": "json"
+      }
+    },
+    {
+      "id": "each",
+      "type": "flow.forEach",
+      "position": {
+        "x": 1020,
+        "y": 0
+      }
+    },
+    {
+      "id": "user",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(item.user ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "theirs",
+      "type": "nexus.spacePermissions",
+      "title": "What they may do in the space",
+      "position": {
+        "x": 1360,
+        "y": 600
+      }
+    },
+    {
+      "id": "q",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {space: string(record?._id ?? \"none\")}, limit: 2000}"
+      }
+    },
+    {
+      "id": "isIt",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "bool",
+        "expr": "toJSON(record?.rolePermissions ?? {}) != toJSON(old?.rolePermissions ?? {})"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 200
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "title": "What their audiences give now",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "expr": "let viaAud = string(item.via ?? \"\") == \"audience\";\nlet space = sp;\nlet gone = space == nil || (space.archived ?? false);\nlet role = string(theirs?.role ?? \"\");\nlet was = string(item.customRole ?? \"\") != \"\" ? \"role:\" + string(item.customRole) : string(item.role ?? \"\");\nlet reach = (theirs?.manages ?? false ? \"m\" : \"\") + (theirs?.can?.moderatorChannels ?? false ? \"c\" : \"\");\nlet had = item.reach == nil ? (string(item.role ?? \"\") in [\"moderator\", \"owner\"] ? \"mc\" : \"\") : string(item.reach);\nlet moved = viaAud \u0026\u0026 role != was;\n{drop: viaAud \u0026\u0026 (gone || role == \"\"), change: !gone \u0026\u0026 role != \"\" \u0026\u0026 (moved || reach != had),\n set: moved ? {role: role startsWith \"role:\" ? \"custom\" : role, customRole: role startsWith \"role:\" ? role[5:] : \"\", reach: reach} : {reach: reach}}\n",
+        "type": "json"
+      }
+    },
+    {
+      "id": "id",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "expr": "string(item._id)",
+        "type": "string"
+      }
+    },
+    {
+      "id": "change",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "expr": "plan.change",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "ifChange",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 200
+      }
+    },
+    {
+      "id": "updArgs",
+      "type": "data.expression",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "expr": "{entity: \"nexusSpaceMember\", set: plan.set}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "upd",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "held",
+        "pin": "records"
+      },
+      "to": {
+        "node": "list",
+        "pin": "records"
+      }
+    },
+    {
+      "from": {
+        "node": "list",
+        "pin": "value"
+      },
+      "to": {
+        "node": "each",
+        "pin": "list"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "user",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "id",
+        "pin": "item"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "change",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "change",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifChange",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifChange",
+        "pin": "true"
+      },
+      "to": {
+        "node": "upd",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "id",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upd",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "updArgs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "updArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "upd",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "item"
+      },
+      "to": {
+        "node": "theirs",
+        "pin": "member"
+      }
+    },
+    {
+      "from": {
+        "node": "user",
+        "pin": "value"
+      },
+      "to": {
+        "node": "theirs",
+        "pin": "user"
+      }
+    },
+    {
+      "from": {
+        "node": "theirs",
+        "pin": "mine"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "theirs"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "q",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "q",
+        "pin": "value"
+      },
+      "to": {
+        "node": "held",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "isIt",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "isIt",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "isIt",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "each",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "each",
+        "pin": "body"
+      },
+      "to": {
+        "node": "ifChange",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "sp"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "theirs",
+        "pin": "space"
+      }
+    }
+  ]
+}

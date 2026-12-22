@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-board-update",
   "name": "nexus.board.update",
-  "description": "Renames the target board, changes its description or place, or locks it so only moderators start topics there (forge 26k-3a), by the channel's owner and admins, its space's owner and moderators and the board's own moderators; and names the board's own moderators (args.moderators, user ids, forge 26k-3c), by the channel's and space's moderators only.",
+  "description": "Renames the target board, changes its description or place, or locks it so only moderators start topics there (forge 26k-3a), by the channel's owner and admins, its space's owner and moderators (whose role holds space.manageBoards) and the board's own moderators; and names the board's own moderators (args.moderators, user ids, forge 26k-3c), by the channel's and space's moderators only.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "board.update",
     "title": "Change a board",
-    "description": "Renames the target board, changes its description or place, or locks it so only moderators start topics there (forge 26k-3a), by the channel's owner and admins, its space's owner and moderators and the board's own moderators; and names the board's own moderators (args.moderators, user ids, forge 26k-3c), by the channel's and space's moderators only.",
+    "description": "Renames the target board, changes its description or place, or locks it so only moderators start topics there (forge 26k-3a), by the channel's owner and admins, its space's owner and moderators (whose role holds space.manageBoards) and the board's own moderators; and names the board's own moderators (args.moderators, user ids, forge 26k-3c), by the channel's and space's moderators only.",
     "args": {
       "type": "object",
       "properties": {
@@ -147,7 +147,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || string(smine?.role ?? \"\") in [\"owner\", \"moderator\"];\nlet isBoardMod = me != \"\" \u0026\u0026 me in map(state?.moderators ?? [], string(#));\nlet set = fromPairs(filter([[\"name\", args.name == nil ? nil : trim(string(args.name))], [\"description\", args.description], [\"position\", args.position], [\"locked\", args.locked], [\"moderators\", args.moderators == nil ? nil : filter(uniq(map(args.moderators, trim(string(#)))), # != \"\")]], #[1] != nil));\n{problem: state == nil ? \"there is no board \" + target : !isMod \u0026\u0026 !isBoardMod ? \"only the channel's owner and admins, its space's owner and moderators and the board's moderators change boards\" : args.moderators != nil \u0026\u0026 !isMod ? \"only the channel's and space's moderators name a board's moderators\" : args.name != nil \u0026\u0026 trim(string(args.name)) == \"\" ? \"a board needs a name\" : \"\",\n boards: [{id: target, set: set, expect: state?._seq}]}\n",
+        "expr": "let isMod = string(mine?.role ?? \"\") == \"admin\" || string(chan?.owner ?? \"\") == me || (smine?.can?.manageBoards ?? false);\nlet isBoardMod = me != \"\" \u0026\u0026 me in map(state?.moderators ?? [], string(#));\nlet set = fromPairs(filter([[\"name\", args.name == nil ? nil : trim(string(args.name))], [\"description\", args.description], [\"position\", args.position], [\"locked\", args.locked], [\"moderators\", args.moderators == nil ? nil : filter(uniq(map(args.moderators, trim(string(#)))), # != \"\")]], #[1] != nil));\n{problem: state == nil ? \"there is no board \" + target : !isMod \u0026\u0026 !isBoardMod ? \"only the channel's owner and admins, its space's owner and moderators and the board's moderators change boards\" : args.moderators != nil \u0026\u0026 !isMod ? \"only the channel's and space's moderators name a board's moderators\" : args.name != nil \u0026\u0026 trim(string(args.name)) == \"\" ? \"a board needs a name\" : \"\",\n boards: [{id: target, set: set, expect: state?._seq}]}\n",
         "type": "json"
       }
     },
@@ -284,25 +284,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "smineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1700,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -400,7 +387,7 @@
     {
       "from": {
         "node": "smineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",
@@ -414,7 +401,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -424,27 +411,7 @@
       },
       "to": {
         "node": "smineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "smineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {

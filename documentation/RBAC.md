@@ -347,3 +347,12 @@ A person passes an app role they hold on to an agent they made, without `grant.w
 ## Changed in forge 68w-1: a refusal reads as a sentence
 
 `authz.Refusal(action)` is what a person is told when a check refuses them: *You may not see this here* for `record.read`, *You may not do that here* for `record.create`, `record.update` and `record.delete`, else *You may not `<action>` here*. `Decision.Err` gives it as its public text and a refused record write as its problem's `message`; the action a model needs is in the problem's `fix` (*it needs a role holding record.create on nexusPin records*), and the resource only in the log. Test: `TestARefusedWriteReadsAsASentence`.
+
+## Changed in forge 68x: roles that come from the resource
+
+For Nexus spaces (`Nexus.md` › *Changed in forge 68x*), usable by any feature whose resources say who holds what on them.
+- **`authz.DeriveRoles(type, deriver)`**: a feature answers which roles a principal holds on one of its resources, from the resource's own records. `Check` asks it when no grant allows, `Explain` names the role and the resource. Nothing is copied into grants, so taking a membership away ends its permissions at the next check. A deriver must not check the same resource. It answers for users and agents, in their own tenant.
+- **`Action.Named`**: only a role that names the action holds it; the built-in tenant roles, which take actions by class, do not, so a tenant's *Editor* does not moderate every space. Whoever may write roles may put a Named action in a custom role without holding it, since no tenant role would.
+- **`ResourceType.Under`** says where a type's resources live below the tenant (`app:nexus`), `authz.ResourceOf(p, type, id)` builds the path, and **`principal.may('<type>.<action>', id)`** asks it in a row rule (`authz.May`).
+- **`authz.HeldWith`** lists every action of a type held on a resource through the grants and roles the caller found itself, for a command that must decide on the records it read.
+- A role of Named permissions alone (*Space moderator*) is not offered as an audience: holding it on the tenant says nothing about who someone is there.

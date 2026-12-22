@@ -203,7 +203,7 @@ func MayEditLesson(args features.ServiceArgs, lesson, channel data.Record) bool 
 	if space == "" {
 		space = str(channel["space"])
 	}
-	if space != "" && authz.HasRole(ctx, p, "spaceModerator", space) {
+	if space != "" && authz.May(ctx, p, "space.manageLessons", space) {
 		return true
 	}
 	if p.Guest {

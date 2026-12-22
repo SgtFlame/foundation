@@ -49,8 +49,8 @@
     }
   ],
   "access": {
-    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || principal.hasRole('admin', 'tenant')))",
-    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || principal.hasRole('admin', 'tenant')))",
-    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || principal.hasRole('admin', 'tenant')))"
+    "create": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.may('space.manageLessons', record.space ?? '')) || principal.hasRole('admin', 'tenant')))",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.may('space.manageLessons', record.space ?? '')) || principal.hasRole('admin', 'tenant')))",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && ((string(record.space ?? '') != '' && principal.may('space.manageLessons', record.space ?? '')) || principal.hasRole('admin', 'tenant')))"
   }
 }
