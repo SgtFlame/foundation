@@ -52,6 +52,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
 	"github.com/SgtFlame/foundation/backend/features/services"
@@ -168,6 +169,9 @@ type Env struct {
 	// Control is the control account's JetStream (forge 72b-1), set where
 	// the process has a part in the control plane.
 	Control jetstream.JetStream
+	// Figures reads the store of figures (forge 72c-1), set where the
+	// process knows one.
+	Figures *figures.Store
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

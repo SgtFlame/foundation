@@ -33,7 +33,7 @@ func entityResource(p features.Principal, params json.RawMessage) string {
 func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "records.get", Source: "records"}, Title: "A record",
-		Description: "One record: its values by field id, and _id, _entity, _seq (what record.update's expect names), _createdAt, _updatedAt, _createdBy, _updatedBy and _problems (fields whose value a type change cleared). null while there is none.",
+		Description: "One record: its values by field id, and _id, _entity, _seq (what record.update's expect names), _createdAt, _updatedAt, _createdBy, _updatedBy and _problems (fields whose value a type change cleared). null while there is none, and for an empty id, so a page may bind id to a selection that starts empty.",
 		Params:      json.RawMessage(`{"type":"object","properties":{"entity":{"type":"string"},"id":{"type":"string","description":"The record's id"}},"required":["entity","id"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"entity":"task","id":"1234"}`)},
 		Action:      "record.read", Resource: entityResource,
@@ -41,6 +41,13 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 		Run: republished(deps, queryReads, func(f live.Feed) error {
 			var p getParams
 			_ = json.Unmarshal(f.Params(), &p)
+			if live.ValidToken(p.Entity) && p.ID == "" {
+				// A page that binds the id to what is selected has nothing
+				// selected yet (forge 68w-3): there is no record, not an error
+				f.Snapshot(json.RawMessage("null"), live.Position{})
+				<-f.Context().Done()
+				return nil
+			}
 			if !live.ValidToken(p.Entity) || !live.ValidToken(p.ID) {
 				return log.Code("record_not_found").Errorf("%q of %q is not a record", p.ID, p.Entity)
 			}

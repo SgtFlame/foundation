@@ -695,6 +695,18 @@ In the browser, a tab of a guest's or another tenant's channel names its tenant 
 - **`chat.composer`** takes `channel` and `attach` (false hides the clip). Both take files by the clip, a paste or a drop, up to 10, each with its progress, the server's reason when refused, and *Try again*. Sending waits until each file is uploaded or removed. A pasted picture is named *Screenshot* and the time. A JPEG is redrawn in the browser, at most 2560 px, which drops its location; PNG goes as it is.
 - **Addresses** come from `MessageFiles` (`services/MessageFiles.ts`): the tab's tenant (`LiveTenant`) and the client's routes, `MessageFiles.configure({ guest: true })` in the guest client. A prefab never builds one.
 
+## Changed in forge 72c-1: thin luminous lines, and figures over time
+Five primitives for pages that watch something, in `backend/features/ui/components/monitoring.go` and `frontend/common/src/ui/renderers/neon/`. They take the theme's own background and are drawn for the dark theme first; the light theme has the same outlines without glow, and `prefers-reduced-motion` stops what moves.
+
+- **`mui.panel`** `{title, icon, caption, state, word, size}` with slot `actions` and event `open`: an outline with cut corners, brighter brackets and the title set into its top edge. `state` (`fine`, `slow`, `down`, `noNews`) colours it and is always said in a word too.
+- **`mui.gauge`** `{label, value, max, limit, text, caption}`: a ring of segments with its limit marked and the number in the middle.
+- **`mui.busMap`** `{bus, nodes, links, height}`, event `select {id}`: a deployment as it is joined, its bus a glowing line, pulses at the rate measured, what is down dark with a red outline. Narrow, it is one column beside the bus. `monitoring.health` gives all three props.
+- **`chart.states`** `{states, height, label}`: how something was, a bar per moment; worse is taller as well as another colour.
+- **`chart.timeSeries`** `{series, from, to, step, unit, stacked, limit, marks, problem, away}`, event `zoom {range}`: up to 50 lines on a canvas, times in the viewer's zone, a gap wherever figures are missing, one crosshair over all charts of a page, *Table* for the figures as text. The first seven lines have colours checked for contrast and colour blindness on both backgrounds (`series.ts`); later ones are grey until pointed at. `mui.chart` stays the one for groups and shares.
+- `mui.grid` takes `minWidth` (as many columns as fit, for a row of cards that must work on a phone), and a `mui.table` column `align`.
+- A `workbench:logs/…` link opens the Log Explorer on a query and a stretch of time.
+- Nothing is drawn while its tab is hidden or it is scrolled out of sight. Give a new piece of this look its colours and glow from `neon/look.ts`, never its own.
+
 ## Changed in forge 68w-2: a page on a small screen
 
 - **`mui.actions`** holds the buttons for what can be done with a thing (a message, a page's header) as its children, and the most used ones in its `quick` slot. On a tablet or desktop they are a row; on a phone they are behind one ⋮ (named by `title`) that opens them as a sheet from the bottom, `quick` in a row on top, any press closing it. The buttons are the same nodes either way, so an action added to one is on both. `corner` puts the ⋮ in the bottom right corner of the virtual list row it is in, taking no line of its own: leave the row 36 px on the right (`pr: 4.5`) and the list a `rowHeight` of at least 44.

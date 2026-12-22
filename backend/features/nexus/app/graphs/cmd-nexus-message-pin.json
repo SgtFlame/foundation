@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-message-pin",
   "name": "nexus.message.pin",
-  "description": "Pins the target message to its channel, or unpins it with pinned false (forge 26d-4): a nexusPin record pin-<message> keeps it, with who pinned it and its text then, for the channel's Pinned tab. Anyone who can read the message may pin or unpin it.",
+  "description": "Pins the target message to its channel, or unpins it with pinned false (forge 26d-4): a nexusPin record pin-<message> keeps it, with who pinned it and its text then, for the channel's Pinned tab. In a space it takes the pin permission, which its moderators and owner hold, guests among them (forge 68w-3), or being the channel's owner or an admin of it; in a direct conversation either person pins, and in a channel of no space anyone who reads it.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "message.pin",
     "title": "Pin a message",
-    "description": "Pins the target message to its channel (args.pinned true, the default) or unpins it (false), for the channel's Pinned tab.",
+    "description": "Pins the target message to its channel (args.pinned true, the default) or unpins it (false), for the channel's Pinned tab. In a space it takes the pin permission, which its moderators and owner hold, guests among them (forge 68w-3), or being the channel's owner or an admin of it; in a direct conversation either person pins, and in a channel of no space anyone who reads it.",
     "args": {
       "type": "object",
       "properties": {
@@ -150,6 +150,30 @@
       }
     },
     {
+      "id": "memId",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "chanId + \"-\" + me"
+      }
+    },
+    {
+      "id": "mem",
+      "type": "records.get",
+      "title": "The caller's membership of the channel",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "entity": "nexusMember"
+      }
+    },
+    {
       "id": "plan",
       "type": "data.expression",
       "position": {
@@ -158,7 +182,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let want = args?.pinned ?? true;\nlet text = string(state?.text ?? \"\");\n{problem: state == nil ? \"there is no message \" + target : (state.deleted ?? false) && want ? \"the message was deleted\" : me == \"\" && !(string(kind ?? \"\") == \"agent\" && string(state?.agent ?? \"\") != \"\" && string(state?.agent ?? \"\") == string(agentId ?? \"\")) ? \"only a person, or an agent its own message, pins a message\" : kind == \"user\" && smine != nil && !(smine?.can?.pin ?? false) ? \"your role in this space does not let you pin messages\" : \"\",\n added: want && pin == nil ? [{id: \"pin-\" + target, values: {channel: string(state?.channel ?? \"\"), message: target, by: me != \"\" ? me : \"agent:\" + string(agentId ?? \"\"), text: len(text) > 280 ? text[:280] + \"…\" : text, author: string(state?.authorName ?? \"\"), authorUser: state?.author, private: state?.private ?? false, sentAt: string(state?.outsideAt ?? \"\") != \"\" ? string(state.outsideAt) : string(state?.createdAt ?? \"\")}}] : [],\n removed: !want && pin != nil ? [{id: \"pin-\" + target}] : []}\n"
+        "expr": "let want = args?.pinned ?? true;\nlet text = string(state?.text ?? \"\");\nlet leads = string(chan?.space ?? \"\") == \"\" || string(chan?.owner ?? \"\") == me || string(mem?.role ?? \"\") == \"admin\" || (smine?.can?.pin ?? false);\n{problem: state == nil ? \"there is no message \" + target : (state.deleted ?? false) && want ? \"the message was deleted\" : me == \"\" && !(string(kind ?? \"\") == \"agent\" && string(state?.agent ?? \"\") != \"\" && string(state?.agent ?? \"\") == string(agentId ?? \"\")) ? \"only a person, or an agent its own message, pins a message\" : kind == \"user\" && !leads ? \"only those the space lets pin messages do; ask one of its moderators\" : \"\",\n added: want && pin == nil ? [{id: \"pin-\" + target, values: {channel: string(state?.channel ?? \"\"), message: target, by: me != \"\" ? me : \"agent:\" + string(agentId ?? \"\"), text: len(text) > 280 ? text[:280] + \"…\" : text, author: string(state?.authorName ?? \"\"), authorUser: state?.author, private: state?.private ?? false, sentAt: string(state?.outsideAt ?? \"\") != \"\" ? string(state.outsideAt) : string(state?.createdAt ?? \"\")}}] : [],\n removed: !want && pin != nil ? [{id: \"pin-\" + target}] : []}\n"
       }
     },
     {
@@ -691,6 +715,56 @@
       "to": {
         "node": "plan",
         "pin": "smine"
+      }
+    },
+    {
+      "from": {
+        "node": "chanId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "memId",
+        "pin": "chanId"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "user"
+      },
+      "to": {
+        "node": "memId",
+        "pin": "me"
+      }
+    },
+    {
+      "from": {
+        "node": "memId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "mem",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mem",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mem"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "chan"
       }
     }
   ]
