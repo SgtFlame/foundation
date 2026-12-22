@@ -2370,3 +2370,7 @@ Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copi
 ### Forge 68w-2: pages on a small screen (2026-12-22)
 
 `mui.actions`, `mui.text`'s `oneLine`, `mui.drawer`'s `beside`, and no tab strip for a single tab in a compact `layout.flex` ([ServerUI.md](../ServerUI.md) › *Changed in forge 68w-2*). Forge's Messaging uses them for a channel on a phone.
+
+### Forge 72c-1: figures to look at
+
+Built 2026-12-22 (`documentation/Monitoring.md` › *Built in forge 72c-1*). `features/monitoring/figures`: the live queries `monitoring.range`, `monitoring.table` and `monitoring.health` over VictoriaMetrics, one read shared by everyone looking, and the made-up deployment `figurestest.Demo`. Primitives `mui.panel`, `mui.gauge`, `mui.busMap`, `chart.states` and `chart.timeSeries` (`ServerUI.md` › *Changed in forge 72c-1*), `mui.grid`'s `minWidth`, a table column's `align`, the subject opener `logs`. Forge holds the pages.
