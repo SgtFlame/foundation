@@ -2392,3 +2392,7 @@ Built 2026-12-22 (`documentation/Nexus.md` › *Changed in forge 68n-1*). `featu
 Built 2026-12-22 (`documentation/Monitoring.md` › *Built in forge 72d-1*). `features/monitoring/alerts`: rules, alerts and quiet times as records of the `infrastructure` app, 23 built-in rules shipped as data, an evaluator held by one process at a time, notifications and mail with a backup contact, and the live query `monitoring.preview`. `monitoring.range` gives the rules' limits and marks urgent alerts, and Health reads its limits from the rules. An event a page sends before its tree has come now waits for it (`UiSession`), so a link opens the page it names. Forge holds the pages.
 
 `Projections.Settle` now asks twice before it takes *nothing pending* for *folded*: a consumer counts an event as pending a moment after its stream holds it, so a read right after a commit could miss it.
+
+### Forge 60b: lists that open on a click, and teams' people as a relation (2026-12-22)
+
+`mui.virtualList` with nothing to select opens a row on a click, and `oneLine` text in such a row no longer takes it ([ServerUI.md](../ServerUI.md) › *Changed in forge 60b*). `supTeam.members` is a relation to users ([Support.md](../Support.md)). A new primitive drawn in rows that has a press of its own asks `useInPressedRow()` whether it may.
