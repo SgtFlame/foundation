@@ -157,6 +157,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/game"
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/identity/rest/identityhandlers"
+	"github.com/SgtFlame/foundation/backend/features/identity/rest/invitationhandlers"
 	"github.com/SgtFlame/foundation/backend/features/identity/rest/tenanthandlers"
 	"github.com/SgtFlame/foundation/backend/features/identity/rest/userhandlers"
 	identityimpl "github.com/SgtFlame/foundation/backend/features/identity/services/identityservice/impl"
@@ -1530,6 +1531,9 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		appHandler.Register(api, appService)
 		groupHandler := &grouphandlers.GroupHandler{}
 		groupHandler.Register(api, wiring.Groups())
+		invitationHandler := &invitationhandlers.InvitationHandler{} // inviting people to a tenant of their own (forge 88g)
+		invitationHandler.Register(api, wiring.Invitations())
+		invitationHandler.RegisterPublic(public, wiring.Invitations())
 		appCatalogHandler := &appcataloghandlers.AppCatalogHandler{}
 		appCatalogHandler.Register(api, wiring.AppCatalog())
 
