@@ -200,6 +200,16 @@ The live query `infra.shellcheck {id}` (`controlplane/Shellcheck.go`, wired by `
 
 Signing (`SignScripts`) now names the record's sequence in its update's command id, so a script back at an earlier text (a reset) has its hash reported again rather than dropped as a duplicate command.
 
+## Maintenance notices (forge 23d-7b)
+
+Before a planned pause of the whole server (a backup, a deploy, an upgrade), everyone with Axiom open is told, guests included.
+
+- **The notice** (`features/maintenance`) is one value for the deployment: `{id, reason (backup, deploy, upgrade), startsAt, expectedSeconds, message?}`, at most a day ahead and two hours long. It stops counting five minutes after its expected end, so a machine that went away without clearing it leaves nothing behind.
+- **Only a host's daemon says it**: `axiomd notice --reason backup --in 5m --for 1m` prints when the pause starts, in Unix seconds, and `axiomd notice --clear` tells that it is over. It is a `notice` event on the control account's `CTL` stream, which a host's credentials already allow, so machines enrolled earlier need no new ones; an instance's is ignored. The control plane's follower keeps the latest word in the services account's KV `maintenance_notice`; one arriving twice or late changes nothing.
+- **Everyone reads it** with the live query `maintenance.notice` (`Guests`, `Tenantless`): `{now, notice}`, `now` being the server's time, so a browser whose clock is wrong counts down right.
+- **The browser** (`frontend/common/src/maintenance/MaintenanceNotice.tsx`, mounted by the workbench and the guest client): a banner with the time in the viewer's zone, which can be closed and comes back for the last minute's countdown. From the start of the pause it asks the server for a sign of life every second (`live.probe`, `live.lastHeard`); after four silent seconds it shows *Down for maintenance, back shortly* over the page, and takes it away when the server answers. The page is never reloaded, so half-written text stays.
+- **A page opened meanwhile**: `SealedGate` shows the same while the front door answers 502 or 504 for the server.
+
 ## Changed in forge 72a-1: the monitoring gate
 
 `axiomd gate` and the daemons' shipping of their machine's journal, both over the control account's `ctl.mon.>`, are in [Monitoring.md](Monitoring.md). A daemon's user may publish on `ctl.mon.put.<its key>.logs` and `.metrics`; one enrolled earlier may not until it is enrolled again. `axiomd.json` and an enrollment file may say `shipLogs`; `axiomd-gate.service` is in the `axiomd` package, not enabled, and runs as the user `axiomd-gate` with `/etc/axiomd/gate.creds` and `gate.env`.

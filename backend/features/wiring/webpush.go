@@ -55,6 +55,7 @@ func init() {
 	})
 }
 
+// pushJetStream is the services account's JetStream, nil before it is made.
 func pushJetStream(env *Env) func() jetstream.JetStream {
 	return func() jetstream.JetStream {
 		if env == nil || env.Identity == nil || env.Identity.JetStream == nil {
