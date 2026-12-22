@@ -1,0 +1,1 @@
+**Guests who moderate** (forge 68w-3, `documentation/Nexus.md` › *Changed in forge 68w-3*): a command a space permission lets a guest send also needs the records it writes in the Nexus app's `channelGuest` role; test it as a guest, since a member's roles hide the gap.
