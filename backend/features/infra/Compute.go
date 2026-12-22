@@ -163,6 +163,19 @@ func ComputeContract() connectors.Contract {
 				Errors:   append([]string{connectors.CodeInvalid, connectors.CodeNotFound, connectors.CodeNotSupported}, retryable...),
 			},
 			{
+				ID: "storage.setCopies", Title: "Set where backup storage is copied", Description: "Turns the copy of a storage account in a second, distant region on or off, such as the account the deployment's backups go to. Setting what it already is changes nothing. notSupported from providers that keep no storage accounts.",
+				Effect: connectors.EffectWrite,
+				Args: json.RawMessage(`{"type":"object","properties":{
+  "account":{"type":"string","description":"The storage account's name"},
+  "secondRegion":{"type":"boolean","description":"Whether a copy is kept in a second region"}},"required":["account","secondRegion"]}`),
+				Result: json.RawMessage(`{"type":"object","properties":{
+  "account":{"type":"string","description":"The storage account's name"},
+  "secondRegion":{"type":"boolean","description":"Whether a copy is kept in a second region now"},
+  "copies":{"type":"string","description":"The provider's name for its redundancy, such as Standard_GRS"}},"required":["account","secondRegion"]}`),
+				Examples: []connectors.Example{{Args: json.RawMessage(`{"account":"axiombackup1a2b3c4d","secondRegion":true}`), Result: json.RawMessage(`{"account":"axiombackup1a2b3c4d","secondRegion":true,"copies":"Standard_GRS"}`)}},
+				Errors:   append([]string{connectors.CodeInvalid, connectors.CodeNotFound, connectors.CodeNotSupported}, retryable...),
+			},
+			{
 				ID: "host.delete", Title: "Delete a host", Description: "Deletes a host and what was made for it, with its disk. Deleting a host that is gone succeeds, with deleted false.",
 				Effect: connectors.EffectWrite, Destructive: true, Args: idArgs(" to delete"),
 				Result:   json.RawMessage(`{"type":"object","properties":{"deleted":{"type":"boolean","description":"Whether there was a host to delete"}},"required":["deleted"]}`),

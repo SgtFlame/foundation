@@ -210,6 +210,15 @@ Before a planned pause of the whole server (a backup, a deploy, an upgrade), eve
 - **The browser** (`frontend/common/src/maintenance/MaintenanceNotice.tsx`, mounted by the workbench and the guest client): a banner with the time in the viewer's zone, which can be closed and comes back for the last minute's countdown. From the start of the pause it asks the server for a sign of life every second (`live.probe`, `live.lastHeard`); after four silent seconds it shows *Down for maintenance, back shortly* over the page, and takes it away when the server answers. The page is never reloaded, so half-written text stays.
 - **A page opened meanwhile**: `SealedGate` shows the same while the front door answers 502 or 504 for the server.
 
+## Backups (forge 23d-7c)
+
+A host that takes backups of the hosted Axiom writes `/var/lib/axiom-backup/report.json`; `axiomd host` sends it as `facts.backup`, with the next time of the timer `axiom-backup.timer` (`daemon.Backups`). The follower of facts takes it out of the host's facts and folds it (`controlplane.foldBackups`):
+
+- **`infraBackup`**, one per backup in the storage and per failure of the last 30 days, id `<host>_<unix time>` (`_failed` for a failure). Only the control plane writes them, and one the host no longer reports is deleted.
+- **`infraBackupSettings`**, id the host's: made from what the host uses at its first report; later reports change only `applied`, `appliedAt`, `nextAt` and `account`. Saving it changes nothing on the host: a run of a script takes the settings there (Forge's `backup-settings`).
+
+**Events while NATS is stopped**: a backup stops NATS in the middle of its own run, so a daemon's control events go through an outbox on its disk (`daemon/outbox.go`): in order, tried again every few seconds, given up after a day, with their `Nats-Msg-Id` so that none counts twice. An outcome that could not be sent before a restart is sent after it. The same request read from the stream and from the pending list at a start is run once.
+
 ## Changed in forge 72a-1: the monitoring gate
 
 `axiomd gate` and the daemons' shipping of their machine's journal, both over the control account's `ctl.mon.>`, are in [Monitoring.md](Monitoring.md). A daemon's user may publish on `ctl.mon.put.<its key>.logs` and `.metrics`; one enrolled earlier may not until it is enrolled again. `axiomd.json` and an enrollment file may say `shipLogs`; `axiomd-gate.service` is in the `axiomd` package, not enabled, and runs as the user `axiomd-gate` with `/etc/axiomd/gate.creds` and `gate.env`.

@@ -2335,6 +2335,18 @@ A planned pause of the whole server is announced by its host's `axiomd` (`axiomd
 
 `features/controlplane/gate` (`axiomd gate`, the only way into VictoriaLogs and VictoriaMetrics, over NATS), `features/controlplane/ship` (each daemon ships its machine's journal), `serve --monitor`, `logging.Target.Via`, slow and failed queries logged without their values (`db.queryLog`), `machine` in the Log Explorer, `scripts/victoriametrics.sh` ([Monitoring.md](../Monitoring.md)). No new dependency. Later parts: services on different machines or containers talk over NATS, never HTTP to each other's address.
 
+### Forge 88g: people invited to a tenant of their own (2026-12-22)
+
+`invitationservice` makes a tenant for a person invited by email, sets it up in the background (applications offered and installed, favorites pinned) and mails a link that lets them choose how they sign in ([MultiTenant.md](../MultiTenant.md) › *Built in forge 88g*). Presets are contributed on `identity.invitePreset`. Later parts: work that must finish after a request, in any process, can follow its setup's lease in the row, with attempts and a sweep.
+
 ### Forge 72a-2: figures of machines and services (2026-12-22)
 
 `features/metrics` (declaring, the catalog, `Pusher`), `features/controlplane/collect` (the collectors `axiomd` runs), `lxd.Client.Metrics`, `shipMetrics` in `axiomd.json` ([Monitoring.md](../Monitoring.md)). New dependency: `github.com/VictoriaMetrics/metrics` (MIT). Later parts: measure only through `features/metrics`, with a label from its list; add a machine's figure as a collector that finds its own subject.
+
+### Forge 72d-2: the host mails when Axiom is down (2026-12-22)
+
+`features/controlplane/watch` (checks, mail, state), the entity type `monContact` in the `infrastructure` app and in every host's desired state, `axiomd host --watch`, `cli infra contacts` ([Monitoring.md](../Monitoring.md)). `axiomd host` no longer exits while NATS is away at its start. Later parts: 72d-1 adds its fields to `monContact` rather than a second list of people.
+
+## Forge 23d-7c: backups as records
+
+Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copies in a second region*). A host's daemon reports its backups and their settings in its facts, and the control plane keeps them as `infraBackup` and `infraBackupSettings` records of the `infrastructure` app. A run's events are kept on the host until NATS takes them, so a script may stop NATS; a request that reaches a starting daemon twice runs once. `infra.compute@1` has `storage.setCopies` (Azure). The icon `backup` is in the icon map.

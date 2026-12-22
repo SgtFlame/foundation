@@ -1,0 +1,50 @@
+{
+  "name": "infra_compute_storage_setCopies",
+  "title": "Set where backup storage is copied",
+  "description": "Turns the copy of a storage account in a second, distant region on or off, such as the account the deployment's backups go to. Setting what it already is changes nothing. notSupported from providers that keep no storage accounts.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "account": {
+        "type": "string",
+        "description": "The storage account's name"
+      },
+      "secondRegion": {
+        "type": "boolean",
+        "description": "Whether a copy is kept in a second region"
+      }
+    },
+    "required": [
+      "account",
+      "secondRegion"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "properties": {
+      "account": {
+        "type": "string",
+        "description": "The storage account's name"
+      },
+      "secondRegion": {
+        "type": "boolean",
+        "description": "Whether a copy is kept in a second region now"
+      },
+      "copies": {
+        "type": "string",
+        "description": "The provider's name for its redundancy, such as Standard_GRS"
+      }
+    },
+    "required": [
+      "account",
+      "secondRegion"
+    ]
+  },
+  "annotations": {
+    "title": "Set where backup storage is copied",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  }
+}

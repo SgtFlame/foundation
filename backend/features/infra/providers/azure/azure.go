@@ -42,6 +42,7 @@ const (
 	groupsVersion  = "2021-04-01"
 	computeVersion = "2024-03-01"
 	networkVersion = "2023-09-01"
+	storageVersion = "2023-05-01"
 	skusVersion    = "2021-07-01"
 	subsVersion    = "2022-12-01"
 )
@@ -630,6 +631,53 @@ func portsText(ports []Port) string {
 		out[i] = strconv.Itoa(p.Number) + "/" + strings.ToLower(p.Protocol)
 	}
 	return strings.Join(out, ",")
+}
+
+var accountRE = regexp.MustCompile(`^[a-z0-9]{3,24}$`)
+
+// secondRegion are the storage redundancies without a copy in the paired
+// region and the same with one.
+var secondRegion = map[string]string{"Standard_LRS": "Standard_GRS", "Standard_ZRS": "Standard_GZRS"}
+
+// SetCopies turns the copy of a storage account of the deployment's core
+// group (forge's bootstrap makes it for backups, forge 23d-7a) in Azure's
+// paired region on or off (storage.setCopies, forge 23d-7c), keeping how
+// it is copied within its own.
+func (b *Backend) SetCopies(ctx context.Context, account string, second bool) (providers.StorageCopies, error) {
+	if !accountRE.MatchString(account) {
+		return providers.StorageCopies{}, connectors.Errorf(connectors.CodeInvalid, "%q is not a storage account's name", account)
+	}
+	path := b.sub() + "/resourceGroups/" + url.PathEscape(GroupName(b.st.ResourceGroupPrefix, GroupCore, b.st.Location)) + "/providers/Microsoft.Storage/storageAccounts/" + account
+	var v struct {
+		SKU struct {
+			Name string `json:"name"`
+		} `json:"sku"`
+	}
+	if _, err := b.do(ctx, http.MethodGet, path, storageVersion, nil, nil, &v); err != nil {
+		return providers.StorageCopies{}, err
+	}
+	// The same storage with or without the second region; RA- accounts,
+	// whose copy can be read, have one
+	want, have := "", strings.Replace(v.SKU.Name, "Standard_RA", "Standard_", 1)
+	for near, far := range secondRegion {
+		switch {
+		case have == near && second:
+			want = far
+		case have == far && !second:
+			want = near
+		case have == near || have == far:
+			want = v.SKU.Name
+		}
+	}
+	if want == "" {
+		return providers.StorageCopies{}, connectors.Errorf(connectors.CodeNotSupported, "%s storage has no copy in a second region to turn on or off", v.SKU.Name)
+	}
+	if want != v.SKU.Name {
+		if _, err := b.do(ctx, http.MethodPatch, path, storageVersion, nil, map[string]any{"sku": map[string]any{"name": want}}, nil); err != nil {
+			return providers.StorageCopies{}, err
+		}
+	}
+	return providers.StorageCopies{Account: account, SecondRegion: second, Copies: want}, nil
 }
 
 // SetPorts changes an existing host's inbound ports (host.setPorts, forge

@@ -56,7 +56,7 @@ func TestMonitor(t *testing.T) {
 			time.Sleep(200 * time.Millisecond)
 		}
 		ctx, stop := context.WithCancel(context.Background())
-		wait, err := monitor(ctx, c, m)
+		wait, err := monitor(ctx, c, m.Collect)
 		if err != nil {
 			t.Fatal(err)
 		}

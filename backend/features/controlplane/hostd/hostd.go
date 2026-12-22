@@ -17,6 +17,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/daemon"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/lxd"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/watch"
 	"github.com/SgtFlame/foundation/backend/features/logging"
 )
 
@@ -29,6 +30,8 @@ const KeyID = "user.axiom.id"
 type Desired struct {
 	Instances []Instance         `json:"instances"`
 	Profiles  map[string]Profile `json:"profiles"`
+	// Contacts are who is mailed when something here is down (forge 72d-2).
+	Contacts []watch.Contact `json:"contacts"`
 }
 
 // Instance is an instance placed on the host.
@@ -68,7 +71,11 @@ type Host struct {
 	File func(token string) (daemon.EnrollFile, error)
 	// KVM tells whether virtual machines can run (/dev/kvm opens).
 	KVM func() bool
-	mu  sync.Mutex
+	// Watch mails the desired state's contacts when what the host runs is
+	// down (forge 72d-2); nil on a host with nothing to watch.
+	Watch   *watch.Watcher
+	backups daemon.Backups
+	mu      sync.Mutex
 }
 
 // New makes a host daemon for the config, with its LXD at socket ("" finds it).
@@ -122,6 +129,12 @@ func (h *Host) kvm() bool {
 // Facts adds lxd and capabilities to the host's own.
 func (h *Host) Facts(ctx context.Context) map[string]any {
 	f := daemon.HostFacts(ctx)
+	if b := h.backups.Facts(ctx); b != nil {
+		f["backup"] = b // forge 23d-7c
+	}
+	if h.Watch != nil {
+		f["alerts"] = h.Watch.Report()
+	}
 	s, err := h.LXD.Server(ctx)
 	if err != nil {
 		f["lxd"] = map[string]any{"error": err.Error()}
@@ -225,6 +238,9 @@ func (h *Host) Reconcile(ctx context.Context, raw json.RawMessage) error {
 	var want Desired
 	if err := json.Unmarshal(raw, &want); err != nil {
 		return log.Wrap(err)
+	}
+	if h.Watch != nil {
+		h.Watch.SetContacts(want.Contacts) // before anything LXD may refuse
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()

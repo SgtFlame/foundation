@@ -1,0 +1,30 @@
+{
+  "id": "infraBackupSettings",
+  "owner": "app:infrastructure",
+  "name": "Backup settings",
+  "description": "When a host's backups are taken and how long they are kept (forge 23d-7c); its id is the host's. Made from what the host uses when it first reports its backups. Saving changes nothing by itself: a run of the built-in script backup-settings takes them to the host, which reports them back in applied.",
+  "titleField": "name",
+  "fields": [
+    {"id": "name", "name": "Name", "type": "text", "description": "The host's name", "required": true},
+    {"id": "host", "name": "Host", "type": "relation", "description": "The host whose backups these are", "required": true, "relation": {"entity": "infraHost"}},
+    {"id": "every", "name": "When", "type": "enum", "description": "How often a backup is taken; custom is a timer set by hand on the host", "options": [
+      {"id": "3h", "name": "Every 3 hours"}, {"id": "6h", "name": "Every 6 hours"}, {"id": "12h", "name": "Every 12 hours"},
+      {"id": "nightly", "name": "Nightly"}, {"id": "custom", "name": "Set on the host"}], "default": "6h"},
+    {"id": "at", "name": "Nightly at (HH:MM)", "type": "text", "description": "The time of a nightly backup, HH:MM"},
+    {"id": "zone", "name": "Nightly time zone", "type": "text", "description": "The nightly time's zone, such as America/Chicago"},
+    {"id": "beforeDeploy", "name": "Also before each deploy", "type": "bool", "description": "A backup is taken before another version is installed"},
+    {"id": "keepAllDays", "name": "Keep every backup for (days)", "type": "number", "description": "Days every backup is kept"},
+    {"id": "keepDailyDays", "name": "Then one a day for (days)", "type": "number", "description": "Days the last of each day is kept"},
+    {"id": "keepWeeklyWeeks", "name": "Then one a week for (weeks)", "type": "number", "description": "Weeks the last of each week is kept"},
+    {"id": "pauseLimitSeconds", "name": "Give up a pause after (seconds)", "type": "number", "description": "Seconds Axiom may be paused before the backup is given up"},
+    {"id": "noticeMinutes", "name": "Tell people beforehand (minutes)", "type": "number", "description": "Minutes everyone with Axiom open is told before a planned pause; 0 tells them without waiting"},
+    {"id": "secondRegion", "name": "Keep a copy in a second region", "type": "bool", "description": "Azure keeps a copy of the backup storage in the paired region"},
+    {"id": "drillMonths", "name": "Restore drill every (months)", "type": "number", "description": "Months between restore drills, for the operations calendar"},
+    {"id": "applied", "name": "On the host", "type": "json", "description": "Reported: the settings the host uses, by the same names"},
+    {"id": "appliedAt", "name": "Taken by the host", "type": "dateTime", "description": "Reported: when the host's settings last changed"},
+    {"id": "nextAt", "name": "Next backup", "type": "dateTime", "description": "Reported: when the host's timer takes the next one"},
+    {"id": "account", "name": "Storage account", "type": "text", "description": "Reported: the storage account the backups are in"},
+    {"id": "copies", "name": "Copies", "type": "text", "description": "Reported: the storage account's redundancy as its provider last answered, such as Standard_GRS"}
+  ],
+  "indexes": []
+}
