@@ -255,6 +255,9 @@ func (d Deps) contactOf(args features.ServiceArgs, post Post, who Poster, user u
 		found := d.contacts(args, who.Email)
 		// The ones the caller may log on, when there are several
 		if len(found) > 1 {
+			if !slices.ContainsFunc(found, func(r data.Record) bool { return d.may(args, "update", crmapp.EntityContact, r) }) {
+				return nil, refuse(args, http.StatusForbidden, "access_denied", "their contacts are your colleagues'; ask one of them to add this")
+			}
 			found = slices.DeleteFunc(found, func(r data.Record) bool { return !d.may(args, "update", crmapp.EntityContact, r) })
 		}
 		if len(found) > 1 {
@@ -268,9 +271,6 @@ func (d Deps) contactOf(args features.ServiceArgs, post Post, who Poster, user u
 	if r, fail := one(); r != nil || fail != nil {
 		return r, fail
 	}
-	if len(d.contacts(args, who.Email)) > 0 {
-		return nil, refuse(args, http.StatusForbidden, "access_denied", "their contacts are your colleagues'; ask one of them to add this")
-	}
 	if name = strings.TrimSpace(name); name == "" {
 		name = who.Name
 	}
@@ -282,7 +282,14 @@ func (d Deps) contactOf(args features.ServiceArgs, post Post, who Poster, user u
 		source += " in " + sp
 	}
 	key := "fbc" + id(user)
-	for n := 2; n < 20 && d.read(args, crmapp.EntityContact, key) != nil; n++ {
+	for n := 2; n < 20; n++ {
+		had := d.read(args, crmapp.EntityContact, key)
+		if had == nil {
+			break
+		}
+		if strings.EqualFold(str(had["email"]), who.Email) {
+			return had, nil // made by a press at the same moment, since the look above
+		}
 		key = "fbc" + id(user) + "-" + strconv.Itoa(n) // made before, and given another address since
 	}
 	fail := d.send(args, "record.create", key, map[string]any{"entity": crmapp.EntityContact, "values": map[string]any{

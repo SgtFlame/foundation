@@ -1,0 +1,1209 @@
+{
+  "id": "nexus-triageRun",
+  "name": "Triage a message",
+  "description": "Reads one message as its space's triage agent (forge 68n-3), a job as the app: gathers the space's feedback board (nexusFeedbackItem, done tasks too) and the earlier posts that look like it, in the channels everyone of the space is in, or in its own, runs nexus-feedbackTriage as the agent, which holds no role and is offered no tools, keeps only what it was given and of what it may say, and writes the proposal (triage.propose). A new topic that is a task or has a proposal already is left alone; a check asked for (run) is made again. A model that fails is tried again later.",
+  "kind": "server.action",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "message",
+            "name": "message",
+            "type": "string",
+            "description": "The message to read"
+          },
+          {
+            "id": "run",
+            "name": "run",
+            "type": "string",
+            "description": "The check asked for; empty for a new topic's own"
+          }
+        ]
+      }
+    },
+    {
+      "id": "mid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "(message ?? \"\") == \"\" ? \"none\" : message"
+      }
+    },
+    {
+      "id": "msg",
+      "type": "records.get",
+      "title": "The message",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "had",
+      "type": "records.get",
+      "title": "Its proposal so far",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusTriage"
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(msg?.channel ?? \"\") == \"\" ? \"none\" : string(msg.channel)"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "sid",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(chan?.space ?? \"\") == \"\" ? \"none\" : string(chan.space)"
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {triageSpace: sid}, limit: 1}"
+      }
+    },
+    {
+      "id": "agents",
+      "type": "records.query",
+      "title": "The space's triage agent",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "let a = first(agents ?? []); msg != nil \u0026\u0026 !(msg.deleted ?? false) \u0026\u0026 a != nil \u0026\u0026 (a.enabled ?? true) \u0026\u0026 ((run ?? \"\") != \"\" ? string(had?.run ?? \"\") == run \u0026\u0026 string(had?.state ?? \"\") == \"checking\" : had == nil \u0026\u0026 msg.feedback == nil)"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 3060,
+        "y": 0
+      }
+    },
+    {
+      "id": "skipped",
+      "type": "flow.return",
+      "position": {
+        "x": 3400,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "skippedStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"skipped\""
+      }
+    },
+    {
+      "id": "sq",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {space: sid}, limit: 200}"
+      }
+    },
+    {
+      "id": "channels",
+      "type": "records.query",
+      "title": "The space's channels",
+      "position": {
+        "x": 2380,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "bq",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {space: sid}, limit: 500}"
+      }
+    },
+    {
+      "id": "items",
+      "type": "records.query",
+      "title": "The feedback board's tasks",
+      "position": {
+        "x": 2380,
+        "y": 400
+      },
+      "config": {
+        "entity": "nexusFeedbackItem"
+      }
+    },
+    {
+      "id": "lq",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {space: sid}, limit: 1000}"
+      }
+    },
+    {
+      "id": "links",
+      "type": "records.query",
+      "title": "What earlier posts became",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "entity": "nexusFeedback"
+      }
+    },
+    {
+      "id": "words",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "let body = string(msg?.text ?? \"\") != \"\" ? string(msg.text) : string(msg?.bodyText ?? \"\"); trim(string(msg?.subject ?? \"\") + \" \" + (len(body) \u003e 300 ? body[:300] : body))"
+      }
+    },
+    {
+      "id": "found",
+      "type": "records.search",
+      "title": "Posts that look like it",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusMessage",
+        "limit": 60,
+        "lexicalSemantic": 2
+      }
+    },
+    {
+      "id": "seen",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "let open = map(filter(channels ?? [], !(#.private ?? false) || (#.spaceOpen ?? false) || string(#._id) == cid), string(#._id));\nlet mine = map(filter(links ?? [], string(#.message) == mid), string(#.itemTenant) + \"/\" + string(#.item));\nlet tasks = take(filter(items ?? [], string(#.status ?? \"open\") != \"closed\" \u0026\u0026 !(string(#.tenant) + \"/\" + string(#.item) in mine)), 400);\nlet topics = take(filter(found ?? [], string(#._id) != mid \u0026\u0026 string(#.channel ?? \"\") in open \u0026\u0026 string(#.parent ?? \"\") == \"\" \u0026\u0026 string(#.agent ?? \"\") == \"\" \u0026\u0026 !(#.deleted ?? false) \u0026\u0026 !(#.draft ?? false) \u0026\u0026 !(#.proposed ?? false)), 20);\n{tasks: map(0..len(tasks) - 1, ({ref: \"T\" + string(# + 1), r: tasks[#]})),\n topics: map(0..len(topics) - 1, ({ref: \"P\" + string(# + 1), r: topics[#], title: string(topics[#].subject ?? \"\") != \"\" ? string(topics[#].subject) : (let t = split(trim(string(topics[#].text ?? \"\")), \"\\n\")[0]; len(t) \u003e 100 ? t[:100] + \"…\" : t)}))}"
+      }
+    },
+    {
+      "id": "post",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "let body = string(msg?.text ?? \"\") != \"\" ? string(msg.text) : string(msg?.bodyText ?? \"\"); {subject: string(msg?.subject ?? \"\"), text: len(body) \u003e 6000 ? body[:6000] + \"…\" : body, tags: msg?.tags ?? []}"
+      }
+    },
+    {
+      "id": "board",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(seen.tasks, ({ref: #.ref, title: string(#.r.title ?? \"\"), kind: string(#.r.kind ?? \"\"), status: string(#.r.status ?? \"open\")}))"
+      }
+    },
+    {
+      "id": "before",
+      "type": "data.expression",
+      "position": {
+        "x": 3060,
+        "y": 400
+      },
+      "config": {
+        "type": "json",
+        "expr": "map(seen.topics, ({ref: #.ref, title: #.title, text: (let t = string(#.r.text ?? \"\") != \"\" ? string(#.r.text) : string(#.r.bodyText ?? \"\"); len(t) \u003e 500 ? t[:500] + \"…\" : t)}))"
+      }
+    },
+    {
+      "id": "aid",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(first(agents ?? [])?._id ?? \"none\")"
+      }
+    },
+    {
+      "id": "about",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(first(agents ?? [])?.instructions ?? \"\")"
+      }
+    },
+    {
+      "id": "level",
+      "type": "data.expression",
+      "position": {
+        "x": 2720,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(first(agents ?? [])?.level ?? \"standard\")"
+      }
+    },
+    {
+      "id": "triage",
+      "type": "flow.callGraph",
+      "title": "The agent, as the agent",
+      "position": {
+        "x": 3400,
+        "y": 200
+      },
+      "config": {
+        "graph": "nexus-feedbackTriage",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "instructions",
+            "name": "instructions",
+            "type": "string",
+            "description": "What this space's agent should also know"
+          },
+          {
+            "id": "level",
+            "name": "level",
+            "type": "string",
+            "description": "The chat level it runs at"
+          },
+          {
+            "id": "post",
+            "name": "post",
+            "type": "json",
+            "description": "The post: {subject, text, tags}"
+          },
+          {
+            "id": "tasks",
+            "name": "tasks",
+            "type": "json",
+            "description": "The board: [{ref, title, kind, status}]"
+          },
+          {
+            "id": "topics",
+            "name": "topics",
+            "type": "json",
+            "description": "Earlier posts: [{ref, title, text}]"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "answer",
+            "name": "answer",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "modelError",
+            "name": "modelError",
+            "type": "string",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = type(answer) == \"map\" ? answer : {};\nlet cut = [string(a.title ?? \"\"), string(a.summary ?? \"\")];\nlet line = trim(split(trim(cut[0]) + \"\\n\", \"\\n\")[0]);\nlet told = trim(join(split(trim(cut[1]), \"\\n\"), \" \"));\nlet refs = concat(map(seen.tasks, #.ref), map(seen.topics, #.ref));\nlet named = filter(type(a.duplicates) == \"array\" ? a.duplicates : [], type(#) == \"map\" \u0026\u0026 string(#.ref ?? \"\") in refs);\nlet ms = map(named, (let d = #; let r = string(d.ref);\n  let t = first(filter(seen.tasks, #.ref == r)); let p = first(filter(seen.topics, #.ref == r));\n  let l = p == nil ? nil : first(filter(links ?? [], string(#.message) == string(p.r._id) \u0026\u0026 string(#.status ?? \"open\") != \"closed\"));\n  let w = trim(join(split(string(d.why ?? \"\"), \"\\n\"), \" \")); let why = len(w) \u003e 240 ? w[:240] + \"…\" : w; let same = d.same == true;\n  t != nil ? {where: \"task\", id: string(t.r.item), tenant: string(t.r.tenant), title: string(t.r.title ?? \"\"), ref: string(t.r.ref ?? \"\"), status: string(t.r.status ?? \"open\"), via: \"\", same: same, why: why}\n  : l != nil ? {where: \"task\", id: string(l.item), tenant: string(l.itemTenant), title: string(l.title ?? \"\"), ref: string(l.ref ?? \"\"), status: string(l.status ?? \"open\"), via: p.title, same: same, why: why}\n  : {where: \"topic\", id: string(p.r._id), channel: string(p.r.channel), title: p.title, same: same, why: why}));\nlet ks = map(ms, #.where + \"/\" + string(#.tenant ?? \"\") + \"/\" + #.id);\nlet once = filter(0..len(ms) - 1, (let i = #; findIndex(ks, # == ks[i]) == i));\n{space: sid, channel: cid, agent: aid, run: run ?? \"\", title: line == \"\" ? string(msg?.subject ?? \"\") : len(line) \u003e 120 ? line[:120] + \"…\" : line, kind: string(a.kind ?? \"\") in [\"bug\", \"idea\", \"question\"] ? string(a.kind) : \"\",\n priority: string(a.priority ?? \"\") in [\"low\", \"medium\", \"high\", \"urgent\"] ? string(a.priority) : \"\", summary: len(told) \u003e 300 ? told[:300] + \"…\" : told, duplicates: take(map(once, ms[#]), 3)}"
+      }
+    },
+    {
+      "id": "fine",
+      "type": "data.expression",
+      "position": {
+        "x": 4080,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "(modelError ?? \"\") == \"\" \u0026\u0026 args.title != \"\""
+      }
+    },
+    {
+      "id": "ifFine",
+      "type": "flow.branch",
+      "position": {
+        "x": 4420,
+        "y": 0
+      }
+    },
+    {
+      "id": "keep",
+      "type": "live.sendCommand",
+      "title": "Keep the proposal",
+      "position": {
+        "x": 4760,
+        "y": 0
+      },
+      "config": {
+        "command": "nexus.triage.propose"
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 5100,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "doneStatus",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"proposed\""
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 3740,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "(modelError ?? \"\") != \"\" ? modelError : \"the model gave no title\""
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "title": "Try again later",
+      "position": {
+        "x": 4760,
+        "y": 200
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "broke",
+      "type": "jobs.fail",
+      "title": "The run failed",
+      "position": {
+        "x": 3740,
+        "y": 400
+      },
+      "config": {
+        "retryable": true
+      }
+    },
+    {
+      "id": "refused",
+      "type": "jobs.fail",
+      "title": "The proposal was refused",
+      "position": {
+        "x": 5100,
+        "y": 200
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "message"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "had",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "sid",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "aq",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "agents"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "run"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "run"
+      }
+    },
+    {
+      "from": {
+        "node": "had",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "had"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skippedStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipped",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "sq",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "sq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "channels",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bq",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "bq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "items",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "lq",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "lq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "links",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "words",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "words",
+        "pin": "value"
+      },
+      "to": {
+        "node": "found",
+        "pin": "text"
+      }
+    },
+    {
+      "from": {
+        "node": "channels",
+        "pin": "records"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "channels"
+      }
+    },
+    {
+      "from": {
+        "node": "items",
+        "pin": "records"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "items"
+      }
+    },
+    {
+      "from": {
+        "node": "links",
+        "pin": "records"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "links"
+      }
+    },
+    {
+      "from": {
+        "node": "found",
+        "pin": "records"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "found"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "seen",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "post",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "value"
+      },
+      "to": {
+        "node": "board",
+        "pin": "seen"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "value"
+      },
+      "to": {
+        "node": "before",
+        "pin": "seen"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "aid",
+        "pin": "agents"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "about",
+        "pin": "agents"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "level",
+        "pin": "agents"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "asAgent"
+      }
+    },
+    {
+      "from": {
+        "node": "about",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "instructions"
+      }
+    },
+    {
+      "from": {
+        "node": "level",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "level"
+      }
+    },
+    {
+      "from": {
+        "node": "post",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "post"
+      }
+    },
+    {
+      "from": {
+        "node": "board",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "tasks"
+      }
+    },
+    {
+      "from": {
+        "node": "before",
+        "pin": "value"
+      },
+      "to": {
+        "node": "triage",
+        "pin": "topics"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "answer"
+      },
+      "to": {
+        "node": "args",
+        "pin": "answer"
+      }
+    },
+    {
+      "from": {
+        "node": "seen",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "seen"
+      }
+    },
+    {
+      "from": {
+        "node": "links",
+        "pin": "records"
+      },
+      "to": {
+        "node": "args",
+        "pin": "links"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "args",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "sid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "sid"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "cid"
+      }
+    },
+    {
+      "from": {
+        "node": "aid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "args",
+        "pin": "aid"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "run"
+      },
+      "to": {
+        "node": "args",
+        "pin": "run"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "modelError"
+      },
+      "to": {
+        "node": "fine",
+        "pin": "modelError"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fine",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifFine",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "fine",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifFine",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFine",
+        "pin": "true"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "doneStatus",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "modelError"
+      },
+      "to": {
+        "node": "why",
+        "pin": "modelError"
+      }
+    },
+    {
+      "from": {
+        "node": "ifFine",
+        "pin": "false"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "broke",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "triage",
+        "pin": "error"
+      },
+      "to": {
+        "node": "broke",
+        "pin": "message"
+      }
+    }
+  ]
+}

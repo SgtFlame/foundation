@@ -75,6 +75,7 @@ const (
 	EntityCardPress     = "nexusCardPress"     // forge 66c-4: a linked person's press of such a card's button
 	EntityFeedback      = "nexusFeedback"      // forge 68n-1: a message and the piece of work it became
 	EntityFeedbackBoard = "nexusFeedbackBoard" // forge 68n-1: the Tasks project a space's feedback goes to
+	EntityTriage        = "nexusTriage"        // forge 68n-3: what a space's triage agent proposes for a message
 	EntityFeedbackItem  = "nexusFeedbackItem"  // forge 68n-1: a task on a space's feedback board, as its moderators see it
 )
 

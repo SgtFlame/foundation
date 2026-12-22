@@ -93,6 +93,7 @@ export function ChipsInput(p: RendererProps) {
 
   function commit(next: string[]) {
     setValues(next)
+    p.setLocal('value', next)
     p.emit('change', { value: next })
   }
 
