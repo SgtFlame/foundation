@@ -2346,3 +2346,7 @@ A planned pause of the whole server is announced by its host's `axiomd` (`axiomd
 ### Forge 72d-2: the host mails when Axiom is down (2026-12-22)
 
 `features/controlplane/watch` (checks, mail, state), the entity type `monContact` in the `infrastructure` app and in every host's desired state, `axiomd host --watch`, `cli infra contacts` ([Monitoring.md](../Monitoring.md)). `axiomd host` no longer exits while NATS is away at its start. Later parts: 72d-1 adds its fields to `monContact` rather than a second list of people.
+
+## Forge 23d-7c: backups as records
+
+Built 2026-12-22 (`ControlPlane.md` › *Backups*, `Infrastructure.md` › *Copies in a second region*). A host's daemon reports its backups and their settings in its facts, and the control plane keeps them as `infraBackup` and `infraBackupSettings` records of the `infrastructure` app. A run's events are kept on the host until NATS takes them, so a script may stop NATS; a request that reaches a starting daemon twice runs once. `infra.compute@1` has `storage.setCopies` (Azure). The icon `backup` is in the icon map.
