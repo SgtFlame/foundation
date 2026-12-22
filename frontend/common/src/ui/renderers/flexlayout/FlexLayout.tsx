@@ -12,6 +12,7 @@ import { Config } from '../../../services/Config.ts'
 import { configStore, useSetting } from '../../../settings/configStore.ts'
 import { log } from '../../../logging/index.ts'
 import type { RendererProps } from '../../points.ts'
+import { stackOf } from './stacked.ts'
 
 const logger = log.In('ui').Tags('layout')
 
@@ -68,38 +69,29 @@ async function save(id: string, model: Model) {
   }
 }
 
-// tabsOf are a layout's tabs in reading order, with their names.
-function tabsOf(row: unknown): { id: string; name: string }[] {
-  const out: { id: string; name: string }[] = []
-  const walk = (n: { type?: string; id?: string; name?: string; children?: unknown[] }) => {
-    if (n.type === 'tab' && n.id) out.push({ id: n.id, name: n.name ?? n.id })
-    for (const c of n.children ?? []) walk(c as never)
-  }
-  walk(row as never)
-  return out
-}
-
-// A phone stacks a layout's panes as tabs, one shown at a time (forge 87a-2)
+// A phone stacks a layout's panes as tabs, one shown at a time (forge
+// 87a-2); a single pane has no tab strip (forge 68w-2)
 function StackedTabs(p: RendererProps) {
   const layout = p.props.layout as LayoutProp | undefined
-  const tabs = tabsOf(layout?.row ?? {})
   // the right-most tab set's choice: what a page opens beside its main
   // content (a channel's thread) comes on top on a phone (forge 68g-3)
   const fromServer = selectedTabs(layout?.row ?? {}).at(-1)
   const [own, setOwn] = useState<string | undefined>(fromServer)
   useEffect(() => setOwn(fromServer), [fromServer])
-  const shown = tabs.some((t) => t.id === own) ? own! : tabs[0]?.id
+  const { tabs, shown, strip } = stackOf(layout?.row ?? {}, own)
   return (
     <Box data-compact="layout" sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 240 }}>
-      <Tabs value={shown ?? false} variant="scrollable" scrollButtons="auto" sx={{ borderBottom: 1, borderColor: 'divider', flex: '0 0 auto' }}
-        onChange={(_, id: string) => {
-          setOwn(id)
-          p.emit('select', { id })
-        }}>
-        {tabs.map((t) => (
-          <Tab key={t.id} value={t.id} label={t.name} sx={{ minHeight: 44 }} />
-        ))}
-      </Tabs>
+      {strip && (
+        <Tabs value={shown ?? false} variant="scrollable" scrollButtons="auto" sx={{ borderBottom: 1, borderColor: 'divider', flex: '0 0 auto' }}
+          onChange={(_, id: string) => {
+            setOwn(id)
+            p.emit('select', { id })
+          }}>
+          {tabs.map((t) => (
+            <Tab key={t.id} value={t.id} label={t.name} sx={{ minHeight: 44 }} />
+          ))}
+        </Tabs>
+      )}
       <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
         <Suspense fallback={null}>{shown ? p.renderChild(shown) : null}</Suspense>
       </Box>

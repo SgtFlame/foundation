@@ -706,3 +706,12 @@ Five primitives for pages that watch something, in `backend/features/ui/componen
 - `mui.grid` takes `minWidth` (as many columns as fit, for a row of cards that must work on a phone), and a `mui.table` column `align`.
 - A `workbench:logs/…` link opens the Log Explorer on a query and a stretch of time.
 - Nothing is drawn while its tab is hidden or it is scrolled out of sight. Give a new piece of this look its colours and glow from `neon/look.ts`, never its own.
+
+## Changed in forge 68w-2: a page on a small screen
+
+- **`mui.actions`** holds the buttons for what can be done with a thing (a message, a page's header) as its children, and the most used ones in its `quick` slot. On a tablet or desktop they are a row; on a phone they are behind one ⋮ (named by `title`) that opens them as a sheet from the bottom, `quick` in a row on top, any press closing it. The buttons are the same nodes either way, so an action added to one is on both. `corner` puts the ⋮ in the bottom right corner of the virtual list row it is in, taking no line of its own: leave the row 36 px on the right (`pr: 4.5`) and the list a `rowHeight` of at least 44.
+- **`mui.text`** takes `oneLine`: one line ending in `…`, a press showing the whole text and another folding it.
+- **`mui.drawer`** takes `beside`: a panel beside the page on a desktop, a page of its own over it on a phone.
+- **`layout.flex`** on a phone draws its tab strip only when there are two tabs or more (`renderers/flexlayout/stacked.ts`).
+
+A page asks which screen it is on with `client.formFactor` (87a); prefer these, which decide for themselves, to two trees under a `when`.

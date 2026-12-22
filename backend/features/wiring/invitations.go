@@ -54,6 +54,9 @@ func init() {
 					case <-ctx.Done():
 						return
 					case <-tick.C:
+						if env.Work.Held() {
+							continue
+						}
 						resp := Invitations().Sweep(invitationservice.SweepArgs{ServiceArgs: foundation.ServiceArgs{Ctx: ctx, Principal: foundation.ServicePrincipal(foundation.LocalTenantID)}})
 						if resp.Common.Code >= 300 && ctx.Err() == nil {
 							logging.In("identity").Tags("invitation").Warn(ctx, "cannot take up the invitations' setups: %s", resp.Common.Message)
