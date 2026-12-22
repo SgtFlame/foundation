@@ -203,3 +203,23 @@ A **managed Volume** is a Volume only a deploy writes, at `<tenant root>/managed
 - **Global managed Volumes** are read by every member of every tenant (`volumeservice.MayReadGlobal`: users, agents, apps and service principals; never guests, anonymous visitors or submitters), with no grant: `Check` and `May` allow `read` in one. Other tenants name their files by the same path as the global tenant, `managed/<name>/…`, and `volumeservice.Locate(base, principal, path)` finds the root holding it (the caller's own, unless that holds no such Volume and the global tenant holds a global one). So `kb.read` reads them, collaboration rooms open them read only for any member (`volumeservice.GlobalFile` lets them join the one room), the `library` retrieval source searches the global tenant's store narrowed to them beside the caller's own (taking the two rankings in turn; a filter's `VolumeIDs` and `ExceptVolumeIDs` apply), and `kb.volumes` lists them after the caller's own with `global: true`, named by title, so a workspace can leave one out. A guest reads one only through a Nexus space that attaches it (68s-2's voucher).
 - **The first** is forge's documentation, the *Axiom Documentation* (`axiom-docs`, class `public`), deployed by `forge docs deploy` from an allow list in forge.
 - Tests: `volumeservice/impl` `TestDeployManagedVolume`, `index/source` `TestGlobalVolumesSearched`, `collabservice/impl` `TestGlobalVolumeRooms`.
+
+## Built in forge 88g: inviting people to a tenant of their own
+Administration › Users has **Invite someone** and an **Invitations** tab for who holds `user.invite`, `tenant.create` and `appCatalog.offer` on `app` (today a *Super Administrator*). Not in single-user mode (409 `no_accounts`), which a first invited person would end.
+
+**Creating** (`invitationservice.Create`) makes, in one transaction in the application database, the tenant, the person (or finds them by email), their membership and *Owner* grant, and an `Invitation` with its `Plan {install, offer, pins}`. A person made for it has the password hash `!invited` (`identity.NoPasswordInvited`), as a guest has `!guest`: neither signs in with a password (`identity.HasPassword`).
+
+**Setting up** runs in the background, in whichever process takes the row's lease (5 minutes, renewed at each step); every process sweeps for due ones each 20 s. The applications are offered as the inviter and installed as the person, so they get each application's installer role; the pins become favorites of their *Default* workspace; last the link is mailed by the deployment's sender (`identity.mail`). A failure is tried again after 5, 15, 45 and 120 s, then waits for *Try again*. An install that fails is first tried again at once (`wiring.installApp`), because the server seeds its library applications in a new tenant at the same time.
+
+**The link** is `<workbench>/invite#<token>`. The token is the invitation's id and an HMAC by the session signer over the id and the row's nonce, so it is stored nowhere. It lasts 14 days, `Send` starts them again, and it is accepted once. A person with a password accepts with it and the link alone never opens their account; anyone else chooses a username and password. Copying the link of someone who was a guest already also needs `user.update`, since it sets their password. The public `look` and `accept` answer 403 `wrong_host` on a guest host.
+
+**Cancelling** ends the link and deletes the tenant unless someone else is in it, and disables an account made for the invitation and never used; inviting them again enables it.
+
+| Route (`/api/v1/identity/…`) | Operation |
+|---|---|
+| `POST invitations/options`, `create`, `list`, `link`, `send`, `retry`, `cancel` | the inviter's |
+| `POST invitation/look`, `invitation/accept` | public, by token; `accept` sets the session cookies |
+
+**Presets** are contributed on the point `identity.invitePreset` (`invitationservice.Preset {ID, Title, Description, Install, Offer, Pins, FirstStep}`); applications the deployment lacks are left out. Foundation has none of its own.
+
+In the browser: `services/Invitations.ts`, `editors/users/InviteDialog.tsx` and `InvitationsTab.tsx`, with the plan's rules in `invitePlan.ts`, and `pages/Invite.tsx`, which an app routes at `/invite`.

@@ -90,6 +90,17 @@
       }
     },
     {
+      "id": "bodyPlain",
+      "type": "text.plain",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "max": 140
+      }
+    },
+    {
       "id": "link",
       "type": "data.expression",
       "position": {
@@ -179,6 +190,16 @@
     },
     {
       "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bodyPlain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
         "node": "plan",
         "pin": "value"
       },
@@ -249,8 +270,8 @@
     },
     {
       "from": {
-        "node": "body",
-        "pin": "value"
+        "node": "bodyPlain",
+        "pin": "text"
       },
       "to": {
         "node": "notify",

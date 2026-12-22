@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { createTheme, ThemeProvider } from '@mui/material'
 import Home from '@foundation/common/pages/Home.tsx'
+import Invite from '@foundation/common/pages/Invite.tsx'
 import Login from '@foundation/common/pages/Login.tsx'
 import Workbench from '@foundation/common/pages/workbench/Workbench.tsx'
 import SealedGate from '@foundation/common/session/SealedGate.tsx'
@@ -19,6 +20,7 @@ function App() {
             <Route path="/home" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/setup" element={<Login setup />} />
+            <Route path="/invite" element={<Invite />} />
             <Route
               path="/workbench"
               element={

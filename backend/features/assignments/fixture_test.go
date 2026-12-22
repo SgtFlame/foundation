@@ -176,6 +176,7 @@ func setupWith(t *testing.T, withTasks bool) *fixture {
 		return collabservice.DocumentKind{}, false
 	}))
 	kbnodes.Contribute(reg, func() collabservice.Service { return collab })
+	kbnodes.ContributeVolumes(reg, t.TempDir) // the Nexus app's Readable Volumes (68s-2)
 
 	gdb, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "test.db")))
 	if err != nil {

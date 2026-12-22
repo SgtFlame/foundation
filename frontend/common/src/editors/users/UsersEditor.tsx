@@ -15,23 +15,29 @@ import {
   Select,
   Stack,
   Switch,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   Tooltip,
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
+import PersonAddIcon from '@mui/icons-material/PersonAddAlt'
 import ToolbarAction from '../../components/folders/ToolbarAction.tsx'
 import PersonAccess from '../tenants/groups/PersonAccess.tsx'
 import { Logs, type UserLevel } from '../../services/Logs.ts'
 import { Tenants, type TenantSummary } from '../../services/Tenants.ts'
 import { Users, type UserSummary } from '../../services/Users.ts'
+import { useCan } from '../../session/permissions.ts'
 import { useSession } from '../../session/session.ts'
+import InvitationsTab from './InvitationsTab.tsx'
+import InviteDialog from './InviteDialog.tsx'
 
 interface Draft {
   username: string
@@ -145,7 +151,8 @@ function UserDialog({
 
 // Administration › Users: every user with their flags and tenants, and
 // full logging for one user (debug for 24 hours). Access shows a user's
-// groups and what they can use in each tenant (forge 88d).
+// groups and what they can use in each tenant (forge 88d). Who may invite
+// people to tenants of their own also has the Invitations tab (forge 88g).
 function UsersEditor() {
   const s = useSession()
   const [users, setUsers] = useState<UserSummary[]>([])
@@ -154,6 +161,11 @@ function UsersEditor() {
   const [error, setError] = useState<string>()
   const [editing, setEditing] = useState<UserSummary | 'new'>()
   const [person, setPerson] = useState<UserSummary>()
+  const [tab, setTab] = useState<'users' | 'invitations'>('users')
+  const [inviting, setInviting] = useState(false)
+  const can = useCan()
+  // As the server checks it: an invitation makes a tenant and offers it applications
+  const mayInvite = s.status !== 'singleUser' && can('user.invite', 'app') && can('tenant.create', 'app') && can('appCatalog.offer', 'app')
   const fail = useCallback((err: unknown) => setError((err as Error).message), [])
 
   const load = useCallback(() => {
@@ -179,13 +191,25 @@ function UsersEditor() {
         <ToolbarAction title="New user" onClick={() => setEditing('new')}>
           <AddIcon />
         </ToolbarAction>
+        {mayInvite && (
+          <Button size="small" startIcon={<PersonAddIcon />} onClick={() => setInviting(true)}>
+            Invite someone
+          </Button>
+        )}
+        {mayInvite && (
+          <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ minHeight: 0, ml: 'auto', '& .MuiTab-root': { minHeight: 0, py: 1 } }}>
+            <Tab value="users" label="Users" />
+            <Tab value="invitations" label="Invitations" />
+          </Tabs>
+        )}
       </Stack>
       {error && (
         <Alert severity="error" onClose={() => setError(undefined)} sx={{ m: 1 }}>
           {error}
         </Alert>
       )}
-      <TableContainer sx={{ flex: 1, minHeight: 0 }}>
+      {mayInvite && tab === 'invitations' && <InvitationsTab onChanged={load} />}
+      <TableContainer sx={{ flex: 1, minHeight: 0, display: mayInvite && tab === 'invitations' ? 'none' : undefined }}>
         <Table size="small" stickyHeader aria-label="Users">
           <TableHead>
             <TableRow>
@@ -243,6 +267,16 @@ function UsersEditor() {
           </TableBody>
         </Table>
       </TableContainer>
+      {inviting && (
+        <InviteDialog
+          onClose={() => setInviting(false)}
+          onInvited={() => {
+            setInviting(false)
+            setTab('invitations')
+            load()
+          }}
+        />
+      )}
       {person && (
         <PersonAccess
           person={{ id: person.id, name: person.displayName }}

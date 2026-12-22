@@ -117,7 +117,7 @@ func TestComments(t *testing.T) {
 	}
 
 	// The commenter reaches A1 through A, and assigns it to the member
-	root := ok(commenter, "docs.comment.add", "cm1", map[string]any{"page": a1, "body": "Is this right, @guest?", "anchor": "AAA", "quote": "the fox",
+	root := ok(commenter, "docs.comment.add", "cm1", map[string]any{"page": a1, "body": "Is **this** [right](https://example.com), @guest? [2]", "anchor": "AAA", "quote": "the fox",
 		"mentions": []string{fmt.Sprint(guest)}, "assignee": fmt.Sprint(member)})
 	reply := ok(owner, "docs.comment.add", "cm2", map[string]any{"page": a1, "body": "Yes", "thread": root})
 	if c := s.comment(root); c == nil || fmt.Sprint(c["scope"]) != fmt.Sprint([]string{a1, a}) {
@@ -128,7 +128,7 @@ func TestComments(t *testing.T) {
 	refused(owner, "docs.comment.add", "cm5", map[string]any{"page": b, "body": "elsewhere", "thread": root}, "no thread")
 
 	access, list := s.comments(commenter, a1)
-	if access != "comment" || !slices.Equal(bodies(list), []string{"Is this right, @guest?", "Yes"}) {
+	if access != "comment" || !slices.Equal(bodies(list), []string{"Is **this** [right](https://example.com), @guest? [2]", "Yes"}) {
 		t.Errorf("the commenter sees %q %v", access, bodies(list))
 	}
 	if access, list := s.comments(guest, a1); access != "" || len(list) != 0 {
@@ -147,6 +147,11 @@ func TestComments(t *testing.T) {
 	// The member was told once, the guest mentioned once
 	until(t, "the assignment", func() bool { return slices.Contains(s.notified(member), "A comment was assigned to you") })
 	until(t, "the mention", func() bool { return slices.Contains(s.notified(guest), "You were mentioned in a comment") })
+	raw, _ := json.Marshal(map[string]any{})
+	v, _, _ := s.subs.Once(person(guest), notifications.MineQuery, raw)
+	if b, _ := json.Marshal(v); !strings.Contains(string(b), `"body":"Is this right, @guest?"`) {
+		t.Errorf("the mention's body, in plain text (forge 68w-1): %s", b)
+	}
 	ok(owner, "docs.comment.update", root, map[string]any{"assignee": fmt.Sprint(member)})
 	ok(commenter, "docs.comment.update", root, map[string]any{"body": "Is this right? (edited)", "mentions": []string{fmt.Sprint(guest)}})
 	_ = s.p.Settle(context.Background(), features.LocalTenantID, data.Projector)

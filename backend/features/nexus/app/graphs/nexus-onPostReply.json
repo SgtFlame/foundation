@@ -78,7 +78,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let by = string(record?.author ?? \"\");\nlet isPost = post != nil \u0026\u0026 string(post.subject ?? \"\") != \"\";\nlet follow = concat([string(post?.author ?? \"\")], map(replies ?? [], string(#.author ?? \"\")));\nlet to = filter(uniq(follow), # != \"\" \u0026\u0026 # != by \u0026\u0026 !(# in (record?.mentions ?? [])));\nlet who = string(record?.authorName ?? \"\") != \"\" ? string(record.authorName) : \"Someone\";\nlet text = string(record?.text ?? \"\");\n{to: isPost ? to : [], title: \"New reply to \" + string(post?.subject ?? \"\"), body: len(text) \u003e 140 ? text[:140] + \"…\" : text,\n link: \"workbench:nexusChannel/\" + string(post?.channel ?? \"\") + \"?message=\" + pid, key: \"nexus:\" + pid + \":reply:\" + id}"
+        "expr": "let by = string(record?.author ?? \"\");\nlet isPost = post != nil \u0026\u0026 string(post.subject ?? \"\") != \"\";\nlet follow = concat([string(post?.author ?? \"\")], map(replies ?? [], string(#.author ?? \"\")));\nlet to = filter(uniq(follow), # != \"\" \u0026\u0026 # != by \u0026\u0026 !(# in (record?.mentions ?? [])));\nlet who = string(record?.authorName ?? \"\") != \"\" ? string(record.authorName) : \"Someone\";\nlet text = string(record?.text ?? \"\");\n{to: isPost ? to : [], title: \"New reply to \" + string(post?.subject ?? \"\"), body: text,\n link: \"workbench:nexusChannel/\" + string(post?.channel ?? \"\") + \"?message=\" + pid, key: \"nexus:\" + pid + \":reply:\" + id}"
       }
     },
     {
@@ -135,6 +135,17 @@
       "config": {
         "type": "string",
         "expr": "plan.body"
+      }
+    },
+    {
+      "id": "bodyPlain",
+      "type": "text.plain",
+      "position": {
+        "x": 2040,
+        "y": 600
+      },
+      "config": {
+        "max": 140
       }
     },
     {
@@ -343,6 +354,16 @@
     },
     {
       "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bodyPlain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
         "node": "plan",
         "pin": "value"
       },
@@ -413,8 +434,8 @@
     },
     {
       "from": {
-        "node": "body",
-        "pin": "value"
+        "node": "bodyPlain",
+        "pin": "text"
       },
       "to": {
         "node": "notify",
