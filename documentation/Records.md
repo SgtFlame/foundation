@@ -670,3 +670,7 @@ A `user` field (and `createdBy`) may be named in a query's `expand`, as a relati
 ## Changed in forge 55a
 
 - **Records written only by named commands**: `access.commands` (`records.Access.Commands`) lists the only commands that may create, update or delete a type's records: an installed app's `<appId>.<name>` (its draft run's `draft.<appId>.<name>` too). A write decided for any other command, a plain `record.create` included, is refused with `written_by`; the app's own principal and services are not held to it. A decision knows its command from `live.Decision.Command`. The billing ledger's types use it (`Billing.md`).
+
+## Changed in forge 68v-1: guards on files
+
+`data.GuardFiles(id, FileGuard)` (from a feature's wiring) holds files to a feature's rules wherever they are set or opened: `SetFiles` is asked for each record command that sets files, with those it adds (its refusal is the problem `file_refused`), and `OpenFile` before `recordservice.OpenFile` serves one. Nexus messages are the example. `records/files/kind` tells a file's kind by its first bytes; use it wherever a stranger uploads.

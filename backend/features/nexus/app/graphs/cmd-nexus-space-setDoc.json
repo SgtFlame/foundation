@@ -101,14 +101,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the space",
       "position": {
         "x": 680,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "editDocument"
       }
     },
     {
@@ -120,7 +120,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let title = trim(string(args.title ?? \"\"));\n{problem: seenT == nil ? \"there is no space \" + target : seenT.archived ?? false ? \"the space is gone\" : !(kind == \"user\" \u0026\u0026 (string(seenT?.owner ?? \"\") == me || mod || (!guest \u0026\u0026 (admin || owner)))) ? \"only the space's owner and moderators change its document\" : len(title) \u003e 120 ? \"a title is at most 120 characters\" : \"\",\n set: [{id: target, set: {docTitle: title}}]}\n"
+        "expr": "let title = trim(string(args.title ?? \"\"));\n{problem: seenT == nil ? \"there is no space \" + target : seenT.archived ?? false ? \"the space is gone\" : !(kind == \"user\" \u0026\u0026 (string(seenT?.owner ?? \"\") == me || mod || (!guest \u0026\u0026 (admin || owner)))) ? \"your role in this space does not let you edit its document\" : len(title) \u003e 120 ? \"a title is at most 120 characters\" : \"\",\n set: [{id: target, set: {docTitle: title}}]}\n"
       }
     },
     {
@@ -328,7 +328,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -344,7 +344,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "plan",

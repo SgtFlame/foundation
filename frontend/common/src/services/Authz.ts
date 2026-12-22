@@ -15,6 +15,9 @@ export interface Action {
   title: string
   class: ActionClass
   on: 'app' | 'tenant'
+  // Held only by roles that name it, and given by whoever defines roles
+  // without holding it themselves (Nexus spaces' permissions, forge 68x-1)
+  named?: boolean
 }
 
 export interface ResourceType {

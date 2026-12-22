@@ -43,10 +43,26 @@
         {
           "id": "member",
           "name": "Writer (before forge 68a)"
+        },
+        {
+          "id": "custom",
+          "name": "Custom role"
         }
       ],
       "default": "writer",
-      "description": "Forge 68a-1: viewers read and react but never post; writers post; moderators also add and remove viewers and writers, make channels and moderate; the owner also makes moderators. A guest is at most a moderator. member, from before 68a, counts as writer"
+      "description": "Forge 68a-1: viewers read and react but never post; writers post; moderators also add and remove viewers and writers, make channels and moderate; the owner also makes moderators. A guest is at most a moderator. member, from before 68a, counts as writer. custom (forge 68x-2) names a role of the tenant in customRole"
+    },
+    {
+      "id": "customRole",
+      "name": "Custom role",
+      "type": "text",
+      "description": "Forge 68x-2: the id of the tenant's custom role, when role is custom"
+    },
+    {
+      "id": "reach",
+      "name": "Reach",
+      "type": "text",
+      "description": "Forge 68x-2: what the role lets them do that the app keeps in step elsewhere, noted by the app when a role's permissions change: m when it manages the space, c when it is in the moderators' channels; empty reads as the built-in role's"
     },
     {
       "id": "via",
@@ -117,8 +133,8 @@
     }
   ],
   "access": {
-    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || string(record.user ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))",
-    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.user ?? '') == principal.user || principal.hasRole('spaceModerator', record.space)))",
+    "update": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.owner ?? '') == principal.user || string(record.user ?? '') == principal.user || (principal.may('space.manageMembers', record.space) || principal.may('space.approve', record.space))))",
+    "delete": "principal.kind == 'app' || principal.kind == 'service' || (principal.kind == 'user' && (string(record.user ?? '') == principal.user || (principal.may('space.manageMembers', record.space) || principal.may('space.approve', record.space))))",
     "commands": [
       "nexus.space.create",
       "nexus.space.join",

@@ -80,7 +80,7 @@ func TestSpaceAccess(t *testing.T) {
 
 	// Block on People: a guest's own address, never a member's
 	s.refused(cy, "block.create", "acc", map[string]any{"user": fmt.Sprint(bo)}, "only a guest's address")
-	s.refused(bo, "block.create", "acc", map[string]any{"user": "60"}, "only the space's owner or a moderator")
+	s.refused(bo, "block.create", "acc", map[string]any{"user": "60"}, "does not let you block")
 	s.ok(cy, "block.create", "acc", map[string]any{"user": "60", "reason": "spam"})
 	until(t, "the guest's address blocked", func() bool {
 		got := s.find(ana, nexus.EntityBlock, map[string]any{"space": "acc"})

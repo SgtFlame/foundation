@@ -112,8 +112,8 @@ func TestSpaceLibrary(t *testing.T) {
 	// Who attaches: the owner, with Volumes they read; never a moderator,
 	// a writer, or a Volume they cannot read
 	attach := map[string]any{"volumes": []any{map[string]any{"id": "9001", "title": "Handbook"}}}
-	s.refused(bo, "space.setVolumes", "lib", attach, "only the space's owner or a tenant administrator")
-	s.refused(cy, "space.setVolumes", "lib", attach, "only the space's owner or a tenant administrator")
+	s.refused(bo, "space.setVolumes", "lib", attach, "only those the space lets attach Volumes")
+	s.refused(cy, "space.setVolumes", "lib", attach, "only those the space lets attach Volumes")
 	s.refused(ana, "space.setVolumes", "lib", map[string]any{"volumes": []any{map[string]any{"id": "9002"}}}, "you may not read Volume 9002")
 	s.refused(ana, "space.setVolumes", "lib", map[string]any{"volumes": []any{map[string]any{"id": "9001"}, map[string]any{"id": "9001"}}}, "listed twice")
 	makeVolume(t, kbservice.TenantRoot(s.kb, 5), "elsewhere", 9003, map[string]string{"x.md": "x"})

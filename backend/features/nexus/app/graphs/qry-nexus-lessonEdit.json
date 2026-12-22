@@ -142,14 +142,14 @@
     },
     {
       "id": "isMod",
-      "type": "authz.hasRole",
+      "type": "nexus.maySpace",
       "title": "Moderates the channel's space",
       "position": {
         "x": 2040,
         "y": 0
       },
       "config": {
-        "role": "spaceModerator"
+        "permission": "manageLessons"
       }
     },
     {
@@ -262,7 +262,7 @@
       },
       "to": {
         "node": "isMod",
-        "pin": "record"
+        "pin": "space"
       }
     },
     {
@@ -328,7 +328,7 @@
     {
       "from": {
         "node": "isMod",
-        "pin": "has"
+        "pin": "may"
       },
       "to": {
         "node": "out",

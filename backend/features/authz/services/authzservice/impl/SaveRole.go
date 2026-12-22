@@ -44,7 +44,9 @@ func (s *service) SaveRole(args authzservice.SaveRoleArgs) authzservice.SaveRole
 			return authzservice.SaveRoleResponse{Common: *args.Fail(http.StatusBadRequest,
 				log.Code("invalid_role").With("permission", p).Public(p+" is not a tenant permission").New("not a tenant permission"))}
 		}
-		if !authz.Check(args.Context(), args.Principal, p, res).Allowed {
+		// A Named permission (what a person does in a Nexus space) no tenant
+		// role holds, so whoever defines roles may put it in one (forge 68x-1)
+		if !s.pol.Named(p) && !authz.Check(args.Context(), args.Principal, p, res).Allowed {
 			return authzservice.SaveRoleResponse{Common: *args.Fail(authz.Status,
 				log.Code("access_denied").With("permission", p).Public("You can only give a role permissions you hold: "+p).New("role escalation refused"))}
 		}

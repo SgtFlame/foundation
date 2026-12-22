@@ -79,12 +79,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The caller's tenant roles, for audiences",
+      "id": "audR",
+      "type": "nexus.spacePermissions",
+      "title": "What the space's audiences give the caller",
       "position": {
-        "x": 0,
-        "y": 400
+        "x": 1360,
+        "y": 600
       }
     },
     {
@@ -95,7 +95,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let held = map(troles ?? [], \"role:\" + string(#));\nlet rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet aud = seen == nil ? 0 : max(concat([0], map(filter(seen.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : me == \"\" ? \"only a person joins a space\" : (state.private ?? false) \u0026\u0026 aud == 0 ? \"a private space is joined only when its owner or a moderator adds you\" : state.archived ?? false ? \"the space is archived\" : \"\",\n members: mine != nil ? [] : [{id: target + \"-\" + me, values: {space: target, user: me, role: names[max(aud, (state.private ?? false) ? 0 : 2)], via: aud \u003e ((state.private ?? false) ? 0 : 2) ? \"audience\" : \"\", private: state.private ?? false, owner: state.owner}}]}\n",
+        "expr": "let open = !(state?.private ?? false);\nlet given = string(aud?.role ?? \"\");\nlet role = open \u0026\u0026 !(given in [\"moderator\", \"owner\"]) ? \"writer\" : given;\n{problem: state == nil || seen == nil ? \"there is no space \" + target : me == \"\" ? \"only a person joins a space\" : (state.private ?? false) \u0026\u0026 given == \"\" ? \"a private space is joined only when its owner or a moderator adds you\" : state.archived ?? false ? \"the space is archived\" : \"\",\n members: mine != nil ? [] : [{id: target + \"-\" + me, values: {space: target, user: me, role: role startsWith \"role:\" ? \"custom\" : role, customRole: role startsWith \"role:\" ? role[5:] : \"\", via: role == given \u0026\u0026 (role != \"writer\" || !open) ? \"audience\" : \"\", private: state.private ?? false, owner: state.owner}}]}\n",
         "type": "json"
       }
     },
@@ -429,22 +429,22 @@
     },
     {
       "from": {
-        "node": "troles",
-        "pin": "roles"
+        "node": "seen",
+        "pin": "record"
       },
       "to": {
-        "node": "plan",
-        "pin": "troles"
+        "node": "audR",
+        "pin": "space"
       }
     },
     {
       "from": {
-        "node": "troles",
-        "pin": "member"
+        "node": "audR",
+        "pin": "mine"
       },
       "to": {
         "node": "plan",
-        "pin": "tmember"
+        "pin": "aud"
       }
     }
   ]

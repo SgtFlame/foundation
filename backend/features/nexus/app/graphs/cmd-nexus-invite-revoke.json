@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-invite-revoke",
   "name": "nexus.invite.revoke",
-  "description": "Revokes the target invite (forge 68c-1), so its link and code work no more; people who already joined stay. The space's owner and moderators revoke any of its invites, and anyone their own.",
+  "description": "Revokes the target invite (forge 68c-1), so its link and code work no more; people who already joined stay. The space's owner and moderators (whose role holds space.invite) revoke any of its invites, and anyone their own.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "invite.revoke",
     "title": "Revoke an invite",
-    "description": "Revokes the target invite (forge 68c-1), so its link and code work no more; people who already joined stay. The space's owner and moderators revoke any of its invites, and anyone their own.",
+    "description": "Revokes the target invite (forge 68c-1), so its link and code work no more; people who already joined stay. The space's owner and moderators (whose role holds space.invite) revoke any of its invites, and anyone their own.",
     "args": {
       "type": "object",
       "properties": {}
@@ -99,7 +99,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let mrole = string(mine?.role ?? \"\");\n{problem: state == nil || seenT == nil ? \"there is no invite \" + target : !(mrole in [\"owner\", \"moderator\"]) \u0026\u0026 string(state.by ?? \"\") != me ? \"only the space's owner or a moderator, or whoever made it, revokes an invite\" : \"\",\n set: {revoked: true}, expect: state?._seq ?? 0, change: state != nil \u0026\u0026 !(state.revoked ?? false)}\n"
+        "expr": "{problem: state == nil || seenT == nil ? \"there is no invite \" + target : !(mine?.can?.invite ?? false) \u0026\u0026 string(state.by ?? \"\") != me ? \"your role in this space does not let you revoke an invite someone else made\" : \"\",\n set: {revoked: true}, expect: state?._seq ?? 0, change: state != nil \u0026\u0026 !(state.revoked ?? false)}\n"
       }
     },
     {
@@ -211,25 +211,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "mineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1360,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -311,7 +298,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -321,33 +308,13 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {
       "from": {
         "node": "mineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",

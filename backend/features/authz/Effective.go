@@ -162,6 +162,14 @@ func (pol *Policy) holdsAll(ctx context.Context, p features.Principal, role Role
 		if t := TenantOf(resource); typ.Tenant != 0 && t != 0 && t != typ.Tenant {
 			continue
 		}
+		// What a person does in one resource (a Nexus space) no tenant role
+		// takes by class, so whoever defines the tenant's roles may give it
+		// without holding it (forge 68x-1); else nobody could
+		if act.Named {
+			if path := Split(resource); len(path) > 0 && pol.Explain(ctx, p, "role.write", path[0]).Allowed {
+				continue
+			}
+		}
 		if d := pol.Explain(ctx, p, perm, on); !d.Allowed {
 			return Decision{Reason: fmt.Sprintf("you do not hold %s on %s yourself", perm, resource)}
 		}

@@ -3,7 +3,7 @@
 // {channel}; and (forge 170j-7) of a lesson's article, {lesson}, which its
 // leads write together into its working copy (lessons.go). Whoever reads the space or channel joins its room; its
 // editors (the space's owner and moderators, a channel's owner and its
-// space's moderators, the Nexus administrators and the tenant's Owner, and
+// those its space lets (space.editDocument), the Nexus administrators and the tenant's Owner, and
 // in the global tenant its Global spaces administrators) write, the rest
 // read. A save is the Nexus app's space.saveDoc or channel.saveDoc,
 // naming its writer, so the record keeps who changed it and when, and a
@@ -187,10 +187,9 @@ func plain(s string) string {
 }
 
 // MayEdit tells whether args' principal edits a space's or channel's
-// document (and its title or a forum's blurb): the record's owner, the
-// space's moderators, the Nexus administrators, the tenant's Owner, and in
-// the global tenant its Global spaces administrators. Guests never do,
-// unless a space made them its moderator.
+// document (and its title or a forum's blurb): the record's owner, those
+// its space lets (space.editDocument), the Nexus administrators and the
+// tenant's Owner. A guest does only through their role in the space.
 func MayEdit(args features.ServiceArgs, entity, id string, rec data.Record) bool {
 	p := args.Principal
 	ctx := args.Context()
@@ -208,7 +207,7 @@ func MayEdit(args features.ServiceArgs, entity, id string, rec data.Record) bool
 	if entity == entityChannel {
 		space = str(rec["space"])
 	}
-	if space != "" && authz.HasRole(ctx, p, "spaceModerator", space) {
+	if space != "" && authz.May(ctx, p, "space.editDocument", space) {
 		return true
 	}
 	if p.Guest {

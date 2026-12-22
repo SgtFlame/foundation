@@ -1,14 +1,14 @@
 {
   "id": "cmd-nexus-space-removeMember",
   "name": "nexus.space.removeMember",
-  "description": "Takes a person (args.user, a user id) out of the target space (forge 26k-1) and, through the app, out of its channels. Only the space's owner or a moderator removes people, only the owner removes a moderator, and nobody removes the owner.",
+  "description": "Takes a person (args.user, a user id) out of the target space (forge 26k-1) and, through the app, out of its channels. Only the space's owner or a moderator (whose role holds space.manageMembers) removes people, only the owner removes a moderator, and nobody removes the owner.",
   "kind": "command",
   "version": 1,
   "owner": "app:nexus",
   "spec": {
     "command": "space.removeMember",
     "title": "Remove someone from a space",
-    "description": "Takes a person (args.user, a user id) out of the target space (forge 26k-1) and, through the app, out of its channels. Only the space's owner or a moderator removes people, only the owner removes a moderator, and nobody removes the owner.",
+    "description": "Takes a person (args.user, a user id) out of the target space (forge 26k-1) and, through the app, out of its channels. Only the space's owner or a moderator (whose role holds space.manageMembers) removes people, only the owner removes a moderator, and nobody removes the owner.",
     "args": {
       "type": "object",
       "properties": {
@@ -117,7 +117,7 @@
         "y": 0
       },
       "config": {
-        "expr": "let mine_role = mine != nil ? string(mine.role ?? \"member\") : string(state?.owner ?? \"\") == me ? \"owner\" : \"\";\n{problem: state == nil || seen == nil ? \"there is no space \" + target : theirs == nil ? \"they are not a member of \" + target : !(mine_role in [\"owner\", \"moderator\"]) ? \"only the space's owner or a moderator removes people\" : theirs.role == \"owner\" ? \"nobody removes the space's owner\" : theirs.role == \"moderator\" \u0026\u0026 mine_role != \"owner\" ? \"only the space's owner removes a moderator\" : \"\",\n members: [{id: theirs?._id ?? \"\"}]}\n",
+        "expr": "let was = (string(theirs?.customRole ?? \"\") != \"\" ? \"role:\" + string(theirs?.customRole) : string(theirs?.role ?? \"\") in [\"\", \"member\"] ? \"writer\" : string(theirs?.role));\n{problem: state == nil || seen == nil ? \"there is no space \" + target : theirs == nil ? \"they are not a member of \" + target : !(mine?.can?.manageMembers ?? false) ? \"your role in this space does not let you remove people\" : theirs.role == \"owner\" ? \"nobody removes the space's owner\" : was in (mine?.gives ?? {}) && !(mine?.gives?.[was] ?? false) ? \"you may not take away the role \" + was + \" in this space\" : \"\",\n members: [{id: theirs?._id ?? \"\"}]}\n",
         "type": "json"
       }
     },
@@ -218,25 +218,12 @@
       }
     },
     {
-      "id": "troles",
-      "type": "authz.tenantRoles",
-      "title": "The sender's tenant roles",
-      "position": {
-        "x": 0,
-        "y": 400
-      }
-    },
-    {
       "id": "mineR",
-      "type": "data.expression",
-      "title": "The sender's role in the space, with its audiences (forge 68a-2)",
+      "type": "nexus.spacePermissions",
+      "title": "What the caller may do in the space",
       "position": {
         "x": 1020,
         "y": 0
-      },
-      "config": {
-        "type": "json",
-        "expr": "let rank = {viewer: 1, writer: 2, member: 2, moderator: 3, owner: 4};\nlet names = [\"\", \"viewer\", \"writer\", \"moderator\", \"owner\"];\nlet held = map(troles ?? [], \"role:\" + string(#));\nlet aud = max(concat([0], map(filter(spc?.audiences ?? [], (string(#.who ?? \"\") == \"members\" \u0026\u0026 (tmember ?? false)) || string(#.who ?? \"\") in held), min(rank[string(#.role ?? \"\")] ?? 0, 3))));\nlet viaAud = string(m?.via ?? \"\") == \"audience\";\nlet own = m == nil || viaAud ? 0 : (rank[string(m.role ?? \"writer\")] ?? 2);\nlet r = max(own, aud);\nr == 0 ? nil : {_id: m?._id, _seq: m?._seq, space: string(spc?._id ?? m?.space ?? \"\"), user: m?.user, role: names[r], via: own \u003e= aud ? string(m?.via ?? \"\") : \"audience\", joined: m != nil}"
       }
     }
   ],
@@ -294,7 +281,7 @@
     {
       "from": {
         "node": "mineR",
-        "pin": "value"
+        "pin": "mine"
       },
       "to": {
         "node": "plan",
@@ -308,7 +295,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "m"
+        "pin": "member"
       }
     },
     {
@@ -318,27 +305,7 @@
       },
       "to": {
         "node": "mineR",
-        "pin": "spc"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "roles"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "troles"
-      }
-    },
-    {
-      "from": {
-        "node": "troles",
-        "pin": "member"
-      },
-      "to": {
-        "node": "mineR",
-        "pin": "tmember"
+        "pin": "space"
       }
     },
     {
@@ -399,16 +366,6 @@
       "to": {
         "node": "plan",
         "pin": "target"
-      }
-    },
-    {
-      "from": {
-        "node": "me",
-        "pin": "user"
-      },
-      "to": {
-        "node": "plan",
-        "pin": "me"
       }
     },
     {

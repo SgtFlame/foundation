@@ -10,13 +10,13 @@ import (
 	"encoding/json"
 	"reflect"
 	"sort"
-	"strconv"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/SgtFlame/foundation/backend/features/nexus/spaceaccess"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 )
 
@@ -50,8 +50,10 @@ type Shown struct {
 	Refused string `json:"refused,omitempty"`
 }
 
-// Contribute registers nexus.badges.
+// Contribute registers nexus.badges, and who may do what in a space
+// (spaceaccess, forge 68x-1), which every host of the Nexus app needs.
 func Contribute(reg *extensions.Registry, deps func() data.Deps) {
+	spaceaccess.Contribute(reg, deps)
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "nexus.badges", Source: "nexus"}, Title: "A space's badges",
 		Description: "The badges a Nexus space shows (forge 68j-2), its own and its community's, with who holds them, for whoever reads the space, guests included, given the space or one of its channels: {space, community, badges: [{id, name, icon, color, scope, holders}], holders: {<user id>: [badge ids]}, manage, refused}. manage tells whether the caller may make, give and take them (a tenant administrator, the space's owner or moderators). Badges carry no access; draw them beside names with people.name's badges.",
@@ -128,7 +130,7 @@ func Read(ctx context.Context, d data.Deps, p features.Principal, space string) 
 		return out
 	}
 	out.Community = str(sp["community"])
-	out.Manage = manages(ctx, d, p, sp, space)
+	out.Manage = manages(ctx, p, space)
 	svc := features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipalFor(p.TenantID, "nexus")}
 	find := func(field, value string) []data.Record {
 		v, _ := json.Marshal(value)
@@ -181,22 +183,13 @@ func Read(ctx context.Context, d data.Deps, p features.Principal, space string) 
 }
 
 // manages tells whether p may make, give and take the space's badges: a
-// tenant administrator (not a guest), the space's owner, or its moderator.
-func manages(ctx context.Context, d data.Deps, p features.Principal, sp data.Record, space string) bool {
+// tenant administrator (not a guest), or someone its space lets.
+func manages(ctx context.Context, p features.Principal, space string) bool {
 	if p.Kind != features.PrincipalUser || p.UserID == 0 {
 		return false
-	}
-	me := strconv.FormatUint(p.UserID, 10)
-	if str(sp["owner"]) == me {
-		return true
 	}
 	if !p.Guest && (authz.IsOwner(ctx, p) || authz.HoldsRole(ctx, p, "5") || authz.HoldsRole(ctx, p, "6")) {
 		return true
 	}
-	m, _, err := data.Get(features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipalFor(p.TenantID, "nexus")}, d, "nexusSpaceMember", space+"-"+me)
-	if err != nil || m == nil {
-		return false
-	}
-	role := str(m["role"])
-	return (role == "owner" || role == "moderator") && str(m["status"]) != "requested"
+	return authz.May(ctx, p, "space.manageBadges", space)
 }

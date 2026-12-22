@@ -77,9 +77,9 @@
     }
   ],
   "access": {
-    "read": "principal.kind != 'user' || string(record.author ?? '') == principal.user || string(record.owner ?? '') == principal.user || (string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || (!(principal.guest ?? false) && (principal.hasRole('admin', 'tenant') || (principal.owner ?? false) || principal.holdsRole('role:5') || principal.holdsRole('role:6')))",
+    "read": "principal.kind != 'user' || string(record.author ?? '') == principal.user || string(record.owner ?? '') == principal.user || (string(record.space ?? '') != '' && principal.may('space.manageLessons', record.space ?? '')) || (!(principal.guest ?? false) && (principal.hasRole('admin', 'tenant') || (principal.owner ?? false) || principal.holdsRole('role:5') || principal.holdsRole('role:6')))",
     "create": "principal.kind == 'app' || principal.kind == 'service'",
-    "update": "principal.kind != 'user' || string(record.author ?? '') == principal.user || string(record.owner ?? '') == principal.user || (string(record.space ?? '') != '' && principal.hasRole('spaceModerator', record.space ?? '')) || (!(principal.guest ?? false) && (principal.hasRole('admin', 'tenant') || (principal.owner ?? false) || principal.holdsRole('role:5') || principal.holdsRole('role:6')))",
+    "update": "principal.kind != 'user' || string(record.author ?? '') == principal.user || string(record.owner ?? '') == principal.user || (string(record.space ?? '') != '' && principal.may('space.manageLessons', record.space ?? '')) || (!(principal.guest ?? false) && (principal.hasRole('admin', 'tenant') || (principal.owner ?? false) || principal.holdsRole('role:5') || principal.holdsRole('role:6')))",
     "delete": "principal.kind == 'app' || principal.kind == 'service'"
   }
 }

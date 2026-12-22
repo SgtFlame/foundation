@@ -22,8 +22,8 @@ func TestInvites(t *testing.T) {
 	until(t, "Bo moderates", func() bool { return s.get(bo, nexus.EntitySpace, "iv") != nil })
 
 	// Who may invite, and what
-	s.refused(cy, "invite.create", "iv", map[string]any{"email": "guest@outside.org"}, "only the space's owner or a moderator invites people")
-	s.refused(bo, "invite.create", "iv", map[string]any{"email": "guest@outside.org", "role": "moderator"}, "only the space's owner invites moderators")
+	s.refused(cy, "invite.create", "iv", map[string]any{"email": "guest@outside.org"}, "does not let you invite people")
+	s.refused(bo, "invite.create", "iv", map[string]any{"email": "guest@outside.org", "role": "moderator"}, "may not give the role moderator")
 	s.refused(ana, "invite.create", "iv", map[string]any{"kind": "open", "role": "moderator"}, "never invited by link")
 	s.refused(ana, "invite.create", "iv", map[string]any{"kind": "personal", "email": "not an address"}, "needs an email address")
 	s.refused(ana, "invite.create", "iv", map[string]any{"kind": "open", "days": 400}, "1 to 365 days")
@@ -127,7 +127,7 @@ func TestJoinMember(t *testing.T) {
 		t.Fatalf("Cy's membership: %s", m)
 	}
 	until(t, "Cy in general", func() bool { return s.get(cy, nexus.EntityChannel, "jm-general") != nil })
-	s.refused(cy, "message.post", "m-cy", map[string]any{"channel": "jm-general", "text": "hi"}, "only the space's writers")
+	s.refused(cy, "message.post", "m-cy", map[string]any{"channel": "jm-general", "text": "hi"}, "does not let you start messages")
 	inv := s.get(ana, nexus.EntityInvite, str(m, "invite"))
 	if str(inv, "status") != "added" || str(inv, "member") != fmt.Sprint(cy) {
 		t.Fatalf("the invite: %s", inv)
@@ -151,7 +151,7 @@ func TestBlock(t *testing.T) {
 	s.ok(ana, "space.create", "bl", map[string]any{"name": "Community"})
 	s.ok(ana, "space.create", "b2", map[string]any{"name": "Other"})
 	s.ok(cy, "space.join", "bl", map[string]any{})
-	s.refused(cy, "block.create", "bl", map[string]any{"email": "spam@bad.org"}, "only the space's owner or a moderator blocks")
+	s.refused(cy, "block.create", "bl", map[string]any{"email": "spam@bad.org"}, "does not let you block")
 	s.refused(ana, "block.create", "bl", map[string]any{"email": "nope"}, "name the email address")
 	s.ok(ana, "block.create", "bl", map[string]any{"email": "Spam@Bad.org", "reason": "spam"})
 	blocks := s.find(ana, nexus.EntityBlock, map[string]any{"email": "spam@bad.org"})

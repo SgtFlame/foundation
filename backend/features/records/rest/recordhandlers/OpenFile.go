@@ -5,6 +5,7 @@ import (
 	"mime"
 	"strings"
 
+	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/services/recordservice"
 	"github.com/SgtFlame/foundation/backend/features/rest"
 	"github.com/gin-gonic/gin"
@@ -22,7 +23,13 @@ func (rh *RecordHandler) OpenFile(c *gin.Context) {
 		return
 	}
 	defer resp.Content.Close()
-	contentType := resp.File.ContentType
+	Serve(c, resp.File, resp.Content)
+}
+
+// Serve sends an uploaded file, which nobody checked for what it might do
+// in a browser (forge 68v-1: a message's files are sent the same way).
+func Serve(c *gin.Context, file records.FileRef, content io.Reader) {
+	contentType := file.ContentType
 	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
@@ -33,10 +40,10 @@ func (rh *RecordHandler) OpenFile(c *gin.Context) {
 	if inline(contentType) {
 		disposition = "inline"
 	}
-	c.Header("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": resp.File.Name}))
+	c.Header("Content-Disposition", mime.FormatMediaType(disposition, map[string]string{"filename": file.Name}))
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Content-Security-Policy", "sandbox; default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'")
-	c.DataFromReader(200, resp.File.Size, contentType, io.Reader(resp.Content), nil)
+	c.DataFromReader(200, file.Size, contentType, content, nil)
 }
 
 // inline reports whether a content type is safe to show in the browser.

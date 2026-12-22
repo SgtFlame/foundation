@@ -64,7 +64,7 @@ func TestGroupAudiences(t *testing.T) {
 		until(t, "they are in general", func() bool { return s.get(u, nexus.EntityChannel, "fin-general") != nil })
 	}
 	s.ok(bo, "message.post", "m-bo", map[string]any{"channel": "fin-general", "text": "the books are closed"})
-	s.refused(cy, "message.post", "m-cy", map[string]any{"channel": "fin-general", "text": "hi"}, "only the space's writers start messages")
+	s.refused(cy, "message.post", "m-cy", map[string]any{"channel": "fin-general", "text": "hi"}, "does not let you start messages")
 
 	// Cy becomes a manager and writes; Bo leaves the group, and the space
 	put(cy, role["Manager"])
