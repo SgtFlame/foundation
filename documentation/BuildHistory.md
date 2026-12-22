@@ -2342,3 +2342,7 @@ A planned pause of the whole server is announced by its host's `axiomd` (`axiomd
 ### Forge 72a-2: figures of machines and services (2026-12-22)
 
 `features/metrics` (declaring, the catalog, `Pusher`), `features/controlplane/collect` (the collectors `axiomd` runs), `lxd.Client.Metrics`, `shipMetrics` in `axiomd.json` ([Monitoring.md](../Monitoring.md)). New dependency: `github.com/VictoriaMetrics/metrics` (MIT). Later parts: measure only through `features/metrics`, with a label from its list; add a machine's figure as a collector that finds its own subject.
+
+### Forge 72d-2: the host mails when Axiom is down (2026-12-22)
+
+`features/controlplane/watch` (checks, mail, state), the entity type `monContact` in the `infrastructure` app and in every host's desired state, `axiomd host --watch`, `cli infra contacts` ([Monitoring.md](../Monitoring.md)). `axiomd host` no longer exits while NATS is away at its start. Later parts: 72d-1 adds its fields to `monContact` rather than a second list of people.
