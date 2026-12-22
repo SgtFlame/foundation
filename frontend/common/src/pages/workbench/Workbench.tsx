@@ -27,6 +27,7 @@ import MainMenu from './MainMenu.tsx'
 import PhoneShell from './PhoneShell.tsx'
 import { useFormFactor } from '../../ui/formFactor.ts'
 import { registerLayout } from '../../guides/index.ts'
+import WorkHeldNotice from '../../hold/WorkHeldNotice.tsx'
 import MaintenanceNotice from '../../maintenance/MaintenanceNotice.tsx'
 import GuidePlayer from '../../guides/player/GuidePlayer.tsx'
 
@@ -313,6 +314,7 @@ function Workbench() {
       </main>
       <WorkspaceWindowsDialog />
       <MaintenanceNotice />
+      <WorkHeldNotice />
       <GuidePlayer />
       {asking && (
         <Dialog open onClose={() => setAsking(undefined)} maxWidth="xs">

@@ -22,6 +22,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nuid"
 )
@@ -613,7 +614,7 @@ func (s *server) handle(m *nats.Msg) {
 func (s *server) call(x Context, im Impl, call connectors.ParsedCall, data []byte) (result json.RawMessage, e *connectors.Error) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Error(x, fmt.Errorf("%v", r), "%s %s panicked", call.Type, call.Operation)
+			metrics.Panicked(x, "connector", call.Type+" "+call.Operation, r)
 			result, e = nil, connectors.Errorf(connectors.CodeUnavailable, "%s failed", call.Type)
 		}
 	}()

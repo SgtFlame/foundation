@@ -12,6 +12,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/tools"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -55,6 +56,10 @@ type Dispatcher struct {
 	// its headers and the adapter lets the caller read them.
 	Files func(args features.ServiceArgs, callArgs json.RawMessage) ([]string, error)
 
+	// Held, when set, tells that a restored server's work is held (forge
+	// 23d-7d): calls that change something outside are refused meanwhile.
+	Held func() bool
+
 	once sync.Once
 	js   jetstream.JetStream
 }
@@ -74,6 +79,12 @@ func WithSecretCall(ctx context.Context) context.Context {
 
 func secretCall(ctx context.Context) bool { v, _ := ctx.Value(secretKey{}).(bool); return v }
 
+// Calls that went out to an adapter (forge 72b-1).
+var (
+	connectorCalls   = metrics.Counter("axiom_connector_calls_total", "Calls to outside services through connectors, by how they ended (outcome: ok, or the error's kind).", "type", "operation", "outcome")
+	connectorSeconds = metrics.Histogram("axiom_connector_call_seconds", "How long calls to outside services through connectors took.", "type")
+)
+
 // Call is one call through the dispatcher.
 type Call struct {
 	Contract   string          // id@version, an id (its latest), or conn.<connection>
@@ -85,7 +96,7 @@ type Call struct {
 // Call sends a call and returns its result or a typed error. A call no
 // adapter serves is unavailable at once, and so is one past its deadline;
 // both are retryable.
-func (d *Dispatcher) Call(args features.ServiceArgs, c Call) (json.RawMessage, *Error) {
+func (d *Dispatcher) Call(args features.ServiceArgs, c Call) (result json.RawMessage, failed *Error) {
 	ctx := args.Context()
 	tenant := args.Principal.TenantID
 	info, ok, err := d.Registry.Contract(ctx, tenant, c.Contract)
@@ -101,6 +112,9 @@ func (d *Dispatcher) Call(args features.ServiceArgs, c Call) (json.RawMessage, *
 	}
 	if op.Secret && !secretCall(ctx) {
 		return nil, Errorf(CodeInvalid, "%s %s takes a secret: only its own form sends it (connection.secretCall)", info.Ref, op.ID)
+	}
+	if op.Effect != EffectRead && d.Held != nil && d.Held() {
+		return nil, Errorf(CodeUnavailable, "this server was restored from a backup and its work is held: nothing is sent or changed outside until an administrator releases it")
 	}
 	if len(c.Args) == 0 {
 		c.Args = json.RawMessage(`{}`)
@@ -145,6 +159,15 @@ func (d *Dispatcher) Call(args features.ServiceArgs, c Call) (json.RawMessage, *
 	msg := nats.NewMsg(CallSubject(tenant, typ, conn, op.ID))
 	h.Set(msg.Header)
 	msg.Data = c.Args
+	start := time.Now()
+	defer func() {
+		outcome := "ok"
+		if failed != nil {
+			outcome = string(failed.Code)
+		}
+		connectorCalls.Inc(typ, op.ID, outcome)
+		connectorSeconds.Since(start, typ)
+	}()
 	reply, err := d.NC.RequestMsgWithContext(ctx, msg)
 	switch {
 	case errors.Is(err, nats.ErrNoResponders):

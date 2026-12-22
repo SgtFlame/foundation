@@ -23,7 +23,7 @@ const Bucket = "svc_routes"
 
 // Open is the routes' bucket, made on first use.
 func Open(ctx context.Context, js jetstream.JetStream) (jetstream.KeyValue, error) {
-	kv, err := js.CreateOrUpdateKeyValue(ctx, natsd.KV(jetstream.KeyValueConfig{Bucket: Bucket, History: 1}))
+	kv, err := js.CreateOrUpdateKeyValue(ctx, natsd.KV(jetstream.KeyValueConfig{Bucket: Bucket, Description: "Which processes a tenant's calls go to", History: 1}))
 	return kv, log.Wrap(err)
 }
 

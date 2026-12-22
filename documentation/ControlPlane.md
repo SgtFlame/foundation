@@ -219,6 +219,17 @@ A host that takes backups of the hosted Axiom writes `/var/lib/axiom-backup/repo
 
 **Events while NATS is stopped**: a backup stops NATS in the middle of its own run, so a daemon's control events go through an outbox on its disk (`daemon/outbox.go`): in order, tried again every few seconds, given up after a day, with their `Nats-Msg-Id` so that none counts twice. An outcome that could not be sent before a restart is sent after it. The same request read from the stream and from the pending list at a start is run once.
 
+## Work held after a restore (forge 23d-7d)
+A backup's jobs, schedules and event sources are those of hours ago. A restored server that ran them would send mail and publish posts a second time, so it starts with its work held (`features/hold`).
+
+- **Starting held**: `serve --hold-work <RFC 3339>` or `$FOUNDATION_HOLD_WORK`, the time the backup was taken. It is written once into the KV bucket `work_hold` of the services account, under that time's name: every process follows the bucket, and the same option after a release holds nothing again.
+- **While held** people sign in, read and write as usual. No job, trigger or event source runs, no operation that changes anything outside is sent (the connector dispatcher answers `unavailable`), the control plane sends its daemons nothing (enrolling still works), and web push, guests' digests and invitation mails wait. Jobs, schedules and events stay in JetStream, where NATS moves what falls due into the job queue.
+- **Who sees it**: `GET /bootstrap/status` says `workHeld: true`. Whoever holds `work.release` (class `admin` on `app`) has a banner in the workbench with *Release*.
+- **Releasing** lists each job that fell due since the backup, to run or to cancel; every one needs an answer. Schedules that came due go on at their next time, unless *Also run now* is ticked. Then work starts, in every process, without a restart.
+- **For later parts**: a feature that does work of its own outside a job, or sends something outside without a connector, waits for `wiring.Env.Work` (`Wait`) or skips while `Work.Held()`.
+
+`infraBackupSettings` keeps the last restore drill that passed (`drilledAt`, `drillSeconds`, `drilledBackup`), written by forge's `scripts/restore-drill.sh` and left alone by the host's reports.
+
 ## Changed in forge 72a-1: the monitoring gate
 
 `axiomd gate` and the daemons' shipping of their machine's journal, both over the control account's `ctl.mon.>`, are in [Monitoring.md](Monitoring.md). A daemon's user may publish on `ctl.mon.put.<its key>.logs` and `.metrics`; one enrolled earlier may not until it is enrolled again. `axiomd.json` and an enrollment file may say `shipLogs`; `axiomd-gate.service` is in the `axiomd` package, not enabled, and runs as the user `axiomd-gate` with `/etc/axiomd/gate.creds` and `gate.env`.

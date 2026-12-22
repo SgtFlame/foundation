@@ -47,7 +47,7 @@ type Announcement struct {
 
 // Open is the bucket, made on first use.
 func Open(ctx context.Context, js jetstream.JetStream) (jetstream.KeyValue, error) {
-	kv, err := js.CreateOrUpdateKeyValue(ctx, natsd.KV(jetstream.KeyValueConfig{Bucket: Bucket, History: 1, TTL: TTL}))
+	kv, err := js.CreateOrUpdateKeyValue(ctx, natsd.KV(jetstream.KeyValueConfig{Bucket: Bucket, Description: "Which processes serve which services", History: 1, TTL: TTL}))
 	return kv, log.Wrap(err)
 }
 

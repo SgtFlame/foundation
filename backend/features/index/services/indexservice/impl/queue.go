@@ -4,7 +4,11 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 )
+
+var waiting = metrics.Gauge("axiom_index_waiting", "Changed files waiting to be indexed for search.")
 
 // queue holds the files waiting to be indexed. touch debounces a file that is
 // being edited; push queues it at once. Each file is pending at most once.
@@ -45,6 +49,7 @@ func (q *queue) push(file string, force bool) {
 	} else {
 		q.pending[file] = force
 		q.order = append(q.order, file)
+		waiting.Add(1)
 	}
 	q.mu.Unlock()
 	select {
@@ -63,6 +68,7 @@ func (q *queue) pop() (file string, force, ok bool) {
 	q.order = q.order[1:]
 	force = q.pending[file]
 	delete(q.pending, file)
+	waiting.Add(-1)
 	return file, force, true
 }
 

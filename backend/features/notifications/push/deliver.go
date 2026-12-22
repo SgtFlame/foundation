@@ -14,6 +14,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -201,6 +202,8 @@ func Tag(p notifications.Push, t notifications.PushTarget) string {
 	return ""
 }
 
+var pushes = metrics.Counter("axiom_push_total", "Notifications pushed to browsers, by how their service answered (outcome: ok, gone, refused, retry).", "outcome")
+
 // Deliver sends p to each recipient's browsers that its level, quiet hours
 // and the notification's still being unread allow, each browser once. It
 // says whether to try again later (a service was busy).
@@ -265,12 +268,16 @@ func Deliver(ctx context.Context, d Deps, store *Store, p notifications.Push) bo
 			var se *StatusError
 			switch {
 			case err == nil:
+				pushes.Inc("ok")
 			case errors.Is(err, ErrGone):
+				pushes.Inc("gone")
 				log.Info(ctx, "dropping user %s's ended push subscription %s", t.User, b.ID)
 				_ = store.Unsubscribe(ctx, t.User, b.ID)
 			case errors.As(err, &se) && !se.Retryable():
+				pushes.Inc("refused")
 				log.Warn(ctx, "a push to user %s's browser %s was refused: %v", t.User, b.ID, err)
 			default:
+				pushes.Inc("retry")
 				log.Warn(ctx, "pushing to user %s's browser %s: %v", t.User, b.ID, err)
 				if tag != "" {
 					store.unclaim(ctx, b, tag)

@@ -28,7 +28,7 @@ func followSeed(args features.ServiceArgs, deps Deps) error {
 	}
 	tenant := args.Principal.TenantID
 	t := live.Target{Area: live.AreaDefinitions, Type: TargetType, ID: "*"}
-	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, SeedFollower, []string{t.Subjects(tenant)}, func(e live.Event) error {
+	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, SeedFollower, "Creates an app's sample records when it is installed.", []string{t.Subjects(tenant)}, func(e live.Event) error {
 		if e.Type != EventInstalled && e.Type != EventUpgraded {
 			return nil
 		}

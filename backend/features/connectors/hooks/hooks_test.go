@@ -20,6 +20,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors/hooks"
 	"github.com/SgtFlame/foundation/backend/features/connectors/hooks/verify"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
+	"github.com/SgtFlame/foundation/backend/features/metrics/metricstest"
 )
 
 const secret = "whsec_c2VjcmV0LWZvci10ZXN0cw=="
@@ -200,6 +201,7 @@ func TestSchemes(t *testing.T) {
 
 func TestRefusals(t *testing.T) {
 	f := setup(t, "hmac-sha256")
+	before := metricstest.Read(t)
 	h := f.hook()
 	if again := f.hook(); again.ID != h.ID {
 		t.Fatalf("a connection got two hooks: %s %s", h.ID, again.ID)
@@ -230,6 +232,9 @@ func TestRefusals(t *testing.T) {
 	}
 	if w := f.post(h.ID, verify.Sign("hmac-sha256", secret, body, time.Now()), body); w.Code != 404 {
 		t.Fatalf("dropped hook: %d", w.Code)
+	}
+	if got := metricstest.Read(t).Since(before, `axiom_hook_total{type="other",outcome="refused"}`); got != 4 {
+		t.Errorf("%v callbacks refused were counted, want 4", got)
 	}
 }
 

@@ -33,7 +33,7 @@ var log = apps.Log.Tags("manifests")
 type Projections interface {
 	live.Store
 	WaitFor(ctx context.Context, tenant uint64, projector, key string, seq uint64, timeout time.Duration) (live.Projected, error)
-	Follow(ctx context.Context, tenant uint64, area live.Area, name string, subjects []string, fn func(live.Event) error) error
+	Follow(ctx context.Context, tenant uint64, area live.Area, name, about string, subjects []string, fn func(live.Event) error) error
 	History(ctx context.Context, tenant uint64, t live.Target, fn func(live.Event) bool) error
 }
 

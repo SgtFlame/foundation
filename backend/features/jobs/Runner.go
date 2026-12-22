@@ -196,12 +196,17 @@ func (r *Runner) Serve(id uint64) error {
 		return nil
 	}
 	subject := fmt.Sprintf("evt.%d.%s.%s.*.*", id, Area, TargetType)
-	if err := r.d.Projections.Follow(r.ctx, id, Area, "jobs.dispatch", []string{subject}, func(e live.Event) error { return r.dispatch(t, e) }); err != nil {
+	if err := r.d.Projections.Follow(r.ctx, id, Area, "jobs.dispatch", "Puts queued jobs on their queue.", []string{subject}, func(e live.Event) error { return r.dispatch(t, e) }); err != nil {
 		return fail(err)
 	}
 	r.discover(t)
 	r.loop(r.o.Discover, func() { r.discover(t) })
 	r.wg.Go(func() { r.watchInstalls(t) })
+	r.wg.Go(func() {
+		if err := r.mend(t); err != nil && r.ctx.Err() == nil {
+			log.Error(r.ctx, err, "jobs: cannot check the delayed jobs of tenant %d", t.id)
+		}
+	})
 	return nil
 }
 
@@ -221,7 +226,7 @@ func (r *Runner) stream(tenant uint64) (jetstream.Stream, error) {
 		return nil, log.Wrap(err)
 	}
 	s, err := js.CreateOrUpdateStream(r.ctx, natsd.Stream(jetstream.StreamConfig{
-		Name: StreamName(tenant), Subjects: []string{Subjects(tenant)}, Storage: jetstream.FileStorage,
+		Name: StreamName(tenant), Description: "Jobs waiting to run, and schedules", Subjects: []string{Subjects(tenant)}, Storage: jetstream.FileStorage,
 		Retention: jetstream.WorkQueuePolicy, Duplicates: project.Duplicates, AllowDirect: true,
 		AllowMsgSchedules: true, AllowRollup: true,
 	}))
@@ -340,25 +345,65 @@ func (r *Runner) dispatch(t *tenant, e live.Event) error {
 	if err := r.serveQueue(t, j.Queue); err != nil {
 		return err
 	}
-	body, _ := json.Marshal(work{ID: j.ID})
 	m := nats.NewMsg(RunSubject(t.id, j.Queue, j.Key))
-	m.Data = body
+	m.Data, _ = json.Marshal(work{ID: j.ID})
 	m.Header.Set(jetstream.MsgIDHeader, fmt.Sprintf("%s#%d", j.ID, j.Dispatch))
 	if time.Until(j.RunAt) > 500*time.Millisecond {
 		// Delayed: the server puts it on its queue when it is due
-		m.Subject = AtSubject(t.id, j.ID)
+		m = delayed(t.id, j)
 		m.Header.Set(jetstream.MsgIDHeader, fmt.Sprintf("%s#%d-at", j.ID, j.Dispatch))
-		// Schedules are by the second: never before the job is due
-		at := j.RunAt.UTC()
-		if at.Truncate(time.Second) != at {
-			at = at.Truncate(time.Second).Add(time.Second)
-		}
-		m.Header.Set("Nats-Schedule", "@at "+at.Format(time.RFC3339))
-		m.Header.Set("Nats-Schedule-Target", RunSubject(t.id, j.Queue, j.Key))
-		m.Header.Set("Nats-Rollup", "sub")
 	}
 	_, err = js.PublishMsg(r.ctx, m)
 	return err
+}
+
+// delayed is the schedule that puts a job on its queue when it is due, in
+// place of one it has already.
+func delayed(tenant uint64, j Job) *nats.Msg {
+	m := nats.NewMsg(AtSubject(tenant, j.ID))
+	m.Data, _ = json.Marshal(work{ID: j.ID})
+	// Schedules are by the second: never before the job is due
+	at := j.RunAt.UTC()
+	if at.Truncate(time.Second) != at {
+		at = at.Truncate(time.Second).Add(time.Second)
+	}
+	m.Header.Set("Nats-Schedule", "@at "+at.Format(time.RFC3339))
+	m.Header.Set("Nats-Schedule-Target", RunSubject(tenant, j.Queue, j.Key))
+	m.Header.Set("Nats-Rollup", "sub")
+	return m
+}
+
+// mend schedules the tenant's delayed jobs again. NATS keeps when they are
+// due beside the messages, and after a crash it may have the message and
+// never send it (seen in forge 23d-7d's walk), so a runner that starts
+// does not rely on it. Doing it twice, or for a job about to run, runs
+// nothing twice: a job has one schedule, and a second work message of a job
+// that runs or has ended is dropped.
+func (r *Runner) mend(t *tenant) error {
+	waiting := map[string]bool{} // on their queue already
+	if err := eachWork(r.ctx, t.stream, t.id, func(w work, _ *jetstream.RawStreamMsg) { waiting[w.ID] = true }); err != nil {
+		return err
+	}
+	jobs, err := unfinished(r.ctx, r.d, t.id)
+	if err != nil {
+		return err
+	}
+	js, err := r.d.Projections.JetStreamFor(r.ctx, t.id)
+	if err != nil {
+		return err
+	}
+	for _, j := range jobs {
+		if j.Status != StatusQueued || j.RunAt.IsZero() || waiting[j.ID] {
+			continue
+		}
+		if err := r.serveQueue(t, j.Queue); err != nil {
+			return err
+		}
+		if _, err := js.PublishMsg(r.ctx, delayed(t.id, j)); err != nil {
+			return log.Wrap(err)
+		}
+	}
+	return nil
 }
 
 // worker tells whether the runner serves only the queues it names.
@@ -387,7 +432,7 @@ func (r *Runner) serveQueue(t *tenant, queue string) error {
 		return nil
 	}
 	cons, err := t.stream.CreateOrUpdateConsumer(r.ctx, jetstream.ConsumerConfig{
-		Durable: ConsumerName(queue), FilterSubjects: []string{fmt.Sprintf("jobs.%d.run.%s.>", t.id, queue)},
+		Durable: ConsumerName(queue), Description: "Runs the jobs of the queue " + queue + ".", FilterSubjects: []string{fmt.Sprintf("jobs.%d.run.%s.>", t.id, queue)},
 		AckPolicy: jetstream.AckExplicitPolicy, AckWait: r.o.AckWait, MaxDeliver: -1, MaxAckPending: 10000,
 	})
 	if err != nil {
@@ -529,8 +574,10 @@ func (r *Runner) handle(t *tenant, msg jetstream.Msg) {
 			}
 		}
 	})
+	done := measuring(t.id, j)
 	fin := r.run(t, j)
 	close(alive)
+	done(fin.Outcome)
 	if r.closing.Load() {
 		return // a stopped runner's job runs again elsewhere
 	}

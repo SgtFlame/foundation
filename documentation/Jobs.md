@@ -166,3 +166,6 @@ A queue whose name starts `placed-` (`jobs.PlacedPrefix`, `jobs.Placed`) is **pl
 ## Changed in forge 88e: running a scheduled trigger now
 
 `jobs.Runner.Fire(args, app, trigger)` runs an app's *On schedule* trigger in about two seconds, beside its schedule, when what it keeps in step has changed. Calls within a second start it once, it never overlaps a scheduled run (the trigger's key), and nothing happens where the app is not installed. Features reach it as `wiring.Env.FireTrigger`.
+
+## Changed in forge 23d-7d: delayed jobs after a crash
+NATS 2.15.2 may lose a message schedule's timer when it is killed: the schedule's message is still in `JOBS_<tenant>`, but never fires, so a delayed job would wait for ever. Each runner therefore publishes the schedules of the delayed jobs it finds queued again when it starts (`Runner.mend`); a job whose time has passed runs at once, and the job id keeps it to one run. Apps' own triggers (`@every`, cron) are not covered yet (forge plan 099-026). While a restored server's work is held (`ControlPlane.md` › *Work held after a restore*) no runner starts.

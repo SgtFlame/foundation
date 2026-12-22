@@ -5,6 +5,7 @@
 package project
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -153,7 +154,7 @@ func (p *Projections) Stream(ctx context.Context, tenant uint64, area live.Area)
 	}
 	s, err = made(func() (jetstream.Stream, error) {
 		cfg := natsd.Stream(jetstream.StreamConfig{
-			Name: name, Subjects: []string{live.StreamSubjects(tenant, area)}, Storage: jetstream.FileStorage,
+			Name: name, Description: "Every change in the area " + string(area), Subjects: []string{live.StreamSubjects(tenant, area)}, Storage: jetstream.FileStorage,
 			Retention: jetstream.LimitsPolicy, Duplicates: Duplicates, AllowDirect: true, AllowAtomicPublish: true,
 		})
 		// an existing stream keeps its replicas: raising them is
@@ -282,13 +283,18 @@ func (p *Projections) run(ctx context.Context, tenant uint64, pr live.Projector,
 		}
 	}
 	cons, err := stream.CreateOrUpdateConsumer(ctx, jetstream.ConsumerConfig{
-		Durable: "prj_" + strings.ReplaceAll(pr.ID, ".", "_"), FilterSubjects: filters,
+		Durable: "prj_" + strings.ReplaceAll(pr.ID, ".", "_"), Description: "Keeps the projection " + cmp.Or(pr.Title, pr.ID) + ".", FilterSubjects: filters,
 		AckPolicy: jetstream.AckExplicitPolicy, DeliverPolicy: jetstream.DeliverAllPolicy, MaxAckPending: 1, AckWait: 30 * time.Second,
 	})
 	if err != nil {
 		return log.Wrapf(err, "cannot make the consumer of projector %s", pr.ID)
 	}
-	cc, err := cons.Consume(func(msg jetstream.Msg) { p.fold(pr, kv, msg) })
+	since := time.Now()
+	cc, err := cons.Consume(func(msg jetstream.Msg) {
+		start := time.Now()
+		p.fold(pr, kv, msg)
+		measureFold(pr.ID, msg, start, since)
+	})
 	if err != nil {
 		return log.Wrapf(err, "cannot start projector %s", pr.ID)
 	}
@@ -297,13 +303,14 @@ func (p *Projections) run(ctx context.Context, tenant uint64, pr live.Projector,
 }
 
 // Follow runs fn on each event of the tenant's area whose subject matches
-// one of subjects, in order, as the durable consumer fol_<name>: work an
+// one of subjects, in order, as the durable consumer fol_<name>, which
+// about describes in a sentence for whoever watches it (forge 72b-1): work an
 // event causes outside the projections, such as copying it into SQLite.
 // fn must be idempotent; an error retries the event a second later. Like
 // a projector, a follower starts the first time it is asked for in a
 // tenant, and catches up from where it stopped.
-func (p *Projections) Follow(ctx context.Context, tenant uint64, area live.Area, name string, subjects []string, fn func(live.Event) error) error {
-	return p.follow(ctx, tenant, area, name, subjects, jetstream.DeliverAllPolicy, fn)
+func (p *Projections) Follow(ctx context.Context, tenant uint64, area live.Area, name, about string, subjects []string, fn func(live.Event) error) error {
+	return p.follow(ctx, tenant, area, name, about, subjects, jetstream.DeliverAllPolicy, fn)
 }
 
 // FollowNew is Follow for a follower that only needs the events committed
@@ -311,8 +318,8 @@ func (p *Projections) Follow(ctx context.Context, tenant uint64, area live.Area,
 // which is made before the first commit that needs it: made, it starts at
 // the stream's end rather than reading the whole history; afterwards it
 // catches up from where it stopped like any follower.
-func (p *Projections) FollowNew(ctx context.Context, tenant uint64, area live.Area, name string, subjects []string, fn func(live.Event) error) error {
-	return p.follow(ctx, tenant, area, name, subjects, jetstream.DeliverNewPolicy, fn)
+func (p *Projections) FollowNew(ctx context.Context, tenant uint64, area live.Area, name, about string, subjects []string, fn func(live.Event) error) error {
+	return p.follow(ctx, tenant, area, name, about, subjects, jetstream.DeliverNewPolicy, fn)
 }
 
 // Following reports whether a follower is made in the tenant's area
@@ -329,7 +336,7 @@ func (p *Projections) Following(ctx context.Context, tenant uint64, area live.Ar
 // FollowerName is a follower's durable consumer.
 func FollowerName(name string) string { return "fol_" + strings.ReplaceAll(name, ".", "_") }
 
-func (p *Projections) follow(ctx context.Context, tenant uint64, area live.Area, name string, subjects []string, deliver jetstream.DeliverPolicy, fn func(live.Event) error) error {
+func (p *Projections) follow(ctx context.Context, tenant uint64, area live.Area, name, about string, subjects []string, deliver jetstream.DeliverPolicy, fn func(live.Event) error) error {
 	key := fmt.Sprintf("%d/follow/%s", tenant, name)
 	p.mu.Lock()
 	started := p.running[key] != nil
@@ -347,7 +354,7 @@ func (p *Projections) follow(ctx context.Context, tenant uint64, area live.Area,
 		return nil
 	}
 	cfg := jetstream.ConsumerConfig{
-		Durable: FollowerName(name), FilterSubjects: subjects,
+		Durable: FollowerName(name), Description: about, FilterSubjects: subjects,
 		AckPolicy: jetstream.AckExplicitPolicy, DeliverPolicy: deliver, MaxAckPending: 1, AckWait: 30 * time.Second,
 	}
 	var cons jetstream.Consumer
@@ -357,6 +364,11 @@ func (p *Projections) follow(ctx context.Context, tenant uint64, area live.Area,
 			cons, err = stream.CreateConsumer(ctx, cfg)
 			if errors.Is(err, jetstream.ErrConsumerExists) {
 				cons, err = stream.Consumer(ctx, cfg.Durable)
+			}
+		} else if old := cons.CachedInfo().Config; old.Description != about {
+			old.Description = about
+			if c, err := stream.UpdateConsumer(ctx, old); err == nil {
+				cons = c
 			}
 		}
 	} else {
@@ -391,8 +403,10 @@ func (p *Projections) follow(ctx context.Context, tenant uint64, area live.Area,
 				}
 			}
 		}()
+		began := time.Now()
 		err = fn(e)
 		close(done)
+		measureFollow(name, tenant, began, err)
 		if err != nil {
 			log.With("subject", msg.Subject()).Error(p.ctx, err, "follower %s failed on event %d; retrying", name, e.Seq)
 			_ = msg.NakWithDelay(time.Second)
@@ -686,7 +700,7 @@ func (p *Projections) Side(ctx context.Context, tenant uint64, name string) (jet
 	if err != nil {
 		return nil, err
 	}
-	kv, err = js.CreateOrUpdateKeyValue(ctx, natsd.KV(jetstream.KeyValueConfig{Bucket: bucket, History: 1, Storage: jetstream.FileStorage}))
+	kv, err = js.CreateOrUpdateKeyValue(ctx, natsd.KV(jetstream.KeyValueConfig{Bucket: bucket, Description: "Kept beside a projection: " + name, History: 1, Storage: jetstream.FileStorage}))
 	if err != nil {
 		return nil, log.Wrapf(err, "cannot make the bucket %s", bucket)
 	}

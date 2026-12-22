@@ -57,7 +57,7 @@ func PublishedTypes(ctx context.Context, deps Deps, tenant uint64) ([]records.En
 func followRollups(args features.ServiceArgs, deps Deps) error {
 	tenant := args.Principal.TenantID
 	subject := fmt.Sprintf("evt.%d.%s.*.*.*", tenant, live.AreaRecords)
-	return deps.Projections.Follow(args.Context(), tenant, live.AreaRecords, Rollups, []string{subject}, func(e live.Event) error {
+	return deps.Projections.Follow(args.Context(), tenant, live.AreaRecords, Rollups, "Recomputes rollups when related records change.", []string{subject}, func(e live.Event) error {
 		return recomputeRollups(deps, e)
 	})
 }

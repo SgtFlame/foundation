@@ -60,7 +60,7 @@ func followGenerations(args features.ServiceArgs, deps Deps) error {
 	}
 	tenant := args.Principal.TenantID
 	t := live.Target{Area: live.AreaDefinitions, Type: TargetType, ID: "*"}
-	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, GenerationsFollower, []string{t.Subjects(tenant)}, func(e live.Event) error {
+	return deps.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, GenerationsFollower, "Rebuilds app projections when an app is upgraded.", []string{t.Subjects(tenant)}, func(e live.Event) error {
 		if _, err := deps.Projections.WaitFor(context.Background(), e.TenantID, Projector, e.Target.Key(), e.Seq, 10*time.Second); err != nil {
 			return err
 		}
