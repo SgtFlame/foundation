@@ -125,6 +125,20 @@
       "action": "entity:taskItem.update",
       "title": "Take or decline a task you were asked to take",
       "description": "The person asked takes the task (accept true) or declines; the proposal is cleared either way."
+    },
+    {
+      "type": "task.linkPost",
+      "graph": "cmd-tasks-task-linkPost",
+      "action": "entity:taskItem.update",
+      "title": "Link a post to a task",
+      "description": "Links a Nexus post to the target task (forge 68n-1): args.link, its workbench link, and title. The task keeps its posts and how many there are, its reports. The same post counts once. Sent only by the Tasks app, for someone who may change the task."
+    },
+    {
+      "type": "task.unlinkPost",
+      "graph": "cmd-tasks-task-unlinkPost",
+      "action": "entity:taskItem.update",
+      "title": "Unlink a post from a task",
+      "description": "Takes a Nexus post (args.link) off the target task (forge 68n-1), and the task's source with it when the post was its source. Sent only by the Tasks app, for someone who may change the task."
     }
   ],
   "queries": [

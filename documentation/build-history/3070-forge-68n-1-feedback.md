@@ -1,0 +1,3 @@
+### Forge 68n-1: a post becomes a task
+
+Built 2026-12-22 (`documentation/Nexus.md` › *Changed in forge 68n-1*). `features/nexus/feedback`: the live calls `nexus.feedback.look|makeTask|linkTask|unlink|board` and the follower `nexus_feedback`; the space permission `space.manageFeedback`; the Nexus app's `nexusFeedback`, `nexusFeedbackBoard`, `nexusFeedbackItem` and `nexusMessage.feedback`; the Tasks app's `purpose`, `kind`, `posts` and `reports`; the primitives `feedback.action` and `feedback.status` with one panel in the workbench. Forge holds the pages. Next: a post on a contact's CRM timeline, and an agent that proposes tasks and finds duplicates.

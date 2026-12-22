@@ -1,0 +1,421 @@
+{
+  "id": "nexus-onFeedbackDone",
+  "name": "Tell a reporter their feedback is done",
+  "description": "Tells a message's author once that what they reported is done (forge 68n-1), as the app: when the last of the work it became is done. Keyed nexus:\u003cmessage\u003e:feedback:done, so a task opened again and finished again tells nobody twice. A bridged author has no account and is told nothing.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusFeedback",
+        "events": [
+          "created",
+          "updated"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "mid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(record?.message ?? \"\") == \"\" ? \"none\" : string(record.message)"
+      }
+    },
+    {
+      "id": "msg",
+      "type": "records.get",
+      "title": "The message",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let ended = string(record?.status ?? \"\") == \"done\" \u0026\u0026 (old == nil || len(old) == 0 || \"status\" in old);\nlet author = string(msg?.author ?? \"\");\nlet what = string(msg?.subject ?? \"\") != \"\" ? string(msg.subject) : string(msg?.text ?? \"\");\n{to: ended \u0026\u0026 msg != nil \u0026\u0026 !(msg.deleted ?? false) \u0026\u0026 string(msg.agent ?? \"\") == \"\" \u0026\u0026 author != \"\" \u0026\u0026 string(msg.feedback?.status ?? \"\") == \"done\" ? [author] : [],\n what: what, link: \"workbench:nexusChannel/\" + string(msg?.channel ?? \"\") + \"?message=\" + mid, key: \"nexus:\" + mid + \":feedback:done\",\n scope: string(record?.space ?? \"\") != \"\" ? \"nexusSpace:\" + string(record.space) : \"nexusChannel:\" + string(msg?.channel ?? \"\")}"
+      }
+    },
+    {
+      "id": "any",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "len(plan.to) \u003e 0"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "to",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.to"
+      }
+    },
+    {
+      "id": "what",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.what"
+      }
+    },
+    {
+      "id": "plain",
+      "type": "text.plain",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "max": 100
+      }
+    },
+    {
+      "id": "title",
+      "type": "data.expression",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"Done: \" + plain"
+      }
+    },
+    {
+      "id": "body",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"What you reported has been finished.\""
+      }
+    },
+    {
+      "id": "link",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.link"
+      }
+    },
+    {
+      "id": "key",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.key"
+      }
+    },
+    {
+      "id": "scope",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "string",
+        "expr": "plan.scope"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "notify.send",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "kind": "reply",
+        "app": "nexus"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "mid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "msg",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "msg",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "msg"
+      }
+    },
+    {
+      "from": {
+        "node": "mid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "mid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "any",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "to",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "what",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "what",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
+        "node": "plain",
+        "pin": "text"
+      },
+      "to": {
+        "node": "title",
+        "pin": "plain"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "link",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "key",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "scope",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "any",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "to",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "recipients"
+      }
+    },
+    {
+      "from": {
+        "node": "title",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "title"
+      }
+    },
+    {
+      "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "body"
+      }
+    },
+    {
+      "from": {
+        "node": "link",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "link"
+      }
+    },
+    {
+      "from": {
+        "node": "key",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "key"
+      }
+    },
+    {
+      "from": {
+        "node": "scope",
+        "pin": "value"
+      },
+      "to": {
+        "node": "notify",
+        "pin": "scope"
+      }
+    }
+  ]
+}

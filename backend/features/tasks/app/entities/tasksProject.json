@@ -81,6 +81,23 @@
       "default": "board"
     },
     {
+      "id": "purpose",
+      "name": "Purpose",
+      "type": "enum",
+      "description": "What the project is for: work, or feedback, a board of what people of a Nexus space reported, listed apart from the others (forge 68n-1)",
+      "options": [
+        {
+          "id": "work",
+          "name": "Work"
+        },
+        {
+          "id": "feedback",
+          "name": "Feedback"
+        }
+      ],
+      "default": "work"
+    },
+    {
       "id": "connection",
       "name": "Tracker connection",
       "type": "connection",

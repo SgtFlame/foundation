@@ -222,3 +222,6 @@ Built 2026-12-08. Nobody is assigned a task without saying yes: `tasks.task.prop
 
 ## Changed in forge 47e (the reschedule tool)
 Built 2026-12-09. The `tasks.reschedule {task, start?, due?, alone?}` tool (graph `fn-tasks-reschedule`, write) sends `tasks.task.reschedule` as the caller, so a chat or agent moves a task and shifts the tasks waiting on it by the same working days in one change; it keeps to an agent run's `reach`, as `tasks.block` does, and a hard deadline's refusal comes back as the tool's error. Test: forge's golden test `timeline-workload-timer`.
+
+## Changed in forge 68n-1 (feedback)
+Built 2026-12-22, for posts of a Nexus space that become tasks (`Nexus.md` › *Changed in forge 68n-1*). `tasksProject.purpose` is `work` (the default) or `feedback`, taken by `tasks.project.create`. `taskItem` gains `kind` (`bug`, `idea`, `question`; empty for other tasks), taken by `tasks.task.create` and `tasks.task.update`, and `posts` (`[{link, title, at}]`) with `reports`, how many there are. Those two change only by `tasks.task.linkPost {link, title}` and `tasks.task.unlinkPost {link}`, which only the app sends, after checking that the person may change the task; linking the same post again changes nothing.

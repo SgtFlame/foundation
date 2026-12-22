@@ -1,0 +1,105 @@
+package feedback
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/live"
+)
+
+// The calls' ids.
+const (
+	CallLook     = "nexus.feedback.look"
+	CallMakeTask = "nexus.feedback.makeTask"
+	CallLinkTask = "nexus.feedback.linkTask"
+	CallUnlink   = "nexus.feedback.unlink"
+	CallBoard    = "nexus.feedback.board"
+)
+
+// Contribute registers the calls. None is a guest's: they have no tenant
+// of their own to put work in.
+func Contribute(reg *extensions.Registry, deps func() Deps) {
+	type post struct {
+		Tenant  string `json:"tenant"`
+		Message string `json:"message"`
+	}
+	add := func(id, title, about string, run func(c live.CallRun, d Deps, p post) *features.ServiceResponse) {
+		live.Calls.Register(reg, live.Call{
+			Descriptor: extensions.Descriptor{ID: id, Source: "nexus"}, Title: title,
+			Description: about + " The caller names a message and its tenant (their own when left out, or the global one), and needs space.manageFeedback in its space (forge 68n-1).",
+			Run: func(c live.CallRun) *features.ServiceResponse {
+				var p post
+				if err := json.Unmarshal(c.Args, &p); err != nil || p.Message == "" {
+					return refuse(c.ServiceArgs, http.StatusBadRequest, "bad_message", "name the message")
+				}
+				return run(c, deps(), p)
+			},
+		})
+	}
+	add(CallLook, "Look at a post as feedback",
+		"What a post became, its space's feedback board, the Tasks projects the caller may add to and the tasks that look like it: {tenant?, message, words?}. Ends with one look event.",
+		func(c live.CallRun, d Deps, p post) *features.ServiceResponse {
+			var req struct {
+				Words string `json:"words"`
+			}
+			_ = json.Unmarshal(c.Args, &req)
+			v, fail := d.Look(c.ServiceArgs, p.Tenant, p.Message, req.Words)
+			if fail == nil {
+				c.Emit("look", v)
+			}
+			return fail
+		})
+	add(CallMakeTask, "Make a post a task",
+		"Makes a post a Tasks task as the caller, and links the two: {tenant?, message, project?, title?, kind?, priority?}. Pressed again after it stopped, it finishes the same task. Ends with one task event.",
+		func(c live.CallRun, d Deps, p post) *features.ServiceResponse {
+			var req Make
+			_ = json.Unmarshal(c.Args, &req)
+			t, fail := d.MakeTask(c.ServiceArgs, p.Tenant, p.Message, req)
+			if fail == nil {
+				c.Emit("task", t)
+			}
+			return fail
+		})
+	add(CallLinkTask, "Link a post to a task",
+		"Links a post to a task the caller may change: {tenant?, message, item}. Ends with one task event.",
+		func(c live.CallRun, d Deps, p post) *features.ServiceResponse {
+			t, fail := d.LinkTask(c.ServiceArgs, p.Tenant, p.Message, itemOf(c.Args))
+			if fail == nil {
+				c.Emit("task", t)
+			}
+			return fail
+		})
+	add(CallUnlink, "Unlink a post from a task",
+		"Takes a task the caller may change off a post: {tenant?, message, item}. Ends with one unlinked event.",
+		func(c live.CallRun, d Deps, p post) *features.ServiceResponse {
+			item := itemOf(c.Args)
+			fail := d.Unlink(c.ServiceArgs, p.Tenant, p.Message, item)
+			if fail == nil {
+				c.Emit("unlinked", map[string]string{"item": item})
+			}
+			return fail
+		})
+	add(CallBoard, "Set a space's feedback board",
+		"Makes the feedback board of a post's space, a Tasks project with the caller as its admin, or takes one of their projects as it: {tenant?, message, project?}. Ends with one board event.",
+		func(c live.CallRun, d Deps, p post) *features.ServiceResponse {
+			var req struct {
+				Project string `json:"project"`
+			}
+			_ = json.Unmarshal(c.Args, &req)
+			b, fail := d.SetBoard(c.ServiceArgs, p.Tenant, p.Message, req.Project)
+			if fail == nil {
+				c.Emit("board", b)
+			}
+			return fail
+		})
+}
+
+func itemOf(args json.RawMessage) string {
+	var req struct {
+		Item string `json:"item"`
+	}
+	_ = json.Unmarshal(args, &req)
+	return req.Item
+}
