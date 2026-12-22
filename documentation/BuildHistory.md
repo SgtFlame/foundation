@@ -2314,3 +2314,7 @@ A lesson's article is edited by its leads in a rich-text room (`nexusDoc` `{less
 ### Forge 66c-4: posts per network and approval buttons in chat (2026-12-21)
 
 A request to approve keeps each network's post with its images and their hashes (*Posts as shown*, `social.postsShown`), drawn on the review page, in Messaging's cards and on Docs pages opened read-only, and stale when any of it changes ([Approvals.md](../Approvals.md) › *Changed in forge 66c-4*). A record card in a bridged channel goes out as its app's `nexusCardOut` with buttons, whose presses reach the app as `nexusCardPress` from the linked person ([Nexus.md](../Nexus.md) › *Changed in forge 66c-4*). Later parts: write a card's words outside before posting the card, give buttons only when the chat shows everything they decide on, and check the person's rights in the app before acting for them; `mui.text` has `lines`.
+
+### Forge 099-019: the review page reads decisions back (2026-12-22)
+
+The review page (`/r/<token>`) waits until the decisions a guest just sent can be read before it shows itself again, so *Approve all* no longer leaves them listed as waiting ([Approvals.md](../Approvals.md) › *Changed in forge 099-019*). Later parts: a page drawn on the server right after its own command reads that command's effect back first.
