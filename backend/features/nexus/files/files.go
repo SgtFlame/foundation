@@ -256,7 +256,7 @@ func (d Deps) Open(ctx context.Context, p features.Principal, message, file stri
 	}
 	id, _ := json.Marshal(message)
 	res, err := data.Find(args, d.Records, data.Query{Entity: entityMessage, Where: map[string]json.RawMessage{"_id": id}, Limit: 1})
-	if err != nil || len(res.Records) == 0 {
+	if err != nil || len(res.Records) == 0 || yes(res.Records[0], "deleted") {
 		return nil, records.FileRef{}, missing
 	}
 	f, _, ok := e.FieldByID("files")

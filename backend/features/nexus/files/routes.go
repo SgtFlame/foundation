@@ -15,7 +15,8 @@ import (
 )
 
 // Where the files are, for a guest's session and a member's; both name the
-// tenant, since a message in a global space keeps its files there.
+// tenant, since a message in a global space keeps its files there; a member's own
+// may be written own.
 const (
 	GuestPath  = "/api/v1/guest/files/"
 	MemberPath = "/api/v1/nexus/files/"
@@ -55,7 +56,7 @@ func Register(router gin.IRouter, deps func() Deps, s Sessions) {
 	})
 	member := router.Group(MemberPath, rest.RequireUser(), func(c *gin.Context) {
 		args, failed := s.Member(rest.Args(c), c.Param("tenant"))
-		if failed == nil && strconv.FormatUint(args.Principal.TenantID, 10) != c.Param("tenant") {
+		if failed == nil && c.Param("tenant") != "own" && strconv.FormatUint(args.Principal.TenantID, 10) != c.Param("tenant") {
 			failed = args.Fail(http.StatusNotFound, refused(errNoChannel))
 		}
 		if failed != nil {

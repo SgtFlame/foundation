@@ -174,6 +174,12 @@ func TestGuestFiles(t *testing.T) {
 			t.Errorf("%s opens the file: %d", who, w.Code)
 		}
 	}
+	if w := two.send(ana, httptest.NewRequest("GET", nexusfiles.MemberPath+"own/m1/"+shot.ID, nil)); w.Code != 200 {
+		t.Errorf("a member's own tenant by name: %d", w.Code)
+	}
+	if w := two.send(ana, httptest.NewRequest("GET", nexusfiles.MemberPath+"7/m1/"+shot.ID, nil)); w.Code != 404 {
+		t.Errorf("another tenant's address: %d", w.Code)
+	}
 	log := one.must(gus, "sp-general", "app.log", "12:00 it broke")
 	if w := one.open(gus, "m1", log.ID); w.Code != 404 {
 		t.Errorf("a file the message does not hold: %d", w.Code)
