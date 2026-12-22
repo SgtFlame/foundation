@@ -1376,6 +1376,24 @@
           "title": "Space guests",
           "description": "Forge 68c-2: how many guests who only joined spaces the tenant may have (its space guests allowance, until billing's plans set it); a join past it is refused with This space is full",
           "min": 0
+        },
+        "guestFilesPerHour": {
+          "type": "integer",
+          "title": "Files a guest attaches an hour",
+          "description": "Forge 68v-1: how many files one guest may attach to messages in an hour, across the tenant; 0 lets guests attach none",
+          "min": 0
+        },
+        "guestFilesMB": {
+          "type": "integer",
+          "title": "Megabytes a guest may store",
+          "description": "Forge 68v-1: how much one guest's attached files may take in the tenant; a deleted message's files stop counting a week later",
+          "min": 0
+        },
+        "guestsFilesGB": {
+          "type": "integer",
+          "title": "Gigabytes all guests may store",
+          "description": "Forge 68v-1: how much the attached files of all the tenant's guests may take together",
+          "min": 0
         }
       }
     },
@@ -1385,7 +1403,10 @@
       "guestRunsPerHour": 20,
       "inviteConnection": "",
       "joinsPerHour": 60,
-      "guestAllowance": 100
+      "guestAllowance": 100,
+      "guestFilesPerHour": 30,
+      "guestFilesMB": 250,
+      "guestsFilesGB": 5
     }
   },
   "ephemeral": [

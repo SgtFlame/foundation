@@ -19,6 +19,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/forms"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
+	"github.com/SgtFlame/foundation/backend/features/records/files/kind"
 	"github.com/gin-gonic/gin"
 )
 
@@ -35,36 +36,6 @@ import (
 // images, never a type a browser would run (HTML, SVG, scripts).
 var Accepted = []string{"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp", "text/plain", "text/csv", ".docx", ".xlsx", ".pptx"}
 
-// byExtension are the content types of files whose bytes do not tell them
-// apart (Office documents are zip files, CSV is text).
-var byExtension = map[string]string{
-	".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-	".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-	".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-	".csv":  "text/csv",
-}
-
-// typeOf is a file's content type from its bytes, never from what the
-// browser says: sniffed (http.DetectContentType), then by extension where
-// the bytes are a zip or text.
-func typeOf(name string, head []byte) string {
-	t := http.DetectContentType(head)
-	if i := strings.IndexByte(t, ';'); i >= 0 {
-		t = t[:i]
-	}
-	ext := strings.ToLower(filepath.Ext(name))
-	if x, ok := byExtension[ext]; ok && (t == "application/zip" || t == "text/plain" || t == "application/octet-stream") {
-		if ext == ".csv" && t != "text/plain" {
-			return t
-		}
-		if ext != ".csv" && t == "text/plain" {
-			return t
-		}
-		return x
-	}
-	return t
-}
-
 // accepts tells whether a field takes a file of type t named name.
 func accepts(f forms.Field, name, t string) bool {
 	list := Accepted
@@ -76,7 +47,7 @@ func accepts(f forms.Field, name, t string) bool {
 		a = strings.ToLower(strings.TrimSpace(a))
 		switch {
 		case strings.HasPrefix(a, "."):
-			if a == ext && byExtension[a] == t {
+			if a == ext && kind.ByExtension[a] == t {
 				return true
 			}
 		case strings.HasSuffix(a, "/*"):
@@ -120,7 +91,7 @@ func keep(ctx context.Context, d Deps, l Limits, p published, f forms.Field, nam
 	if name == "" || name == "." || len(name) > 255 {
 		return records.FileRef{}, errFile{"choose a file with a name"}
 	}
-	head := make([]byte, 512)
+	head := make([]byte, kind.Head)
 	n, err := io.ReadFull(r, head)
 	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
 		return records.FileRef{}, err
@@ -129,7 +100,7 @@ func keep(ctx context.Context, d Deps, l Limits, p published, f forms.Field, nam
 	if n == 0 {
 		return records.FileRef{}, errFile{"the file is empty"}
 	}
-	t := typeOf(name, head)
+	t := kind.Of(name, head)
 	if !accepts(f, name, t) {
 		return records.FileRef{}, errFile{"this kind of file is not taken here"}
 	}
