@@ -976,7 +976,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				configimpl.WithEnv(aisettings.ProvidersID, "openai.apiKey", os.Getenv("OPENAI_API_KEY")),
 			)
 		})
-		wiringEnv.Figures = figures.NewStore(metricsTarget) // the monitoring pages (forge 72c-1)
+		wiringEnv.Figures = figures.NewStore(metricsTarget)                                // the monitoring pages (forge 72c-1)
+		wiringEnv.Logs = victoria.Target                                                   // the alerts' rules over logs (forge 72d-1)
 		wiringEnv.Config = configService                                                   // features read settings (features/wiring: forms)
 		notifications.SetSettings(func(args features.ServiceArgs) notifications.Settings { // keepDays and muted kinds (forge 26e)
 			s, err := config.Read[notifications.Settings](configService, args, notifications.SectionID)
@@ -1432,6 +1433,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			if err := controlplane.SeedApp(features.BackgroundArgs(ctx), projections, appService, liveBus); err != nil {
 				return err
 			}
+			wiring.StartAlerts(ctx, wiringEnv, process) // forge 72d-1
 			// forge 20c-3: the root tenant's script signing key, kept with
 			// the deployment's keys (else in the data directory)
 			var scriptStore ctl.KeyStore = natsauth.DirKeys(dataDir)

@@ -131,6 +131,26 @@ func Keep(ctx context.Context, js jetstream.JetStream, n *Notice, at time.Time) 
 	return log.Code("busy").New("the notice kept changing")
 }
 
+// Now is the notice that stands, nil without one.
+func Now(ctx context.Context, js jetstream.JetStream, now time.Time) (*Notice, error) {
+	kv, err := open(ctx, js)
+	if err != nil {
+		return nil, err
+	}
+	e, err := kv.Get(ctx, key)
+	if errors.Is(err, jetstream.ErrKeyNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, log.Wrap(err)
+	}
+	var k kept
+	if json.Unmarshal(e.Value(), &k) != nil || k.Notice == nil || !now.Before(k.Notice.Until()) {
+		return nil, nil
+	}
+	return k.Notice, nil
+}
+
 // Result is the query's: the server's time, so that a browser whose clock
 // is wrong still counts down right, and the notice, null without one.
 type Result struct {

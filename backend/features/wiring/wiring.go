@@ -172,6 +172,9 @@ type Env struct {
 	// Figures reads the store of figures (forge 72c-1), set where the
 	// process knows one.
 	Figures *figures.Store
+	// Logs is where the deployment's logs are read (forge 72d-1); nil, or
+	// one that names nothing, where they are not stored.
+	Logs func() logging.Target
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

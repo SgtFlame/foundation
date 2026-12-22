@@ -330,7 +330,7 @@ func (d *Demo) At(t time.Time) []byte {
 		rate := r.rate * work * n(r.name)
 		fail := rate * (r.fail + 0.07*slow)
 		d.grow("axiom_request_total", rate-fail, passed, "instance", a, "route", r.name, "outcome", "ok")
-		d.grow("axiom_request_total", fail, passed, "instance", a, "route", r.name, "outcome", "failed")
+		d.grow("axiom_request_total", fail, passed, "instance", a, "route", r.name, "outcome", "5xx")
 		d.times("axiom_request_seconds", rate, passed, r.time*(1+7*slow+0.35*l), "instance", a, "route", r.name)
 	}
 	for _, c := range commands {

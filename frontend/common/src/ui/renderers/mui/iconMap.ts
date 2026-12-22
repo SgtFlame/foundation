@@ -1,5 +1,12 @@
 // The Material icons server-described trees may name, by name
 import AddIcon from '@mui/icons-material/Add'
+// Monitoring's alerts (forge 72d-1)
+import BuildIcon from '@mui/icons-material/Build'
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive'
+import NotificationsPausedIcon from '@mui/icons-material/NotificationsPaused'
+import PreviewIcon from '@mui/icons-material/Preview'
+import RestoreIcon from '@mui/icons-material/Restore'
+import ShowChartIcon from '@mui/icons-material/ShowChart'
 import CircleIcon from '@mui/icons-material/Circle'
 import LinkOffIcon from '@mui/icons-material/LinkOff'
 // Messaging's communities and badges (forge 68j), and blocking a guest (68c)
@@ -386,6 +393,12 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   publish: PublishIcon,
   remove_circle_outline: RemoveCircleOutlineIcon,
   tune: TuneIcon,
+  build: BuildIcon,
+  notifications_active: NotificationsActiveIcon,
+  notifications_paused: NotificationsPausedIcon,
+  preview: PreviewIcon,
+  restore: RestoreIcon,
+  show_chart: ShowChartIcon,
   local_library: LocalLibraryIcon,
   folder_special: FolderSpecialIcon,
   folder_open: FolderOpenIcon,

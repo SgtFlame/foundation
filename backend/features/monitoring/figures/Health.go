@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -54,25 +55,55 @@ func (s State) tone() string {
 	return "default"
 }
 
-// Limits are where a figure needs attention. Forge 72d-1 makes them a
-// person's to set.
-var Limits = struct {
-	SlowRequest float64 // seconds the slowest 5% of requests take
-	Failures    float64 // share of requests that fail
-	Waiting     float64 // seconds the oldest unhandled event has waited
-	Memory      float64 // share of the machine's memory in use
-	Disk        float64 // share of a disk in use
-	CPU         float64 // share of the machine's processors, for five minutes
-	Connections float64 // share of PostgreSQL's connections in use
-	BackupHours float64 // age of the last good backup
-}{SlowRequest: 1, Failures: 0.05, Waiting: 60, Memory: 0.9, Disk: 0.85, CPU: 0.9, Connections: 0.85, BackupHours: 26}
+// limits are where a figure needs attention: the built-in alert rules'
+// (forge 72d-1), by their names, as a release ships them. What a person set
+// since is in Deps.Limits, so a page and an alert never disagree.
+var limits = map[string]float64{
+	"slow":        2,    // seconds the slowest 5% of requests take
+	"failures":    0.02, // share of requests that fail
+	"waiting":     60,   // seconds the oldest unhandled event has waited
+	"memory":      0.9,  // share of a machine's memory in use
+	"disk":        0.85, // share of a disk in use
+	"connections": 0.8,  // share of PostgreSQL's connections in use
+	"transaction": 600,  // seconds a transaction is open
+	"backup":      12,   // hours since the last good backup
+}
+
+// busyCPU is the share of a machine's processors that needs attention, but
+// nobody is told of: being busy is no fault.
+const busyCPU = 0.9
+
+// limits are the ones that hold now.
+func (d Deps) limits(ctx context.Context) map[string]float64 {
+	out := maps.Clone(limits)
+	if d.Limits != nil {
+		maps.Copy(out, d.Limits(ctx))
+	}
+	return out
+}
+
+// limit is a figure, or an alert rule's.
+type limit struct {
+	value float64
+	rule  string
+}
+
+func at(v float64) limit      { return limit{value: v} }
+func ruled(name string) limit { return limit{rule: name} }
+
+func (l limit) in(all map[string]float64) float64 {
+	if l.rule != "" {
+		return all[l.rule]
+	}
+	return l.value
+}
 
 // rule makes a service need attention, or down, while its figure is over a
 // limit. Each series of the expression is judged alone, and the worst named.
 type rule struct {
 	state State
 	expr  string
-	over  float64
+	over  limit
 	why   func(v float64) string
 }
 
@@ -112,9 +143,9 @@ var services = []service{
 		id: "web", title: "Front door", icon: "public", group: "front", page: "/server",
 		beat: heard(`axiom_up{unit="nginx"}`), up: heard(`axiom_up{unit="nginx"}`),
 		rules: []rule{
-			{Slow, `sum(rate(axiom_site_requests_total{status="5xx"}[5m])) / (sum(rate(axiom_site_requests_total[5m])) > 0.05)`, 0.05,
+			{Slow, `sum(rate(axiom_site_requests_total{status="5xx"}[5m])) / (sum(rate(axiom_site_requests_total[5m])) > 0.05)`, at(0.05),
 				func(v float64) string { return Say(v, Share) + " of requests to the web addresses fail" }},
-			{Slow, `sum(` + heard(`axiom_certificate_left_seconds`) + ` < bool 604800)`, 0.5, fixed("A web address's certificate ends within a week")},
+			{Slow, `sum(` + heard(`axiom_certificate_left_seconds`) + ` < bool 604800)`, at(0.5), fixed("A web address's certificate ends within a week")},
 		},
 		rate: `sum(rate(axiom_site_requests_total[1m]))`, rateWord: "requests/s",
 	},
@@ -122,11 +153,11 @@ var services = []service{
 		id: "axiom", title: "Axiom", icon: "hexagon", group: "top", page: "/server",
 		beat: `max(` + heard(`axiom_process_start_seconds`) + `) by (instance)`, up: `min(` + heard(`axiom_up{unit=~"axiom-serve.*"}`) + `) by (machine, unit)`,
 		rules: []rule{
-			{Slow, `sum(rate(axiom_request_total{outcome="failed"}[5m])) / (sum(rate(axiom_request_total[5m])) > 0.05)`, Limits.Failures,
+			{Slow, `sum(rate(axiom_request_total{outcome="5xx"}[5m])) / (sum(rate(axiom_request_total[5m])) > 0.05)`, ruled("failures"),
 				func(v float64) string { return Say(v, Share) + " of requests fail" }},
-			{Slow, requestTimes + ` and (sum(increase(axiom_request_total[5m])) > 20)`, Limits.SlowRequest,
+			{Slow, requestTimes + ` and (sum(increase(axiom_request_total[5m])) > 20)`, ruled("slow"),
 				func(v float64) string { return "The slowest 5% of requests take over " + Say(v, Seconds) }},
-			{Slow, `increase(axiom_panics_total[5m])`, 0.5, fixed("Something in it broke in the last five minutes: see its logs")},
+			{Slow, `increase(axiom_panics_total[5m])`, at(0.5), fixed("Something in it broke in the last five minutes: see its logs")},
 		},
 		rate: `sum(rate(axiom_command_total[1m])) + sum(rate(axiom_projection_folds_total[1m]))`, rateWord: "changes/s",
 		detail: `sum(` + heard(`axiom_live_people`) + `)`, detailWord: "people here",
@@ -135,11 +166,11 @@ var services = []service{
 		id: "work", title: "Background work", icon: "bolt", group: "none", page: "/nats",
 		beat: `max(` + heard(`axiom_nats_server_uptime_seconds`) + `)`,
 		rules: []rule{
-			{Slow, `max(` + heard(`axiom_nats_oldest_pending_seconds`) + `)`, Limits.Waiting,
+			{Slow, `max(` + heard(`axiom_nats_oldest_pending_seconds`) + `)`, ruled("waiting"),
 				func(v float64) string {
 					return "The oldest unhandled event has waited " + Lasted(time.Duration(v*float64(time.Second)))
 				}},
-			{Slow, `sum(increase(axiom_job_total{outcome="dead"}[15m]))`, 0.5,
+			{Slow, `sum(increase(axiom_job_total{outcome="dead"}[15m]))`, at(0.5),
 				func(v float64) string { return "Jobs given up in the last 15 minutes: " + Say(math.Ceil(v), Count) }},
 		},
 		rate: `sum(rate(axiom_job_total[5m]))`, rateWord: "jobs/s",
@@ -149,9 +180,9 @@ var services = []service{
 		id: "nats", title: "NATS", icon: "hub", group: "bus", page: "/nats",
 		beat: `max(` + heard(`axiom_nats_server_uptime_seconds`) + `) by (server)`, up: `min(` + heard(`axiom_up{unit=~"nats-server|axiom-nats.*"}`) + `) by (machine, unit)`,
 		rules: []rule{
-			{Slow, `sum(` + heard(`axiom_nats_server_stored_bytes{type="disk"}`) + `) / sum(` + heard(`axiom_nats_server_stored_bytes{type="disk_limit"}`) + ` > 0)`, Limits.Disk,
+			{Slow, `sum(` + heard(`axiom_nats_server_stored_bytes{type="disk"}`) + `) / sum(` + heard(`axiom_nats_server_stored_bytes{type="disk_limit"}`) + ` > 0)`, ruled("disk"),
 				func(v float64) string { return Say(v, Share) + " of what it may store is used" }},
-			{Slow, `sum(increase(axiom_nats_server_slow_consumers_total[5m]))`, 0.5, fixed("It cut connections that did not keep up")},
+			{Slow, `sum(increase(axiom_nats_server_slow_consumers_total[5m]))`, at(0.5), fixed("It cut connections that did not keep up")},
 		},
 		rate: `sum(rate(axiom_nats_server_messages_total[1m]))`, rateWord: "messages/s",
 		detail: `sum(` + heard(`axiom_nats_server_connections`) + `)`, detailWord: "connections",
@@ -159,16 +190,16 @@ var services = []service{
 	{
 		id: "vault", title: "Vault", icon: "key", group: "side", page: "/machines",
 		beat: heard(`axiom_vault_answers`), up: `min(` + heard(`axiom_vault_answers`) + `)`,
-		rules:  []rule{{Down, `max(` + heard(`axiom_vault_sealed`) + `)`, 0.5, fixed("It is sealed, so nothing can read a secret")}},
+		rules:  []rule{{Down, `max(` + heard(`axiom_vault_sealed`) + `)`, at(0.5), fixed("It is sealed, so nothing can read a secret")}},
 		detail: `max(` + heard(`axiom_vault_answer_seconds`) + `)`, detailUnit: Seconds, detailWord: "to answer",
 	},
 	{
 		id: "postgres", title: "PostgreSQL", icon: "storage", group: "under", page: "/server",
 		beat: `max(` + heard(`axiom_up{unit=~"postgresql.*"}`) + ` or ` + heard(`axiom_postgres_connections_limit`) + `)`, up: `min(` + heard(`axiom_up{unit=~"postgresql.*"}`) + `)`,
 		rules: []rule{
-			{Slow, `sum(` + heard(`axiom_postgres_connections`) + `) / sum(` + heard(`axiom_postgres_connections_limit`) + `)`, Limits.Connections,
+			{Slow, `sum(` + heard(`axiom_postgres_connections`) + `) / sum(` + heard(`axiom_postgres_connections_limit`) + `)`, ruled("connections"),
 				func(v float64) string { return Say(v, Share) + " of its connections are in use" }},
-			{Slow, `max(` + heard(`axiom_postgres_longest_transaction_seconds`) + `)`, 1800,
+			{Slow, `max(` + heard(`axiom_postgres_longest_transaction_seconds`) + `)`, ruled("transaction"),
 				func(v float64) string {
 					return "A transaction has been open for " + Lasted(time.Duration(v*float64(time.Second)))
 				}},
@@ -179,7 +210,7 @@ var services = []service{
 	{
 		id: "monitor", title: "Logs and metrics", icon: "query_stats", group: "bottom", page: "/machines",
 		beat: `max(` + heard(`axiom_store_series`) + ` or ` + heard(`axiom_up{unit=~"victoria-.*|axiomd-gate"}`) + `)`, up: `min(` + heard(`axiom_up{unit=~"victoria-.*|axiomd-gate"}`) + `) by (unit)`,
-		rules: []rule{{Slow, `sum(increase(axiom_store_dropped_total[15m]))`, 100, fixed("The stores are throwing figures or logs away")}},
+		rules: []rule{{Slow, `sum(increase(axiom_store_dropped_total[15m]))`, at(100), fixed("The stores are throwing figures or logs away")}},
 		rate:  `sum(rate(axiom_store_received_total[1m]))`, rateWord: "records/s",
 		detail: `sum(` + heard(`axiom_store_size_bytes`) + `)`, detailUnit: Bytes, detailWord: "stored",
 	},
@@ -187,12 +218,12 @@ var services = []service{
 		id: "machines", title: "Machines", icon: "dns", group: "bottom", page: "/machines",
 		beat: `max(` + heard(`axiom_machine_uptime_seconds`) + `) by (machine)`,
 		rules: []rule{
-			{Down, `max(1 - ` + heard(`axiom_disk_free_bytes{mount="/"}`) + ` / ` + heard(`axiom_disk_size_bytes{mount="/"}`) + `) by (machine)`, 0.98, fixed("A disk is full")},
-			{Slow, `max(1 - ` + heard(`axiom_disk_free_bytes`) + ` / ` + heard(`axiom_disk_size_bytes`) + `) by (machine)`, Limits.Disk,
+			{Down, `max(1 - ` + heard(`axiom_disk_free_bytes{mount="/"}`) + ` / ` + heard(`axiom_disk_size_bytes{mount="/"}`) + `) by (machine)`, at(0.98), fixed("A disk is full")},
+			{Slow, `max(1 - ` + heard(`axiom_disk_free_bytes`) + ` / ` + heard(`axiom_disk_size_bytes`) + `) by (machine)`, ruled("disk"),
 				func(v float64) string { return "A disk is " + Say(v, Share) + " full" }},
-			{Slow, memoryUsed, Limits.Memory, func(v float64) string { return Say(v, Share) + " of the memory is in use" }},
-			{Slow, cpuUsed("5m"), Limits.CPU, func(v float64) string { return "The processors have been " + Say(v, Share) + " busy for five minutes" }},
-			{Slow, `sum(increase(axiom_machine_oom_kills_total[15m]))`, 0.5, fixed("A program was killed because there was no memory left")},
+			{Slow, memoryUsed, ruled("memory"), func(v float64) string { return Say(v, Share) + " of the memory is in use" }},
+			{Slow, cpuUsed("5m"), at(busyCPU), func(v float64) string { return "The processors have been " + Say(v, Share) + " busy for five minutes" }},
+			{Slow, `sum(increase(axiom_machine_oom_kills_total[15m]))`, at(0.5), fixed("A program was killed because there was no memory left")},
 		},
 		detail: `max(` + heard(`axiom_machine_uptime_seconds`) + `)`, detailUnit: Seconds, detailWord: "since the last restart",
 	},
@@ -200,8 +231,8 @@ var services = []service{
 		id: "backups", title: "Backups", icon: "backup", group: "bottom", page: "/machines",
 		beat: `max(` + heard(`axiom_backup_ok`) + `)`,
 		rules: []rule{
-			{Slow, `1 - min(` + heard(`axiom_backup_ok`) + `)`, 0.5, fixed("The last backup failed")},
-			{Slow, `max(` + heard(`axiom_backup_age_seconds`) + `) / 3600`, Limits.BackupHours,
+			{Slow, `1 - min(` + heard(`axiom_backup_ok`) + `)`, at(0.5), fixed("The last backup failed")},
+			{Slow, `max(` + heard(`axiom_backup_age_seconds`) + `) / 3600`, ruled("backup"),
 				func(v float64) string {
 					return "The last good backup is " + Lasted(time.Duration(v*float64(time.Hour))) + " old"
 				}},
@@ -211,7 +242,7 @@ var services = []service{
 	{
 		id: "outside", title: "Outside services", icon: "cable", group: "none", page: "/server",
 		beat: `max(` + heard(`axiom_connection_failing`) + `)`,
-		rules: []rule{{Slow, `sum(max(` + heard(`axiom_connection_failing`) + `) by (tenant))`, 0.5,
+		rules: []rule{{Slow, `sum(max(` + heard(`axiom_connection_failing`) + `) by (tenant))`, at(0.5),
 			func(v float64) string { return "Connections that need attention: " + Say(v, Count) }}},
 		rate: `sum(rate(axiom_connector_calls_total[5m]))`, rateWord: "calls/s",
 	},
@@ -456,10 +487,14 @@ func (d Deps) judge(ctx context.Context, s service, to time.Time, names Names) (
 		}
 		for _, k := range []string{"machine", "instance", "server", "unit"} {
 			if v := l[k]; v != "" {
-				return names.of(k, v)
+				return names.Of(k, v)
 			}
 		}
 		return ""
+	}
+	set, over := d.limits(ctx), make([]float64, len(s.rules))
+	for i, r := range s.rules {
+		over[i] = r.over.in(set)
 	}
 	// at is the state at one time, with why
 	begun := len(beats) == 0
@@ -499,7 +534,7 @@ func (d Deps) judge(ctx context.Context, s service, to time.Time, names Names) (
 		for r := range rules {
 			worst, name := math.Inf(-1), ""
 			for i, g := range rules[r] {
-				if g[j] > s.rules[r].over && g[j] > worst {
+				if g[j] > over[r] && g[j] > worst {
 					worst, name = g[j], who(judged[r][i].Labels, len(judged[r]))
 				}
 			}
@@ -571,6 +606,7 @@ func (d Deps) gauges(ctx context.Context, to time.Time) []Gauge {
 		}
 		return got[0].Last()
 	}
+	set := d.limits(ctx)
 	var out []Gauge
 	add := func(key, label string, limit float64, expr, caption string) {
 		if v, ok := one("max(" + expr + ")"); ok {
@@ -584,9 +620,9 @@ func (d Deps) gauges(ctx context.Context, to time.Time) []Gauge {
 		}
 		return ""
 	}
-	add("cpu", "Processor", Limits.CPU, cpuUsed("1m"), sum(`sum(`+heard(`axiom_machine_cpus`)+`)`, Count, "processors"))
-	add("memory", "Memory", Limits.Memory, memoryUsed, sum(`sum(`+heard(`axiom_machine_memory_bytes{type="total"}`)+`)`, Bytes, "in all"))
-	add("disk", "Disk", Limits.Disk, `1 - `+heard(`axiom_disk_free_bytes{mount="/"}`)+` / `+heard(`axiom_disk_size_bytes{mount="/"}`), d.diskEnds(ctx, to))
+	add("cpu", "Processor", busyCPU, cpuUsed("1m"), sum(`sum(`+heard(`axiom_machine_cpus`)+`)`, Count, "processors"))
+	add("memory", "Memory", set["memory"], memoryUsed, sum(`sum(`+heard(`axiom_machine_memory_bytes{type="total"}`)+`)`, Bytes, "in all"))
+	add("disk", "Disk", set["disk"], `1 - `+heard(`axiom_disk_free_bytes{mount="/"}`)+` / `+heard(`axiom_disk_size_bytes{mount="/"}`), d.diskEnds(ctx, to))
 	return out
 }
 
@@ -603,3 +639,7 @@ func (d Deps) diskEnds(ctx context.Context, to time.Time) string {
 	}
 	return "not filling up"
 }
+
+// RuleLimits are the alert rules' limits this page starts from, for a test
+// that they are the shipped ones.
+func RuleLimits() map[string]float64 { return maps.Clone(limits) }

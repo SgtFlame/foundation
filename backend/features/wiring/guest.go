@@ -143,6 +143,9 @@ func sendDeploymentMail(ctx context.Context, env *Env, m guest.Message) error {
 		return guest.ErrNoSender
 	}
 	msg := map[string]any{"to": []map[string]any{{"address": m.To}}, "subject": m.Subject, "format": "text", "body": m.Body}
+	if m.ID != "" {
+		msg["messageId"] = m.ID
+	}
 	if st.From != "" {
 		from := map[string]any{"address": st.From}
 		if st.FromName != "" {
