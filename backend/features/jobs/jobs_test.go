@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -296,4 +297,24 @@ func TestEnqueueChecksTheGraph(t *testing.T) {
 		t.Error("a job of no graph was enqueued")
 	}
 	_ = data.Projector
+}
+
+// A tenant made after the runner started, as the global tenant is on a
+// server's first start, is served within a few of its looks, not a minute
+// later (forge 099-025).
+func TestStartServesANewTenantSoon(t *testing.T) {
+	f := setup(t, jobs.Defaults)
+	f.publishGraph("work", action("late", nil))
+	r := jobs.New(f.deps, jobs.Options{Name: "runner", Discover: 500 * time.Millisecond})
+	t.Cleanup(r.Close)
+	var made atomic.Bool
+	r.Start(func() ([]uint64, error) {
+		if !made.Load() {
+			return nil, nil
+		}
+		return []uint64{features.LocalTenantID}, nil
+	})
+	f.enqueue(jobs.Request{ID: "j1", Graph: "work", Queue: "default"})
+	made.Store(true)
+	f.hits.wait(t, "late", 1, 4*time.Second)
 }

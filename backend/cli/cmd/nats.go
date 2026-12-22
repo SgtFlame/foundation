@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/gate"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/natsauth"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
 	"github.com/nats-io/nats.go"
@@ -109,6 +110,9 @@ var natsUserCmd = &cobra.Command{
 			return fmt.Errorf("no account %s", natsAccount)
 		}
 		perms := natsauth.Everything
+		if natsGateUser {
+			perms = gate.Permissions
+		}
 		if len(natsAdapterTypes) > 0 {
 			// An external connector adapter's user (forge 21e-2): its types'
 			// calls, svc.connectors and the services they declare, no more
@@ -131,6 +135,8 @@ var natsUserCmd = &cobra.Command{
 var natsTenant uint64
 
 var natsAdapterTypes, natsAdapterServices []string
+
+var natsGateUser bool
 
 var natsTenantCmd = &cobra.Command{
 	Use:   "tenant",
@@ -266,6 +272,7 @@ func init() {
 	natsUserCmd.Flags().StringVar(&natsUser, "name", "serve", "the user's name")
 	natsUserCmd.Flags().StringSliceVar(&natsAdapterTypes, "adapter", nil, "mint an external connector adapter's user, fenced to these connector types (forge 21e-2)")
 	natsUserCmd.Flags().StringSliceVar(&natsAdapterServices, "adapter-services", nil, "the services the adapter's types declare: records, files, connections")
+	natsUserCmd.Flags().BoolVar(&natsGateUser, "gate", false, "with --account CTL: the monitoring gate's user, which may only answer for the log and metric stores (forge 72a-1)")
 	natsCmd.AddCommand(natsInitCmd, natsUserCmd)
 
 	for _, c := range []*cobra.Command{natsReplicasCmd, natsTenantAddCmd, natsPlaceCmd} {

@@ -19,7 +19,7 @@ One `serve` process runs today, but the target is several runners per tenant, in
 | Idempotency | The job id is the target of `job.enqueue`, so a second enqueue of the id commits nothing, however late it comes. A dispatch's message id is `<id>#<dispatch>`, and a finish's command id carries the dispatch and attempt. |
 | Triggers | Each installed event trigger gets a durable consumer on its event stream (`trg_<app>_<trigger>`, metadata `{app, trigger}`), shared by every runner. It starts at the install's or upgrade's time and keeps its position across upgrades. Every runner reconciles the same consumers and schedules from the `apps.install` projection: create, update the filter, or delete, each idempotent. |
 | A command graph's jobs | The outbox rides on the commit's first event (`live.Event.Jobs`). The area's outbox follower (`fol_jobs_outbox_<area>`, a shared durable consumer made with `FollowNew` before the first commit that needs it) enqueues the jobs. Other runners find it by its name. |
-| Which runner serves what | `Runner.Serve(tenant)` attaches a process to a tenant. `Runner.Start(tenants)` serves what a function lists, now and every minute. Each runner discovers queues and outboxes other processes made (every 5 s). |
+| Which runner serves what | `Runner.Serve(tenant)` attaches a process to a tenant. `Runner.Start(tenants)` serves what a function lists, now and every 5 s, so a new tenant's triggers run within seconds (every minute until forge 099-025). Each runner discovers queues and outboxes other processes made (every 5 s). |
 
 ### Jobs
 

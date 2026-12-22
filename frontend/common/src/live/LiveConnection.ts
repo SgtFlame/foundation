@@ -144,6 +144,7 @@ export class LiveConnection {
   private retry?: ReturnType<typeof setTimeout>
   private pinger?: ReturnType<typeof setInterval>
   private lastPong = 0
+  private heard = 0 // when anything last arrived
   private status: LiveStatus = 'offline'
   private hello?: Hello
   private started = false
@@ -382,6 +383,20 @@ export class LiveConnection {
     return url.toString()
   }
 
+  // Asks the server for a sign of life now, and connects now rather than
+  // after the backoff when the connection is gone (forge 23d-7b: a planned
+  // pause); lastHeard tells whether it answered
+  probe() {
+    if (!this.started) return
+    if (this.socket) this.send({ type: 'ping' })
+    else this.reconnectNow()
+  }
+
+  // When the server last said anything, in this computer's time
+  lastHeard(): number {
+    return this.heard
+  }
+
   private reconnectNow() {
     if (this.socket) return
     clearTimeout(this.retry)
@@ -399,13 +414,14 @@ export class LiveConnection {
     socket.onopen = () => {
       opened = true
       this.attempts = 0
-      this.lastPong = Date.now()
+      this.lastPong = this.heard = Date.now()
       this.setStatus('open')
       logger.Tags('socket').debug('connected')
       this.resume()
       this.pinger = setInterval(() => this.ping(), pingEvery)
     }
     socket.onmessage = (event: MessageEvent<string | ArrayBuffer>) => {
+      this.heard = Date.now()
       if (typeof event.data === 'string') this.receive(event.data)
       else this.receiveBinary(new Uint8Array(event.data))
     }

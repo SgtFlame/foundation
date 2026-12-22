@@ -127,8 +127,8 @@ POST
 }
 
 if [[ -z "$only" || "$only" == axiomd ]]; then
-  build axiomd "Axiom control plane daemon (axiomd host, axiomd agent)" "$axiomd" /usr/bin/axiomd "" \
-    packaging/axiomd-agent.service packaging/axiomd-host.service
+  build axiomd "Axiom control plane daemon (axiomd host, axiomd agent, axiomd gate)" "$axiomd" /usr/bin/axiomd "" \
+    packaging/axiomd-agent.service packaging/axiomd-host.service packaging/axiomd-gate.service
 fi
 if [[ -z "$only" || "$only" == server ]]; then
   extra=""
