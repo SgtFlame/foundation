@@ -382,5 +382,7 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 **Cards in bridged channels** (forge 66c-4, `documentation/Nexus.md` › *Changed in forge 66c-4*): what a record card says and offers in an outside chat is its app's `nexusCardOut` (id the message's), and a press comes back only as a `nexusCardPress` of the linked person, which the app decides on after checking their rights; offer a button only when the chat shows everything it decides on. A request to approve keeps each network's post and image hashes (`social.postsShown`): show an image asked about only through the approvals routes, which refuse one replaced since.
 
+**Maintenance notices** (forge 23d-7b, `documentation/ControlPlane.md` › *Maintenance notices*): work that takes the whole server down tells people first, with `axiomd notice` on the host (`--clear` when it is over); a client that keeps its own live connection mounts `MaintenanceNotice` once, and nothing else announces a pause.
+
 
 **Monitoring** (forge 72a-1, `documentation/Monitoring.md`): containers reach NATS and Vault, never each other (no HTTP from one service to another's address); a deployment's logs and metrics are written and read only over NATS through its gate (`controlplane/gate`: `gate.Put` for a daemon, `gate.Transport` for `serve`), and each machine's journal is shipped by its own `axiomd` (`controlplane/ship`). Never log a query's values, and add a new public address that holds a token to `ship`'s list of what is cut.

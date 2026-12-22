@@ -15,6 +15,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/project"
+	"github.com/SgtFlame/foundation/backend/features/maintenance"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -346,6 +347,16 @@ func followEvents(ctx context.Context, deps func() Deps) error {
 		}
 		md, _ := m.Metadata()
 		id := "ctl-event-" + strconv.FormatUint(md.Sequence.Stream, 10)
+		// forge 23d-7b: a planned pause is everyone's to know
+		if e.Kind == ctl.EventNotice {
+			if err := keepNotice(ctx, deps(), e); err != nil {
+				log.Error(ctx, err, "controlplane: cannot keep a maintenance notice")
+				_ = m.NakWithDelay(time.Second)
+				return
+			}
+			_ = m.Ack()
+			return
+		}
 		// forge 23e-5a: a run's progress goes to the run, not to every
 		// target's lastEvent
 		if _, ok := runOf(e); ok {
@@ -372,6 +383,28 @@ func followEvents(ctx context.Context, deps func() Deps) error {
 	}
 	go func() { <-ctx.Done(); cc.Stop() }()
 	return nil
+}
+
+// keepNotice keeps what a host's daemon says of a planned pause (forge
+// 23d-7b) for the maintenance.notice query. Only a host may say it, and a
+// notice that cannot be shown is dropped.
+func keepNotice(ctx context.Context, d Deps, e ctl.Event) error {
+	if e.Target.Kind != ctl.KindHost {
+		return nil
+	}
+	var n *maintenance.Notice
+	if len(e.Data) > 0 && string(e.Data) != "null" {
+		n = &maintenance.Notice{}
+		err := json.Unmarshal(e.Data, n)
+		if err == nil {
+			err = n.Check(e.At)
+		}
+		if err != nil {
+			log.Warn(ctx, "controlplane: dropped a notice from %s: %v", e.Target.Key(), err)
+			return nil
+		}
+	}
+	return maintenance.Keep(ctx, d.Projections.JetStream(), n, e.At)
 }
 
 // watchFacts copies ctl_facts into the records' facts.

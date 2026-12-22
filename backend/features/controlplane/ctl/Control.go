@@ -102,6 +102,9 @@ const (
 	EventProgress = "progress"
 	EventDone     = "done"
 	EventFailed   = "failed"
+	// EventNotice is not a request's: a host tells of a planned pause, or,
+	// without Data, that it is over (forge 23d-7b, features/maintenance)
+	EventNotice = "notice"
 )
 
 // Event is a request's progress or outcome on CTL.
