@@ -58,6 +58,9 @@ type fixture struct {
 	// started the hand-off sign-ins started (connection, return, nonce).
 	signedIn map[string]string
 	started  [][3]string
+	// lag is how long after a decision is committed its record can be read
+	lag    time.Duration
+	writes sync.WaitGroup
 	// root is the knowledge base's
 	root string
 }
@@ -74,7 +77,8 @@ func setup(t *testing.T) *fixture {
 	entities.Contribute(reg, func() entities.Deps { return entityDeps })
 	data.Contribute(reg, func() data.Deps { return deps })
 	f := &fixture{t: t, root: t.TempDir(), now: time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)}
-	// A stand-in for the approvals app's command: it notes what it gets
+	// A stand-in for the approvals app's command: it notes what it gets and
+	// makes the decision's record, after f.lag
 	live.Projectors.Register(reg, live.Projector{Descriptor: extensions.Descriptor{ID: "test.review"}, Title: "Decisions", Area: live.AppArea("test"),
 		Fold: func(fd live.Fold) (json.RawMessage, error) { return json.RawMessage(`{}`), nil }})
 	live.Commands.Register(reg, live.Command{
@@ -91,20 +95,31 @@ func setup(t *testing.T) *fixture {
 			}
 			f.mu.Lock()
 			f.got = append(f.got, decided{Target: d.Target.ID, Verdict: a.Verdict, Comment: a.Comment, Version: a.Version, User: d.Principal.UserID, Guest: d.Principal.Guest})
+			lag, id := f.lag, fmt.Sprintf("dc%d", len(f.got))
 			f.mu.Unlock()
+			raw, _ := json.Marshal(map[string]any{"entity": "apprDecision", "values": map[string]any{"request": d.Target.ID, "by": fmt.Sprint(d.Principal.UserID),
+				"verdict": a.Verdict, "comment": a.Comment, "version": a.Version}})
+			f.writes.Add(1)
+			time.AfterFunc(lag, func() {
+				defer f.writes.Done()
+				if res := f.bus.Execute(bus.Request{ServiceArgs: args(), ID: "made-" + id, Type: "record.create", Target: id, Args: raw}); res.Common.Code >= 300 {
+					t.Errorf("the decision's record: %s %+v", res.Common.Message, res.Problems)
+				}
+			})
 			return []live.NewEvent{{Type: "decided", Data: map[string]string{"verdict": a.Verdict}}}, nil
 		},
 	})
 	ns := natsd.StartTest(t)
 	f.p = project.New(ns.JS(), reg)
 	t.Cleanup(f.p.Close)
+	t.Cleanup(f.writes.Wait)
 	f.bus = bus.New(f.p)
 	deps = data.Deps{Projections: f.p, Bus: f.bus, Users: func(tenant uint64, ids []uint64) map[uint64]data.User {
 		return map[uint64]data.User{guestID: {Username: "priya@beanthere.example", DisplayName: "Priya"}}
 	}}
 	f.deps = &deps
 	entityDeps = entities.Deps{Projections: f.p, OnPublish: func(a features.ServiceArgs) error { return data.Follow(a, deps) }}
-	for _, name := range []string{"apprLink", "apprRequest", "apprConnect", "apprShare"} {
+	for _, name := range []string{"apprLink", "apprRequest", "apprDecision", "apprConnect", "apprShare"} {
 		raw, err := os.ReadFile(filepath.Join("../app/files/entities", name+".json"))
 		if err != nil {
 			t.Fatal(err)
@@ -298,6 +313,35 @@ func TestReviewLink(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if code, body := get(t, priya, srv.URL+"/r/"+token); code != 404 || !strings.Contains(body, "This link does not work") {
 		t.Errorf("a revoked link (%d)", code)
+	}
+}
+
+// Approve all, and a single decision, show the page only once the decisions
+// can be read, so what the guest just decided is not listed as waiting
+// again (forge 099-019).
+func TestDecisionsReadBack(t *testing.T) {
+	f := setup(t)
+	f.lag = 400 * time.Millisecond
+	srv := f.serve()
+	token := f.link("lnk1", nil)
+	for i := 1; i <= 4; i++ {
+		f.ok("record.create", fmt.Sprintf("rq%d", i), map[string]any{"entity": "apprRequest", "values": map[string]any{"entity": "gtmContentItem", "record": fmt.Sprintf("post%d", i),
+			"title": fmt.Sprintf("Post %d", i), "shown": "Beans.", "version": i, "requestedBy": "1", "approvers": []string{fmt.Sprint(guestID)}, "status": "waiting"}})
+	}
+	time.Sleep(300 * time.Millisecond)
+	priya := browser()
+	post(t, priya, srv.URL+"/r/"+token+"/code", nil)
+	if _, body := post(t, priya, srv.URL+"/r/"+token+"/verify", url.Values{"code": {f.lastCode()}}); !strings.Contains(body, "Waiting for you (4)") {
+		t.Fatalf("the page before deciding: %s", body)
+	}
+	if code, body := post(t, priya, srv.URL+"/r/"+token, url.Values{"request": {"rq1"}, "verdict": {"changes"}, "version": {"1"}, "comment": {"Shorter"}}); code != 200 || !strings.Contains(body, "Waiting for you (3)") || !strings.Contains(body, "You asked for changes") {
+		t.Errorf("the page after one decision (%d): %s", code, body)
+	}
+	if code, body := post(t, priya, srv.URL+"/r/"+token, url.Values{"all": {"1"}}); code != 200 || !strings.Contains(body, "Everything waiting was approved") || !strings.Contains(body, "Nothing waits for your decision.") {
+		t.Errorf("the page after Approve all (%d): %s", code, body)
+	}
+	if len(f.got) != 4 {
+		t.Errorf("decided %+v", f.got)
 	}
 }
 
