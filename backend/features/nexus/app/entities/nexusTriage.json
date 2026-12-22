@@ -1,0 +1,145 @@
+{
+  "name": "Triage proposal",
+  "owner": "app:nexus",
+  "titleField": "title",
+  "description": "Forge 68n-3: what a space's triage agent proposes for one message, its id the message's: a task's title, kind, priority and summary, and what it looks the same as. A proposal is not work: accepting it opens the panel filled in, and a person makes the task. Written only by the app (triage.*), read only by those whose role in the space holds space.manageFeedback",
+  "fields": [
+    {
+      "id": "message",
+      "name": "Message",
+      "type": "text",
+      "description": "The message's id",
+      "required": true
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "text",
+      "description": "The message's channel"
+    },
+    {
+      "id": "space",
+      "name": "Space",
+      "type": "text",
+      "description": "The channel's space, whose moderators read this",
+      "required": true
+    },
+    {
+      "id": "state",
+      "name": "State",
+      "type": "enum",
+      "description": "checking while the agent reads, proposed until a person accepts or dismisses it",
+      "options": [
+        {
+          "id": "checking",
+          "name": "Checking"
+        },
+        {
+          "id": "proposed",
+          "name": "Proposed"
+        },
+        {
+          "id": "accepted",
+          "name": "Accepted"
+        },
+        {
+          "id": "dismissed",
+          "name": "Dismissed"
+        }
+      ],
+      "default": "proposed"
+    },
+    {
+      "id": "title",
+      "name": "Title",
+      "type": "text",
+      "description": "The title it proposes for the task"
+    },
+    {
+      "id": "kind",
+      "name": "Kind",
+      "type": "enum",
+      "description": "What it reads the message as",
+      "options": [
+        {
+          "id": "bug",
+          "name": "Bug"
+        },
+        {
+          "id": "idea",
+          "name": "Idea"
+        },
+        {
+          "id": "question",
+          "name": "Question"
+        }
+      ]
+    },
+    {
+      "id": "priority",
+      "name": "Priority",
+      "type": "text",
+      "description": "low, medium, high or urgent"
+    },
+    {
+      "id": "summary",
+      "name": "Summary",
+      "type": "text",
+      "description": "What is reported, in one line"
+    },
+    {
+      "id": "duplicates",
+      "name": "Duplicates",
+      "type": "json",
+      "description": "Up to three earlier reports it looks like: [{where: task or topic, id, tenant, channel, title, ref, status, via, same, why}]; same is false for one only related, via the topic a task was found through"
+    },
+    {
+      "id": "agent",
+      "name": "Agent",
+      "type": "text",
+      "description": "The id of the agent that proposed it"
+    },
+    {
+      "id": "run",
+      "name": "Run",
+      "type": "text",
+      "description": "The check that was asked for last; empty for the one a new topic starts"
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When it was proposed, or its check asked for"
+    },
+    {
+      "id": "by",
+      "name": "Settled by",
+      "type": "relation",
+      "description": "Who accepted or dismissed it, or asked for the check",
+      "relation": {
+        "entity": "user"
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "id": "by_channel",
+      "fields": [
+        "channel",
+        "state"
+      ]
+    },
+    {
+      "id": "by_space",
+      "fields": [
+        "space",
+        "state"
+      ]
+    }
+  ],
+  "access": {
+    "create": "principal.kind == 'app' || principal.kind == 'service'",
+    "update": "principal.kind == 'app' || principal.kind == 'service'",
+    "delete": "principal.kind == 'app' || principal.kind == 'service'"
+  }
+}

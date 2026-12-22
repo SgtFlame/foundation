@@ -131,6 +131,10 @@ type View struct {
 	Projects  []Project `json:"projects"`
 	Links     []Linked  `json:"links"`
 	Similar   []Task    `json:"similar"`
+	// Triage is the space's triage agent and Proposal what it proposes for
+	// the post, if anything (forge 68n-3)
+	Triage   Triage    `json:"triage"`
+	Proposal *Proposal `json:"proposal"`
 }
 
 var okID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,120}$`)
@@ -389,6 +393,7 @@ func (d Deps) Look(args features.ServiceArgs, tenant, message, words string) (Vi
 		mine[l.Item] = l.Mine
 		v.Links = append(v.Links, l)
 	}
+	v.Triage, v.Proposal = d.triage(post), d.proposal(args, post)
 	if v.Tasks = d.hasTasks(args); !v.Tasks {
 		return v, nil
 	}
@@ -424,6 +429,10 @@ type Make struct {
 	Title    string `json:"title"`   // the post's when empty
 	Kind     string `json:"kind"`
 	Priority string `json:"priority"`
+	// Summary is the task's description
+	Summary string `json:"summary"`
+	// Also are other posts about the same, linked to the task with this one
+	Also []string `json:"also"`
 }
 
 // taskID is the id of the nth task a post becomes in the caller's tenant,
@@ -463,6 +472,10 @@ func (d Deps) MakeTask(args features.ServiceArgs, tenant, message string, m Make
 	if !d.mayAdd(args, m.Project) {
 		return Task{}, refuse(args, http.StatusForbidden, "access_denied", "you may not add tasks to that project")
 	}
+	also, fail := d.others(args, post, m.Also)
+	if fail != nil {
+		return Task{}, fail
+	}
 	if m.Title = strings.TrimSpace(m.Title); m.Title == "" {
 		m.Title = post.Title
 	}
@@ -487,6 +500,9 @@ func (d Deps) MakeTask(args features.ServiceArgs, tenant, message string, m Make
 		if m.Priority != "" {
 			a["priority"] = m.Priority
 		}
+		if m.Summary = strings.TrimSpace(m.Summary); m.Summary != "" {
+			a["description"] = m.Summary
+		}
 		if fail := d.send(args, "tasks.task.create", item, a); fail != nil {
 			d.settle(args.Context(), own)
 			if _, r, _ := d.task(args.Context(), own, item); len(r) == 0 || str(r["sourceLink"]) != post.Link() {
@@ -498,7 +514,14 @@ func (d Deps) MakeTask(args features.ServiceArgs, tenant, message string, m Make
 	if item == "" {
 		return Task{}, refuse(args, http.StatusConflict, "too_many", "this post became too many tasks")
 	}
-	return d.link(args, post, item)
+	t, fail := d.link(args, post, item)
+	for _, o := range also {
+		if fail != nil {
+			break
+		}
+		t, fail = d.link(args, o, item)
+	}
+	return t, fail
 }
 
 // LinkTask links the post to a task the caller may change.
@@ -536,6 +559,9 @@ func (d Deps) link(args features.ServiceArgs, post Post, item string) (Task, *fe
 		"channel": post.Channel, "space": post.Space, "by": id(args.Principal.UserID),
 	}); fail != nil {
 		return Task{}, fail
+	}
+	if fail := d.settleProposal(args, post, "accepted"); fail != nil {
+		log.Warn(args.Context(), "cannot settle a triage proposal: %s", fail.Message) // the post is a task; the card only stays
 	}
 	d.settle(args.Context(), post.Tenant)
 	if err := d.Sync(args.Context(), own, item, 0); err != nil {

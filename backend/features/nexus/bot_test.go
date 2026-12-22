@@ -85,8 +85,11 @@ func (s *stack) waitBot(conn, root string, n int, what string) []messaging.Messa
 	}
 }
 
-func (s *stack) jobLines() string {
-	v, _, _ := s.subs.Once(user(1), "jobs.list", []byte(`{}`))
+func (s *stack) jobLines() string { return s.jobLinesAs(user(1)) }
+
+// jobLinesAs are the jobs of a principal's tenant.
+func (s *stack) jobLinesAs(as features.ServiceArgs) string {
+	v, _, _ := s.subs.Once(as, "jobs.list", []byte(`{}`))
 	all, _ := json.Marshal(v)
 	var byKey map[string]json.RawMessage
 	_ = json.Unmarshal(all, &byKey)

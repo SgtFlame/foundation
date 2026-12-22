@@ -48,6 +48,40 @@ export interface FeedbackView {
   projects: { id: string; name: string; purpose: string }[]
   links: FeedbackLink[]
   similar: FeedbackTask[]
+  triage: FeedbackTriage
+  proposal: FeedbackProposal | null
+}
+
+// The space's triage agent (forge 68n-3)
+export interface FeedbackTriage {
+  on: boolean
+  tags: string[]
+  instructions: string
+  mayChange: boolean
+}
+
+// An earlier report it says a post repeats
+export interface FeedbackDuplicate {
+  where: 'task' | 'topic'
+  id: string
+  tenant?: string
+  channel?: string
+  title: string
+  ref: string
+  status: FeedbackStatus
+  via: string
+  same: boolean // false for one only related
+  why: string
+  mine: boolean
+}
+
+export interface FeedbackProposal {
+  state: 'checking' | 'proposed' | 'accepted' | 'dismissed'
+  title: string
+  kind: FeedbackKind
+  priority: string
+  summary: string
+  duplicates: FeedbackDuplicate[]
 }
 
 export interface FeedbackPost {
@@ -99,11 +133,14 @@ async function ask<T>(call: string, post: FeedbackPost, args: object = {}, signa
 
 export const Feedback = {
   look: (post: FeedbackPost, words: string, signal?: AbortSignal) => ask<FeedbackView>('look', post, { words }, signal),
-  makeTask: (post: FeedbackPost, task: { project: string; title: string; kind: FeedbackKind; priority: string }) => ask<FeedbackTask>('makeTask', post, task),
+  makeTask: (post: FeedbackPost, task: { project: string; title: string; kind: FeedbackKind; priority: string; summary?: string; also?: string[] }) => ask<FeedbackTask>('makeTask', post, task),
   linkTask: (post: FeedbackPost, item: string) => ask<FeedbackTask>('linkTask', post, { item }),
   unlink: (post: FeedbackPost, item: string) => ask<{ item: string }>('unlink', post, { item }),
   crmLook: (post: FeedbackPost, signal?: AbortSignal) => ask<CrmView>('crmLook', post, {}, signal),
   addToCrm: (post: FeedbackPost, note: { contact: string; deal: string; note: string; name: string }) => ask<CrmNote>('addToCrm', post, note),
+  check: (post: FeedbackPost) => ask<FeedbackProposal>('check', post),
+  dismiss: (post: FeedbackPost) => ask<{ message: string }>('dismiss', post),
+  setTriage: (post: FeedbackPost, t: { on: boolean; tags: string[]; instructions: string }) => ask<FeedbackTriage>('setTriage', post, t),
   board: (post: FeedbackPost, project = '') => ask<FeedbackBoard>('board', post, { project }),
 }
 

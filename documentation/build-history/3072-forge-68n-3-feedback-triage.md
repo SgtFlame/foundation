@@ -1,0 +1,3 @@
+### Forge 68n-3: a triage agent for feedback
+
+Built 2026-12-22 (`documentation/Nexus.md` › *Changed in forge 68n-3*). `features/nexus/feedback/triage.go`: the live calls `nexus.feedback.check`, `dismiss` and `setTriage`; `makeTask` takes a summary and other posts. The entity type `nexusTriage`, the commands `triage.*`, the trigger `onFeedbackTopic`, the job `nexus-triageRun` and the editable prompt `nexus-feedbackTriage`. The primitive `feedback.triage` and the panel's parts. An agent kept by the app with a field of its own (`triageSpace`) is guarded by its access rules, so people cannot take it over. Forge holds the pages.

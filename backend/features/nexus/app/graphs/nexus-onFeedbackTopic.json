@@ -1,0 +1,331 @@
+{
+  "id": "nexus-onFeedbackTopic",
+  "name": "A topic to triage",
+  "description": "Has a space's triage agent read each new forum topic once (forge 68n-3), as the app: when a topic is made with one of the tags the agent reads, or given one later, it enqueues nexus-triageRun, keyed by the topic. Topics agents write, and those in channels of a few, are left alone.",
+  "kind": "app.trigger",
+  "version": 1,
+  "owner": "app:nexus",
+  "nodes": [
+    {
+      "id": "event",
+      "type": "records.onChanged",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusMessage",
+        "events": [
+          "created",
+          "updated"
+        ],
+        "ownChanges": true
+      }
+    },
+    {
+      "id": "maybe",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "let r = record ?? {}; len(r.tags ?? []) \u003e 0 \u0026\u0026 string(r.parent ?? \"\") == \"\" \u0026\u0026 string(r.board ?? \"\") != \"\" \u0026\u0026 string(r.agent ?? \"\") == \"\" \u0026\u0026 !(r.deleted ?? false) \u0026\u0026 !(r.proposed ?? false) \u0026\u0026 r.feedback == nil \u0026\u0026 (old == nil || len(old) == 0 || \"tags\" in old)"
+      }
+    },
+    {
+      "id": "ifMaybe",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 0
+      }
+    },
+    {
+      "id": "cid",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string((record ?? {}).channel ?? \"\") == \"\" ? \"none\" : string(record.channel)"
+      }
+    },
+    {
+      "id": "chan",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "entity": "nexusChannel"
+      }
+    },
+    {
+      "id": "aq",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "{where: {triageSpace: string(chan?.space ?? \"\") == \"\" ? \"none\" : string(chan.space)}, limit: 1}"
+      }
+    },
+    {
+      "id": "agents",
+      "type": "records.query",
+      "title": "The space's triage agent",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "entity": "nexusAgent"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "data.expression",
+      "position": {
+        "x": 1700,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "let a = first(agents ?? []);\nlet want = map(a?.triageTags ?? [], lower(string(#)));\nlet has = map((record ?? {}).tags ?? [], lower(string(#)));\na != nil \u0026\u0026 (a.enabled ?? true) \u0026\u0026 string(chan?.style ?? \"\") == \"forum\" \u0026\u0026 (!(chan?.private ?? false) || (chan?.spaceOpen ?? false)) \u0026\u0026 any(concat(want, map(want, # + \"s\")), # in has)"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "jobId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 400
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"triage-\" + id"
+      }
+    },
+    {
+      "id": "inputs",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 600
+      },
+      "config": {
+        "type": "json",
+        "expr": "{message: id, run: \"\"}"
+      }
+    },
+    {
+      "id": "enqueue",
+      "type": "jobs.enqueue",
+      "title": "Read it as a job",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "graph": "nexus-triageRun"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "maybe",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "old"
+      },
+      "to": {
+        "node": "maybe",
+        "pin": "old"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "ifMaybe",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "maybe",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ifMaybe",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "cid",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "cid",
+        "pin": "value"
+      },
+      "to": {
+        "node": "chan",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "aq",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "aq",
+        "pin": "value"
+      },
+      "to": {
+        "node": "agents",
+        "pin": "query"
+      }
+    },
+    {
+      "from": {
+        "node": "agents",
+        "pin": "records"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "agents"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "chan",
+        "pin": "record"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "chan"
+      }
+    },
+    {
+      "from": {
+        "node": "ifMaybe",
+        "pin": "true"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "ok",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "jobId",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "id"
+      },
+      "to": {
+        "node": "inputs",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "jobId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "inputs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "enqueue",
+        "pin": "inputs"
+      }
+    }
+  ]
+}

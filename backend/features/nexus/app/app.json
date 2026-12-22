@@ -42,7 +42,8 @@
     "nexusCardPress",
     "nexusFeedback",
     "nexusFeedbackBoard",
-    "nexusFeedbackItem"
+    "nexusFeedbackItem",
+    "nexusTriage"
   ],
   "commands": [
     {
@@ -646,6 +647,34 @@
       "action": "entity:nexusFeedbackItem.create",
       "title": "Keep a feedback item",
       "description": "Keeps what a space's moderators see of one task on its feedback board (forge 68n-1), its target <space>-<tenant>-<task>: made, changed, or taken away with gone once the task leaves the board. A reading older than the one kept changes nothing. Sent only by the Nexus app."
+    },
+    {
+      "type": "triage.propose",
+      "graph": "cmd-nexus-triage-propose",
+      "action": "entity:nexusTriage.create",
+      "title": "Propose a task for a message",
+      "description": "Keeps what a space's triage agent proposes for the target message (forge 68n-3). A topic's first check proposes once: a retry changes nothing. A check asked for later (run) fills in the proposal waiting for it. Sent only by the Nexus app."
+    },
+    {
+      "type": "triage.settle",
+      "graph": "cmd-nexus-triage-settle",
+      "action": "entity:nexusTriage.update",
+      "title": "Settle a proposal",
+      "description": "Accepts or dismisses the triage agent's proposal for the target message (forge 68n-3): accepted once the message became a task. Settling one already settled, or a message without a proposal, changes nothing. Sent only by the Nexus app, for someone whose role in the space holds space.manageFeedback."
+    },
+    {
+      "type": "triage.ask",
+      "graph": "cmd-nexus-triage-ask",
+      "action": "entity:nexusTriage.create",
+      "title": "Check a message for duplicates",
+      "description": "Has the space's triage agent check the target message again (forge 68n-3), one older than the agent too: marks it checking and enqueues nexus-triageRun once per run, a key the caller makes. Sent only by the Nexus app, for someone whose role in the space holds space.manageFeedback."
+    },
+    {
+      "type": "triage.setAgent",
+      "graph": "cmd-nexus-triage-setAgent",
+      "action": "entity:nexusAgent.create",
+      "title": "Set a space's triage agent",
+      "description": "Sets a space's triage agent (forge 68n-3), its target the agent's id: made the first time, on or off (enabled), the tags of the topics it reads and what else it should know (instructions). Sent only by the Nexus app, for someone whose role in the space holds space.manageRoles."
     }
   ],
   "queries": [
@@ -757,7 +786,8 @@
         "entity:nexusCardPress.*",
         "entity:nexusFeedback.*",
         "entity:nexusFeedbackBoard.*",
-        "entity:nexusFeedbackItem.*"
+        "entity:nexusFeedbackItem.*",
+        "entity:nexusTriage.*"
       ]
     },
     {
@@ -857,7 +887,8 @@
         "entity:nexusLessonDraft.update",
         "entity:nexusFeedback.read",
         "entity:nexusFeedbackBoard.read",
-        "entity:nexusFeedbackItem.read"
+        "entity:nexusFeedbackItem.read",
+        "entity:nexusTriage.read"
       ],
       "rowRules": {
         "nexusChannel": "!(record.private ?? false) || principal.hasRole('member', record._id) || string(record.owner ?? '') == principal.user",
@@ -888,7 +919,8 @@
         "nexusLessonDraft": "string(record.channel ?? '') != ''",
         "nexusFeedback": "principal.may('space.manageFeedback', record.space)",
         "nexusFeedbackBoard": "principal.may('space.manageFeedback', record.space)",
-        "nexusFeedbackItem": "principal.may('space.manageFeedback', record.space)"
+        "nexusFeedbackItem": "principal.may('space.manageFeedback', record.space)",
+        "nexusTriage": "principal.may('space.manageFeedback', record.space)"
       }
     },
     {
@@ -1013,7 +1045,8 @@
         "entity:nexusCommunity.read",
         "entity:nexusFeedback.read",
         "entity:nexusFeedbackBoard.read",
-        "entity:nexusFeedbackItem.read"
+        "entity:nexusFeedbackItem.read",
+        "entity:nexusTriage.read"
       ],
       "rowRules": {
         "nexusSpace": "principal.hasRole('spaceModerator', record._id)",
@@ -1024,7 +1057,8 @@
         "nexusCommunity": "any(record.spaces ?? [], principal.hasRole('spaceModerator', #))",
         "nexusFeedback": "principal.may('space.manageFeedback', record.space)",
         "nexusFeedbackBoard": "principal.may('space.manageFeedback', record.space)",
-        "nexusFeedbackItem": "principal.may('space.manageFeedback', record.space)"
+        "nexusFeedbackItem": "principal.may('space.manageFeedback', record.space)",
+        "nexusTriage": "principal.may('space.manageFeedback', record.space)"
       },
       "guests": true
     },
@@ -1353,6 +1387,12 @@
       "title": "Feedback was finished",
       "description": "Tells a message's author once that what they reported is done (forge 68n-1), as the app: when the last of the work it became is done. Keyed nexus:<message>:feedback:done, so a task opened again and finished again tells nobody twice. A bridged author has no account and is told nothing.",
       "graph": "nexus-onFeedbackDone"
+    },
+    {
+      "id": "onFeedbackTopic",
+      "title": "A topic to triage",
+      "description": "Has a space's triage agent read each new forum topic once (forge 68n-3), as the app: when a topic is made with one of the tags the agent reads, or given one later, it enqueues nexus-triageRun, keyed by the topic. Topics agents write, and those in channels of a few, are left alone.",
+      "graph": "nexus-onFeedbackTopic"
     }
   ],
   "tools": [
