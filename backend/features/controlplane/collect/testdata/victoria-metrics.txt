@@ -1,0 +1,10 @@
+vm_data_size_bytes{type="storage/small"} 1000
+vm_data_size_bytes{type="indexdb/file"} 200
+vm_free_disk_space_bytes{path="/var/lib/victoria-metrics"} 5e10
+vm_rows_inserted_total{type="prometheus"} 300
+vm_rows_inserted_total{type="influx"} 0
+vm_rows_ignored_total{reason="hourly_limit_exceeded"} 5
+vm_rows_ignored_total{reason="small_timestamp"} 2
+vm_hourly_series_limit_rows_dropped_total 5
+vm_hourly_series_limit_current_series 42
+vm_request_duration_seconds{path="/write", quantile="0.5"} NaN

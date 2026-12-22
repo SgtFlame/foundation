@@ -1,0 +1,44 @@
+Id=axiom-serve.service
+LoadState=loaded
+UnitFileState=enabled
+Type=simple
+ActiveState=active
+NRestarts=2
+ActiveEnterTimestamp=@1700000000
+MemoryCurrent=734003200
+
+Id=axiomd-gate.service
+LoadState=loaded
+UnitFileState=disabled
+Type=simple
+ActiveState=inactive
+NRestarts=0
+ActiveEnterTimestamp=
+MemoryCurrent=[not set]
+
+Id=axiom-unlock.service
+LoadState=loaded
+UnitFileState=static
+Type=oneshot
+ActiveState=inactive
+NRestarts=0
+ActiveEnterTimestamp=
+MemoryCurrent=18446744073709551615
+
+Id=nats-server.service
+LoadState=loaded
+UnitFileState=enabled
+Type=simple
+ActiveState=failed
+NRestarts=5
+ActiveEnterTimestamp=@1700000000
+MemoryCurrent=[not set]
+
+Id=vault.service
+LoadState=not-found
+UnitFileState=
+Type=
+ActiveState=inactive
+NRestarts=0
+ActiveEnterTimestamp=
+MemoryCurrent=[not set]

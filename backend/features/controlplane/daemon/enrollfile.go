@@ -17,6 +17,8 @@ type EnrollFile struct {
 	NatsURLs    []string `json:"natsUrls"`
 	EnrollCreds string   `json:"enrollCreds,omitempty"`
 	CA          string   `json:"ca,omitempty"`
+	ShipLogs    bool     `json:"shipLogs,omitempty"`    // Config.ShipLogs (forge 72a-1)
+	ShipMetrics bool     `json:"shipMetrics,omitempty"` // Config.ShipMetrics (forge 72a-2)
 }
 
 // EnrollFrom enrolls with an EnrollFile: the creds and CA are written
@@ -33,7 +35,7 @@ func EnrollFrom(ctx context.Context, path, state, configPath string) (Config, er
 	if err := os.MkdirAll(state, 0o700); err != nil {
 		return Config{}, log.Wrap(err)
 	}
-	c := Config{Mode: f.Mode, NatsURLs: f.NatsURLs, State: state}
+	c := Config{Mode: f.Mode, NatsURLs: f.NatsURLs, State: state, ShipLogs: f.ShipLogs, ShipMetrics: f.ShipMetrics}
 	if c.Mode == "" {
 		c.Mode = "agent"
 	}
@@ -57,7 +59,7 @@ func EnrollFrom(ctx context.Context, path, state, configPath string) (Config, er
 // File is the EnrollFile for a token, from this daemon's own config: its
 // URLs, its kept enroll creds and its CA.
 func (c Config) File(mode, token string) (EnrollFile, error) {
-	f := EnrollFile{Mode: mode, Token: token, NatsURLs: c.NatsURLs}
+	f := EnrollFile{Mode: mode, Token: token, NatsURLs: c.NatsURLs, ShipLogs: c.ShipLogs, ShipMetrics: c.ShipMetrics}
 	if c.EnrollCreds != "" {
 		raw, err := os.ReadFile(c.EnrollCreds)
 		if err != nil {

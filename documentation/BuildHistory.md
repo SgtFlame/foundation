@@ -2319,6 +2319,18 @@ A request to approve keeps each network's post with its images and their hashes 
 
 The review page (`/r/<token>`) waits until the decisions a guest just sent can be read before it shows itself again, so *Approve all* no longer leaves them listed as waiting ([Approvals.md](../Approvals.md) › *Changed in forge 099-019*). Later parts: a page drawn on the server right after its own command reads that command's effect back first.
 
+### Forge 23d-7b: maintenance notices (2026-12-22)
+
+A planned pause of the whole server is announced by its host's `axiomd` (`axiomd notice`), kept in the services account and followed by everyone with the `maintenance.notice` live query; the workbench and the guest client show a banner before it and *back shortly* over the page during it ([ControlPlane.md](../ControlPlane.md) › *Maintenance notices*). Later parts: Forge's `backup.sh`, `deploy.sh` and `maintain.sh` announce themselves; new work that stops the server must too.
+
 ### Forge 099-025: a new tenant's jobs run within seconds (2026-12-22)
 
 `jobs.Runner.Start` looks for new tenants every `Options.Discover` (5 s), as `Discover` always said, instead of every twelfth of it (a minute). A tenant made after the runner first listed them, such as the global tenant on a server's first start, had no triggers for up to a minute, so roles that apps grant by trigger came that late ([Jobs.md](../Jobs.md)). Later parts: anything that makes a tenant and then relies on its apps' triggers waits for what the trigger does, never for a fixed time.
+
+### Forge 72a-1: logs from every machine (2026-12-22)
+
+`features/controlplane/gate` (`axiomd gate`, the only way into VictoriaLogs and VictoriaMetrics, over NATS), `features/controlplane/ship` (each daemon ships its machine's journal), `serve --monitor`, `logging.Target.Via`, slow and failed queries logged without their values (`db.queryLog`), `machine` in the Log Explorer, `scripts/victoriametrics.sh` ([Monitoring.md](../Monitoring.md)). No new dependency. Later parts: services on different machines or containers talk over NATS, never HTTP to each other's address.
+
+### Forge 72a-2: figures of machines and services (2026-12-22)
+
+`features/metrics` (declaring, the catalog, `Pusher`), `features/controlplane/collect` (the collectors `axiomd` runs), `lxd.Client.Metrics`, `shipMetrics` in `axiomd.json` ([Monitoring.md](../Monitoring.md)). New dependency: `github.com/VictoriaMetrics/metrics` (MIT). Later parts: measure only through `features/metrics`, with a label from its list; add a machine's figure as a collector that finds its own subject.

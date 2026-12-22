@@ -57,7 +57,7 @@ export interface Builder {
   pipes: Pipes
 }
 
-export const streamFields = ['app', 'source', 'instance', 'tenant.id'] as const
+export const streamFields = ['app', 'source', 'instance', 'tenant.id', 'machine'] as const
 
 export const emptyPipes: Pipes = { uniqBy: [], stats: false, statsBy: [], sortBy: '', sortDesc: true, limit: '', fields: [] }
 

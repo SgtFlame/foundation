@@ -10,18 +10,27 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/controlplane/agent"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/collect"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/daemon"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/gate"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/hostd"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/packages"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/ship"
+	"github.com/SgtFlame/foundation/backend/features/maintenance"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
+	"github.com/nats-io/nats.go"
 )
 
 const defaultConfig = "/etc/axiomd/axiomd.json"
@@ -37,6 +46,8 @@ func main() {
 		err = enroll(os.Args[2:])
 	case "host", "agent":
 		err = run(os.Args[1], os.Args[2:])
+	case "gate":
+		err = serveGate(os.Args[2:])
 	case "repo-serve":
 		err = repoServe(os.Args[2:])
 	case "unit-credentials":
@@ -45,6 +56,8 @@ func main() {
 			os.Exit(2)
 		}
 		err = agent.AskLocal("", os.Args[2]) // forge 20d-2: run by axiom-serve-creds@<unit>
+	case "notice":
+		err = notice(os.Args[2:])
 	case "version":
 		fmt.Println(daemon.Version)
 	default:
@@ -64,7 +77,10 @@ func usage() {
   axiomd host [--config f] [--lxd-socket path]
   axiomd agent [--config f]
   axiomd unit-credentials <unit>
+  axiomd notice --reason backup|deploy|upgrade [--in 5m] [--for 1m] [--message text] [--config f]
+  axiomd notice --clear [--config f]
   axiomd repo-serve [--config f] [--listen addr]
+  axiomd gate [--nats-url url] [--creds f] [--nats-ca f] [--logs url] [--metrics url]
   axiomd version`)
 }
 
@@ -115,17 +131,98 @@ func run(mode string, args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if mode == "host" {
-		d, _, err := hostd.New(c, *socket) // forge 20c-2: LXD instances
+		d, h, err := hostd.New(c, *socket) // forge 20c-2: LXD instances
 		if err != nil {
 			return err
 		}
+		wait, err := monitor(ctx, c, &collect.Machine{Host: true, Containers: h.LXD.Metrics})
+		if err != nil {
+			return err
+		}
+		defer func() { stop(); wait() }()
 		return d.Run(ctx)
 	}
 	d, a := agent.New(c)                          // forge 20d-1: packages, files, units, health
 	if err := a.ServeLocal(ctx, ""); err != nil { // forge 20d-2: serve units' credentials
 		return err
 	}
+	wait, err := monitor(ctx, c, &collect.Machine{Health: a.Health})
+	if err != nil {
+		return err
+	}
+	defer func() { stop(); wait() }()
 	return d.Run(ctx)
+}
+
+// monitor sends the machine's journal (forge 72a-1) and figures (forge
+// 72a-2) to the monitoring gate until ctx ends, on a connection of their
+// own, as far as the config asks for them. wait returns once what could
+// not be sent is on disk.
+func monitor(ctx context.Context, c daemon.Config, m *collect.Machine) (wait func(), err error) {
+	if !c.ShipLogs && !c.ShipMetrics {
+		return func() {}, nil
+	}
+	d := &daemon.Daemon{Config: c}
+	if err := d.Connect(nil); err != nil {
+		return nil, err
+	}
+	t, _ := c.TargetOf()
+	put := func(what string) func(context.Context, []byte) (int, string, error) {
+		return func(ctx context.Context, zipped []byte) (int, string, error) {
+			return gate.Put(ctx, d.Control().NC, t, what, zipped)
+		}
+	}
+	if c.ShipLogs {
+		go (&ship.Shipper{State: c.State, Send: put(ctl.MonitorLogs)}).Run(ctx)
+	}
+	var wg sync.WaitGroup
+	if c.ShipMetrics {
+		p := &metrics.Pusher{Dir: filepath.Join(c.State, "metrics"), Send: put(ctl.MonitorMetrics), Collect: m.Collect}
+		wg.Go(func() { p.Run(ctx) })
+	}
+	return wg.Wait, nil
+}
+
+// serveGate is the only way into the log and metric databases on this
+// machine (forge 72a-1), over NATS as a user of its own (gate.Permissions).
+func serveGate(args []string) error {
+	fs := flag.NewFlagSet("gate", flag.ExitOnError)
+	natsURL := fs.String("nats-url", os.Getenv("NATS_URL"), "the deployment's NATS (default $NATS_URL)")
+	creds := fs.String("creds", "/etc/axiomd/gate.creds", "the gate's own user")
+	ca := fs.String("nats-ca", "", "the deployment's CA certificate")
+	logs := fs.String("logs", "http://127.0.0.1:9428", "VictoriaLogs")
+	metrics := fs.String("metrics", "http://127.0.0.1:8428", "VictoriaMetrics")
+	_ = fs.Parse(args)
+	if *natsURL == "" {
+		return fmt.Errorf("--nats-url is needed")
+	}
+	g := &gate.Gate{}
+	for _, x := range []struct {
+		raw string
+		to  **url.URL
+	}{{*logs, &g.Logs}, {*metrics, &g.Metrics}} {
+		if x.raw == "" {
+			continue
+		}
+		u, err := url.Parse(x.raw)
+		if err != nil || u.Host == "" {
+			return fmt.Errorf("%q is not a URL", x.raw)
+		}
+		*x.to = u
+	}
+	opts := []nats.Option{nats.Name("axiomd-gate"), nats.UserCredentials(*creds), nats.RetryOnFailedConnect(true),
+		nats.MaxReconnects(-1), nats.ReconnectWait(2 * time.Second), nats.IgnoreAuthErrorAbort()}
+	if *ca != "" {
+		opts = append(opts, nats.RootCAs(*ca))
+	}
+	nc, err := nats.Connect(*natsURL, opts...)
+	if err != nil {
+		return err
+	}
+	defer nc.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return g.Serve(ctx, nc)
 }
 
 // repoServe serves the first-party apt repository from the control
@@ -156,5 +253,34 @@ func repoServe(args []string) error {
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	return nil
+}
+
+// notice tells everyone with Axiom open of a planned pause (forge 23d-7b),
+// or with --clear that it is over; only a host's daemon may. It prints when
+// the pause starts, in Unix seconds, for the script that waits for it.
+func notice(args []string) error {
+	fs := flag.NewFlagSet("notice", flag.ExitOnError)
+	config := fs.String("config", defaultConfig, "the config file")
+	reason := fs.String("reason", "", "why: backup, deploy or upgrade")
+	in := fs.Duration("in", 5*time.Minute, "how long until the pause")
+	lasts := fs.Duration("for", time.Minute, "how long the pause is expected to last")
+	message := fs.String("message", "", "a sentence shown with it")
+	over := fs.Bool("clear", false, "the pause is over, or called off")
+	_ = fs.Parse(args)
+	c, err := daemon.LoadConfig(*config)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if *over {
+		return daemon.ClearNotice(ctx, c)
+	}
+	n := maintenance.Notice{Reason: *reason, StartsAt: time.Now().Add(*in).UTC().Truncate(time.Second), ExpectedSeconds: int(lasts.Seconds()), Message: *message}
+	if err := daemon.Notify(ctx, c, n); err != nil {
+		return err
+	}
+	fmt.Println(n.StartsAt.Unix())
 	return nil
 }
