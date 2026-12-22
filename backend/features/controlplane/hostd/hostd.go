@@ -67,8 +67,9 @@ type Host struct {
 	Mint func(ctx context.Context, instance string) (string, error)
 	File func(token string) (daemon.EnrollFile, error)
 	// KVM tells whether virtual machines can run (/dev/kvm opens).
-	KVM func() bool
-	mu  sync.Mutex
+	KVM     func() bool
+	backups daemon.Backups
+	mu      sync.Mutex
 }
 
 // New makes a host daemon for the config, with its LXD at socket ("" finds it).
@@ -122,6 +123,9 @@ func (h *Host) kvm() bool {
 // Facts adds lxd and capabilities to the host's own.
 func (h *Host) Facts(ctx context.Context) map[string]any {
 	f := daemon.HostFacts(ctx)
+	if b := h.backups.Facts(ctx); b != nil {
+		f["backup"] = b // forge 23d-7c
+	}
 	s, err := h.LXD.Server(ctx)
 	if err != nil {
 		f["lxd"] = map[string]any{"error": err.Error()}

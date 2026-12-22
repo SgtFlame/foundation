@@ -180,7 +180,9 @@ type Daemon struct {
 	target ctl.Target
 	mu     sync.Mutex
 	rmu    sync.Mutex // one reconcile at a time
-	run    chan struct{}
+	// working are the requests being worked on, by id.
+	working map[string]bool
+	run     chan struct{}
 }
 
 // Connect connects with the daemon's creds (or conn, in tests).
@@ -234,7 +236,7 @@ func (d *Daemon) Run(ctx context.Context) error {
 		return log.Wrap(err)
 	}
 	for _, r := range d.pending() {
-		go d.handle(ctx, r)
+		go d.work(ctx, r)
 	}
 	d.kick()
 	go d.beat(ctx)
@@ -329,37 +331,76 @@ func (d *Daemon) serve(ctx context.Context, m *nats.Msg) {
 
 // handle runs a request once: a request finished before is reported
 // done again (the same message, dropped as a duplicate), one interrupted
-// is kept in pending/ and run again on restart.
-func (d *Daemon) handle(ctx context.Context, r ctl.Request) {
+// is kept in pending/ and run again on restart. Its events are sent in
+// order by an outbox that waits for NATS (forge 23d-7c), so work that stops
+// NATS for a while, such as a backup, still reports; a request whose
+// outcome was not sent when the daemon stopped only sends it on restart.
+func (d *Daemon) handle(ctx context.Context, r ctl.Request) { d.work(ctx, pendingRequest{Request: r}) }
+
+func (d *Daemon) work(ctx context.Context, p pendingRequest) {
+	r := p.Request
+	// The same request again, or one that came while the daemon started and
+	// is in pending/ by then: one of them does it
+	d.mu.Lock()
+	if d.working[r.ID] {
+		d.mu.Unlock()
+		return
+	}
+	if d.working == nil {
+		d.working = map[string]bool{}
+	}
+	d.working[r.ID] = true
+	d.mu.Unlock()
+	defer func() {
+		d.mu.Lock()
+		delete(d.working, r.ID)
+		d.mu.Unlock()
+	}()
+	out := d.outbox(ctx)
 	report := func(kind, msg string, seq int) {
-		_ = d.c.Report(ctx, ctl.Event{Request: r.ID, Kind: kind, Target: d.target, Verb: r.Verb, Message: msg, Seq: seq})
+		out.add(ctl.Event{Request: r.ID, Kind: kind, Target: d.target, Verb: r.Verb, Message: msg, Seq: seq, At: time.Now().UTC()})
 	}
 	if d.finished(r.ID) {
 		report(ctl.EventDone, r.Verb+" done", 0)
+		out.close()
 		return
 	}
-	d.keep(r)
-	report(ctl.EventAccepted, "", 0)
-	n := 0
-	progress := func(msg string) { n++; report(ctl.EventProgress, msg, n) }
-	var err error
-	switch r.Verb {
-	case "reconcile":
-		err = d.reconcile(ctx)
-	case "script":
-		err = d.script(ctx, r, func(msg string, seq int) { report(ctl.EventProgress, msg, seq) })
-	default:
-		err = d.Handlers[r.Verb](ctx, r, progress)
+	if p.Outcome == "" {
+		d.keep(p)
+		report(ctl.EventAccepted, "", 0)
+		n := 0
+		progress := func(msg string) { n++; report(ctl.EventProgress, msg, n) }
+		var err error
+		switch r.Verb {
+		case "reconcile":
+			err = d.reconcile(ctx)
+		case "script":
+			err = d.script(ctx, r, func(msg string, seq int) { report(ctl.EventProgress, msg, seq) })
+		default:
+			err = d.Handlers[r.Verb](ctx, r, progress)
+		}
+		if ctx.Err() != nil {
+			out.close()
+			return // stopped: run again on restart
+		}
+		p.Outcome, p.Message = ctl.EventDone, r.Verb+" done"
+		if err != nil {
+			p.Outcome, p.Message = ctl.EventFailed, err.Error()
+		}
+		d.keep(p)
 	}
-	if ctx.Err() != nil {
-		return // stopped: run again on restart
+	report(p.Outcome, p.Message, 0)
+	if out.close() {
+		d.finish(r.ID)
 	}
-	if err != nil {
-		report(ctl.EventFailed, err.Error(), 0)
-	} else {
-		report(ctl.EventDone, r.Verb+" done", 0)
-	}
-	d.finish(r.ID)
+}
+
+// pendingRequest is a request in pending/, with its outcome once the work
+// is over but may not have been told.
+type pendingRequest struct {
+	ctl.Request
+	Outcome string `json:"outcome,omitempty"`
+	Message string `json:"message,omitempty"`
 }
 
 func (d *Daemon) stateDir(sub string) string {
@@ -368,7 +409,7 @@ func (d *Daemon) stateDir(sub string) string {
 	return dir
 }
 
-func (d *Daemon) keep(r ctl.Request) {
+func (d *Daemon) keep(r pendingRequest) {
 	if d.Config.State == "" {
 		return
 	}
@@ -376,15 +417,15 @@ func (d *Daemon) keep(r ctl.Request) {
 	_ = os.WriteFile(filepath.Join(d.stateDir("pending"), safe(r.ID)+".json"), raw, 0o600)
 }
 
-func (d *Daemon) pending() []ctl.Request {
+func (d *Daemon) pending() []pendingRequest {
 	if d.Config.State == "" {
 		return nil
 	}
 	entries, _ := os.ReadDir(d.stateDir("pending"))
-	var out []ctl.Request
+	var out []pendingRequest
 	for _, e := range entries {
 		raw, err := os.ReadFile(filepath.Join(d.stateDir("pending"), e.Name()))
-		var r ctl.Request
+		var r pendingRequest
 		if err == nil && json.Unmarshal(raw, &r) == nil {
 			out = append(out, r)
 		}

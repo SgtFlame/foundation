@@ -3,6 +3,7 @@ import AddIcon from '@mui/icons-material/Add'
 import CircleIcon from '@mui/icons-material/Circle'
 import LinkOffIcon from '@mui/icons-material/LinkOff'
 // Messaging's communities and badges (forge 68j), and blocking a guest (68c)
+import BackupIcon from '@mui/icons-material/Backup'
 import BlockIcon from '@mui/icons-material/Block'
 import MilitaryTechIcon from '@mui/icons-material/MilitaryTech'
 import NewReleasesIcon from '@mui/icons-material/NewReleases'
@@ -299,6 +300,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   group: GroupIcon,
   link: LinkIcon,
   link_off: LinkOffIcon,
+  backup: BackupIcon,
   block: BlockIcon,
   military_tech: MilitaryTechIcon,
   new_releases: NewReleasesIcon,

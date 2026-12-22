@@ -39,6 +39,20 @@ type PortsSetter interface {
 	SetPorts(ctx context.Context, id, ports string) (infra.ProviderHost, error)
 }
 
+// StorageCopies is a storage account's redundancy (storage.setCopies,
+// forge 23d-7c).
+type StorageCopies struct {
+	Account      string `json:"account"`
+	SecondRegion bool   `json:"secondRegion"`
+	Copies       string `json:"copies,omitempty"`
+}
+
+// CopiesSetter is a Backend that turns a storage account's copy in a
+// second region on or off; a backend without it answers notSupported.
+type CopiesSetter interface {
+	SetCopies(ctx context.Context, account string, secondRegion bool) (StorageCopies, error)
+}
+
 // Named is an id and a name (an image or a region).
 type Named struct {
 	ID   string `json:"id"`
@@ -194,6 +208,24 @@ func (s Session) Call(ctx adapter.Context, op string, args json.RawMessage) (jso
 			return nil, err
 		}
 		return host(h)
+	case "storage.setCopies":
+		var a struct {
+			Account      string `json:"account"`
+			SecondRegion *bool  `json:"secondRegion"`
+		}
+		_ = json.Unmarshal(args, &a)
+		if a.Account == "" || a.SecondRegion == nil {
+			return nil, connectors.Errorf(connectors.CodeInvalid, "account and secondRegion are required")
+		}
+		cs, ok := s.B.(CopiesSetter)
+		if !ok {
+			return nil, connectors.Errorf(connectors.CodeNotSupported, "this provider keeps no storage accounts")
+		}
+		c, err := cs.SetCopies(ctx, a.Account, *a.SecondRegion)
+		if err != nil {
+			return nil, err
+		}
+		return json.Marshal(c)
 	case "host.list":
 		hosts, err := s.B.List(ctx, in.Region)
 		if err != nil {

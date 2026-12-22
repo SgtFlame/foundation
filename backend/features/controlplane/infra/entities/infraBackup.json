@@ -1,0 +1,23 @@
+{
+  "id": "infraBackup",
+  "owner": "app:infrastructure",
+  "name": "Backup",
+  "description": "One backup of the hosted Axiom, or a failed try at one (forge 23d-7c), as the host's daemon reports it. Kept only by the control plane: a backup the host no longer keeps loses its record, and a failure's goes after 30 days.",
+  "titleField": "name",
+  "fields": [
+    {"id": "name", "name": "Name", "type": "text", "description": "When it was taken, in UTC", "required": true},
+    {"id": "host", "name": "Host", "type": "relation", "description": "The host it is of", "required": true, "relation": {"entity": "infraHost"}},
+    {"id": "takenAt", "name": "Taken", "type": "dateTime", "description": "The moment every store in it is of; a failure's start", "required": true},
+    {"id": "outcome", "name": "Outcome", "type": "enum", "description": "done: it can be restored; failed: no backup was made", "options": [
+      {"id": "done", "name": "Done"}, {"id": "failed", "name": "Failed"}], "required": true},
+    {"id": "reason", "name": "Why", "type": "enum", "description": "What asked for it: the schedule, a person, or a deploy", "options": [
+      {"id": "schedule", "name": "Schedule"}, {"id": "asked", "name": "Asked for"}, {"id": "deploy", "name": "Before a deploy"}]},
+    {"id": "release", "name": "Release", "type": "text", "description": "The Axiom version it is of"},
+    {"id": "pauseMs", "name": "Pause", "type": "number", "description": "How long Axiom was paused for it, in milliseconds"},
+    {"id": "bytes", "name": "Size", "type": "number", "description": "What a restore brings back, in bytes, before compression"},
+    {"id": "counts", "name": "Counts", "type": "json", "description": "What is in it: {streams, files, tables}"},
+    {"id": "snapshot", "name": "Snapshot", "type": "text", "description": "Its id in the backup storage, which a restore names"},
+    {"id": "error", "name": "Error", "type": "text", "description": "Why no backup was made"}
+  ],
+  "indexes": [{"id": "by_taken", "fields": ["takenAt"]}]
+}
