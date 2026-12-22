@@ -48,6 +48,15 @@ func overlayKey(projector, key string) string { return projector + "|" + key }
 // its Decided names. With dryRun nothing is committed: the
 // result says what each op would do, or which refused.
 func (b *Bus) Transact(r Request, ops []live.Op, dryRun bool) TransactResult {
+	start := time.Now()
+	res := b.transact(r, ops, dryRun)
+	if !dryRun {
+		measure(start, r, "transaction", res.Result)
+	}
+	return res
+}
+
+func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 	if r.ID == "" {
 		return TransactResult{Result: rejected(live.Problem{Path: "id", Message: "a transaction needs an id"})}
 	}

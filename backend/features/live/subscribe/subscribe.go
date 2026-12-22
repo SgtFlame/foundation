@@ -62,6 +62,15 @@ type OpenArgs struct {
 // a failure when the subscription could not open. The feed runs until
 // args.Ctx ends.
 func (s *Subscriptions) Open(args OpenArgs) *features.ServiceResponse {
+	m := measuring(&args)
+	fail := s.open(args, m)
+	if fail != nil {
+		m.refused(*fail)
+	}
+	return fail
+}
+
+func (s *Subscriptions) open(args OpenArgs, m *measured) *features.ServiceResponse {
 	q, ok := s.Query(args.Query)
 	if args.Principal.Guest && args.Principal.TenantID == 0 && (!ok || !q.Tenantless) {
 		// a guest's session names no tenant: only a tenantless query
@@ -89,7 +98,9 @@ func (s *Subscriptions) Open(args OpenArgs) *features.ServiceResponse {
 	if err := tools.CheckArgs(q.Params, args.Params); err != nil {
 		return args.Fail(http.StatusBadRequest, log.Code("invalid_params").New(err.Error()))
 	}
+	m.open()
 	go func() {
+		defer m.closed()
 		// What a query shows depends on what its reader may do, and no
 		// record changes when only that does (being added to a group): it
 		// runs again, with a fresh snapshot, whenever their access changes,

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 )
 
 // PendingType is the data type of a Pending handle (forge 49d-1).
@@ -46,6 +47,7 @@ func Launch(x *Exec, what string, run func(args features.ServiceArgs) (Values, e
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
+					metrics.Panicked(ctx, "graph", what, r)
 					err = fmt.Errorf("%s stopped: %v", what, r)
 				}
 			}()

@@ -33,6 +33,7 @@ func (s *service) Serve(args liveservice.ServeArgs) liveservice.ServeResponse {
 		subs: map[string]context.CancelFunc{}, calls: map[string]context.CancelFunc{}, presence: map[string]held{},
 		binary: map[uint32]func([]byte){}, handlers: map[string]live.ConnHandler{}, guests: args.Guests,
 	}
+	defer c.measured()()
 	go c.writeLoop(ctx)
 	go c.commandLoop(ctx)
 	go c.presenceLoop(ctx)
@@ -45,6 +46,7 @@ func (s *service) Serve(args liveservice.ServeArgs) liveservice.ServeResponse {
 		if err != nil {
 			return liveservice.ServeResponse{Common: features.OK()}
 		}
+		passed("in", len(msg))
 		if isBinary {
 			c.handleBinary(msg)
 			continue
@@ -152,6 +154,7 @@ func (c *conn) queue(o out) {
 	case c.out <- o:
 	default:
 		log.Warn(c.args.Context(), "live connection %s is too slow; dropped", c.id)
+		droppedConns.Inc()
 		c.cancel()
 	}
 }
@@ -166,6 +169,7 @@ func (c *conn) writeLoop(ctx context.Context) {
 				c.cancel()
 				return
 			}
+			passed("out", len(o.msg))
 		}
 	}
 }

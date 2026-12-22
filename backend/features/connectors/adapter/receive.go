@@ -3,13 +3,13 @@ package adapter
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 )
 
@@ -125,7 +125,7 @@ func (s *server) handleCallback(m *nats.Msg) {
 func (s *server) verify(x Context, im Impl, tenant uint64, typ, connection string, cb Callback) (events []Event, e *connectors.Error) {
 	defer func() {
 		if r := recover(); r != nil {
-			log.Error(x, fmt.Errorf("%v", r), "%s's Receive panicked", typ)
+			metrics.Panicked(x, "connector", typ+" Receive", r)
 			events, e = nil, connectors.Errorf(connectors.CodeUnavailable, "%s failed", typ)
 		}
 	}()
@@ -195,7 +195,7 @@ func (s *server) handleRegister(m *nats.Msg) (rep connectors.RegisterReply) {
 	x := Context{Context: ctx, Args: args, Connection: connection, Log: b, books: s.books}
 	defer func() {
 		if r := recover(); r != nil {
-			log.Error(x, fmt.Errorf("%v", r), "%s's Registrar panicked", typ)
+			metrics.Panicked(x, "connector", typ+" Registrar", r)
 			rep = connectors.RegisterReply{Error: connectors.Errorf(connectors.CodeUnavailable, "%s failed", typ)}
 		}
 	}()

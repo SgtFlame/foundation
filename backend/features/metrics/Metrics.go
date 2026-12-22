@@ -32,6 +32,7 @@ var Labels = []string{
 	"container", "mount", "device", "unit", "site", "database", "table",
 	"tenant", "route", "command", "query", "projector", "queue", "type", "model", "status", "outcome",
 	"server", "account", "consumer", "service", "operation",
+	"app", "feature", "source", "version",
 }
 
 // Kinds of metric.

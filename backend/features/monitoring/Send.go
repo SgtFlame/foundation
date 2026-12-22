@@ -62,7 +62,7 @@ func Push(ctx context.Context, t logging.Target, instance string) {
 	if instance == "" {
 		instance, _ = os.Hostname()
 	}
-	go (&metrics.Pusher{Send: Sender(t, instance)}).Run(ctx)
+	go (&metrics.Pusher{Send: Sender(t, instance), Collect: Collect}).Run(ctx)
 }
 
 // WatchNATS reads NATS's own figures until ctx ends: as the system account

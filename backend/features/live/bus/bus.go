@@ -143,6 +143,13 @@ func rejected(problems ...live.Problem) Result {
 
 // Execute decides and commits one command.
 func (b *Bus) Execute(r Request) Result {
+	start := time.Now()
+	res := b.execute(r)
+	measure(start, r, r.Type, res)
+	return res
+}
+
+func (b *Bus) execute(r Request) Result {
 	cmd, ok := b.CommandFor(r.ServiceArgs, r.Type)
 	if !ok {
 		return Result{Common: *r.Fail(http.StatusNotFound, log.Code("unknown_command").Errorf("there is no command %q", r.Type))}
@@ -311,6 +318,7 @@ func (b *Bus) Execute(r Request) Result {
 				wait[t.Key()] = max(wait[t.Key()], read[t.Key()]+1, b.lastSeq(ctx, stream, tenant, t))
 				keys = append(keys, b.lockKey(tenant, t))
 			}
+			retries.Inc(commandLabel(r.Type))
 			held = b.hold(held, keys)
 			continue
 		}
@@ -377,6 +385,7 @@ func (b *Bus) hold(held map[string]*target, keys []string) map[string]*target {
 	slices.Sort(all)
 	b.release(held)
 	out := map[string]*target{}
+	defer lockWait.Since(time.Now())
 	for _, k := range all {
 		t := b.lock(k)
 		t.mu.Lock()
