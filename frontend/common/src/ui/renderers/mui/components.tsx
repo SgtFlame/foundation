@@ -138,7 +138,28 @@ export function MuiDivider(p: P) {
   return <Divider orientation={vertical ? 'vertical' : 'horizontal'} flexItem={vertical} />
 }
 
+// Text kept to one line, cut with an ellipsis; a press shows the whole of
+// it, another folds it again (forge 68w-2)
+function OneLine({ p }: { p: P }) {
+  const [open, setOpen] = useState(false)
+  const compact = useCompact()
+  if (!str(p.props.text)) return null
+  return (
+    <Box component="button" type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}
+      sx={{ display: 'block', width: '100%', minWidth: 0, minHeight: compact ? TOUCH : undefined, p: 0, border: 0, bgcolor: 'transparent', textAlign: 'left', cursor: 'pointer', font: 'inherit', color: 'inherit', ...sxOf(p) }}>
+      <Typography component="span" variant={(p.props.variant as 'body1') ?? 'body1'} color={p.props.color as string} noWrap={!open} sx={{ display: 'block', overflowWrap: 'anywhere' }}>
+        {str(p.props.text)}
+      </Typography>
+    </Box>
+  )
+}
+
 export function MuiText(p: P) {
+  if (p.props.oneLine) return <OneLine p={p} />
+  return <PlainText {...p} />
+}
+
+function PlainText(p: P) {
   // A time before the text, in the viewer's zone (forge 40h follow-up)
   const time = p.props.time ? timeText(p.props.time, (p.props.timeFormat as TimeFormat) ?? 'dateTime') : ''
   return (
@@ -427,6 +448,44 @@ export function MuiIconButton(p: P) {
         </IconButton>
       </span>
     </Tooltip>
+  )
+}
+
+// Actions beside each other, or on a phone behind one ⋮ that opens them as a
+// sheet: the quick slot's in a row on top, the rest one under another, any
+// press closing it (forge 68w-2). corner puts the ⋮ in the bottom right
+// corner of the list row the actions are in, so it takes no line of its own.
+export function MuiActions(p: P) {
+  const compact = useCompact()
+  const [open, setOpen] = useState(false)
+  const quick = p.slot('quick')
+  if (!compact)
+    return (
+      <Stack direction="row" spacing={(p.props.spacing as number) ?? 0} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', ...sxOf(p) }}>
+        {quick}
+        {p.children}
+      </Stack>
+    )
+  if (quick.length === 0 && p.children.length === 0) return null
+  const title = str(p.props.title) || 'Actions'
+  return (
+    <>
+      <IconButton aria-label={title} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
+        sx={{ width: TOUCH, height: TOUCH, flexShrink: 0, color: 'text.secondary', ...(p.props.corner ? { position: 'absolute', right: 0, bottom: 0 } : {}) }}>
+        <NamedIcon name="more_vert" fontSize="small" />
+      </IconButton>
+      <Drawer anchor="bottom" open={open} onClose={() => setOpen(false)}
+        slotProps={{ paper: { 'aria-label': title, sx: { borderTopLeftRadius: 12, borderTopRightRadius: 12, maxHeight: '80dvh', pb: 'env(safe-area-inset-bottom)' } } }}>
+        {/* The press reaches the action first, then closes the sheet */}
+        <Box data-compact="actions" onClick={(e) => (e.target as HTMLElement).closest('button') && setOpen(false)}
+          sx={{ p: 1, '& .MuiButton-root': { minHeight: 48, px: 2, fontSize: '1rem', textTransform: 'none', color: 'text.primary' } }}>
+          {quick.length > 0 && (
+            <Box sx={{ display: 'flex', gap: 1, pb: 1, mb: 1, borderBottom: 1, borderColor: 'divider', '& .MuiButton-root': { fontSize: '1.5rem' } }}>{quick}</Box>
+          )}
+          <Box sx={{ display: 'flex', flexDirection: 'column', '& .MuiStack-root': { flexDirection: 'column', alignItems: 'stretch', gap: 0 }, '& .MuiButton-root': { justifyContent: 'flex-start', width: '100%' } }}>{p.children}</Box>
+        </Box>
+      </Drawer>
+    </>
   )
 }
 
@@ -830,9 +889,12 @@ export function MuiDialog(p: P) {
 
 export function MuiDrawer(p: P) {
   const compact = useCompact()
+  if (p.props.beside && !compact)
+    return p.props.open ? <Box sx={{ width: (p.props.width as number) ?? 360, flex: '0 0 auto', minHeight: 0, overflow: 'auto' }}>{p.children}</Box> : null
   return (
-    <Drawer open={!!p.props.open} anchor={(p.props.anchor as 'right') ?? 'right'} onClose={() => p.emit('close')}>
-      <Box sx={{ width: compact ? '100vw' : ((p.props.width as number) ?? 360), maxWidth: '100vw', p: 2 }}>{p.children}</Box>
+    <Drawer open={!!p.props.open} anchor={(p.props.anchor as 'right') ?? 'right'} onClose={() => p.emit('close')}
+      slotProps={p.props.beside ? { paper: { sx: { backgroundImage: 'none' } } } : undefined}>
+      <Box sx={{ width: compact ? '100vw' : ((p.props.width as number) ?? 360), maxWidth: '100vw', p: p.props.beside ? 0 : 2 }}>{p.children}</Box>
     </Drawer>
   )
 }

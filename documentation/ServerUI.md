@@ -694,3 +694,12 @@ In the browser, a tab of a guest's or another tenant's channel names its tenant 
 - **`chat.attachments`** `{message, files}` draws a message's files: pictures as thumbnails in a box of fixed height, so a list does not jump while they load, opening full size over the page (arrow keys, *Download*); other files as chips with name and size. **`chat.attach`** `{channel}` with `value` and `waiting` bound to `local` is the paper clip for a form, such as a new topic.
 - **`chat.composer`** takes `channel` and `attach` (false hides the clip). Both take files by the clip, a paste or a drop, up to 10, each with its progress, the server's reason when refused, and *Try again*. Sending waits until each file is uploaded or removed. A pasted picture is named *Screenshot* and the time. A JPEG is redrawn in the browser, at most 2560 px, which drops its location; PNG goes as it is.
 - **Addresses** come from `MessageFiles` (`services/MessageFiles.ts`): the tab's tenant (`LiveTenant`) and the client's routes, `MessageFiles.configure({ guest: true })` in the guest client. A prefab never builds one.
+
+## Changed in forge 68w-2: a page on a small screen
+
+- **`mui.actions`** holds the buttons for what can be done with a thing (a message, a page's header) as its children, and the most used ones in its `quick` slot. On a tablet or desktop they are a row; on a phone they are behind one ⋮ (named by `title`) that opens them as a sheet from the bottom, `quick` in a row on top, any press closing it. The buttons are the same nodes either way, so an action added to one is on both. `corner` puts the ⋮ in the bottom right corner of the virtual list row it is in, taking no line of its own: leave the row 36 px on the right (`pr: 4.5`) and the list a `rowHeight` of at least 44.
+- **`mui.text`** takes `oneLine`: one line ending in `…`, a press showing the whole text and another folding it.
+- **`mui.drawer`** takes `beside`: a panel beside the page on a desktop, a page of its own over it on a phone.
+- **`layout.flex`** on a phone draws its tab strip only when there are two tabs or more (`renderers/flexlayout/stacked.ts`).
+
+A page asks which screen it is on with `client.formFactor` (87a); prefer these, which decide for themselves, to two trees under a `when`.

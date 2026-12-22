@@ -2,6 +2,7 @@
 import type { ComponentType } from 'react'
 import type { RendererProps } from '../../points.ts'
 import {
+  MuiActions,
   MuiAlert,
   MuiAutocomplete,
   MuiAvatar, MuiImage,
@@ -60,6 +61,7 @@ export const muiRenderers: Record<string, ComponentType<RendererProps>> = {
   'mui.autocomplete': MuiAutocomplete,
   'mui.button': MuiButton,
   'mui.iconButton': MuiIconButton,
+  'mui.actions': MuiActions,
   'mui.menu': MuiMenu,
   'mui.list': MuiList,
   'mui.bottomNav': MuiBottomNav,
