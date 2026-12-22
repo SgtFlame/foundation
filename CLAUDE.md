@@ -399,3 +399,5 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 **Actions on a phone** (forge 68w-2, `documentation/ServerUI.md` › *Changed in forge 68w-2*): put the buttons for what can be done with a message, a row or a page's header in one `mui.actions`, which is a row on a desktop and a sheet behind ⋮ on a phone, never in a second menu listing them again.
 
 **Work held after a restore** (forge 23d-7d, `documentation/ControlPlane.md` › *Work held after a restore*): a server restored from a backup starts with `serve --hold-work` and runs no job, trigger, event source or outside change until an administrator releases it; a feature that does work of its own outside jobs, or sends something outside without a connector, waits for `wiring.Env.Work.Wait` or skips while `Work.Held()`.
+
+**Guests who moderate** (forge 68w-3, `documentation/Nexus.md` › *Changed in forge 68w-3*): a command a space permission lets a guest send also needs the records it writes in the Nexus app's `channelGuest` role; test it as a guest, since a member's roles hide the gap.
