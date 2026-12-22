@@ -55,6 +55,10 @@ type Dispatcher struct {
 	// its headers and the adapter lets the caller read them.
 	Files func(args features.ServiceArgs, callArgs json.RawMessage) ([]string, error)
 
+	// Held, when set, tells that a restored server's work is held (forge
+	// 23d-7d): calls that change something outside are refused meanwhile.
+	Held func() bool
+
 	once sync.Once
 	js   jetstream.JetStream
 }
@@ -101,6 +105,9 @@ func (d *Dispatcher) Call(args features.ServiceArgs, c Call) (json.RawMessage, *
 	}
 	if op.Secret && !secretCall(ctx) {
 		return nil, Errorf(CodeInvalid, "%s %s takes a secret: only its own form sends it (connection.secretCall)", info.Ref, op.ID)
+	}
+	if op.Effect != EffectRead && d.Held != nil && d.Held() {
+		return nil, Errorf(CodeUnavailable, "this server was restored from a backup and its work is held: nothing is sent or changed outside until an administrator releases it")
 	}
 	if len(c.Args) == 0 {
 		c.Args = json.RawMessage(`{}`)

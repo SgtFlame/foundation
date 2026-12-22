@@ -174,6 +174,16 @@ func TestInProcessAdapter(t *testing.T) {
 	if e == nil || e.Code != "notSupported" {
 		t.Errorf("an unknown contract: %+v", e)
 	}
+	// While a restored server's work is held, only reading goes out (forge
+	// 23d-7d)
+	f.d.Held = func() bool { return true }
+	c, _, _ := f.r.Contract(context.Background(), 1, connectorstest.ContractRef)
+	for _, op := range c.Contract.Operations {
+		_, e := f.d.Call(args(), connectors.Call{Contract: connectorstest.ContractRef, Operation: op.ID, Args: json.RawMessage(`{"text":"hi"}`)})
+		if held := e != nil && e.Code == "unavailable"; held != (op.Effect != connectors.EffectRead) {
+			t.Errorf("%s (%s) while held: %+v", op.ID, op.Effect, e)
+		}
+	}
 }
 
 // With no adapter a call is unavailable at once, and retryable; once one

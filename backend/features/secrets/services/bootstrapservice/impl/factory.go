@@ -17,6 +17,14 @@ func WithBootstrap(boot *secrets.Bootstrap) Option {
 	}
 }
 
+// WithWorkHeld sets what tells whether a restored server's work is held
+// (forge 23d-7d).
+func WithWorkHeld(held func() bool) Option {
+	return func(s *service) {
+		s.held = held
+	}
+}
+
 var (
 	instance *service
 	once     sync.Once
@@ -41,4 +49,5 @@ func newService(opts ...Option) *service {
 
 type service struct {
 	boot *secrets.Bootstrap
+	held func() bool
 }

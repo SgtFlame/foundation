@@ -1,8 +1,10 @@
 package jobs_test
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/nats-io/nats.go/jetstream"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -317,4 +319,43 @@ func TestStartServesANewTenantSoon(t *testing.T) {
 	f.enqueue(jobs.Request{ID: "j1", Graph: "work", Queue: "default"})
 	made.Store(true)
 	f.hits.wait(t, "late", 1, 4*time.Second)
+}
+
+// A delayed job runs even when NATS lost its schedule in a crash, whether
+// its time has passed or is still to come, and once with several runners.
+func TestDelayedJobsAreMended(t *testing.T) {
+	f := setup(t, fast)
+	f.publishGraph("work", action("work", nil))
+	a := f.start("a", time.Second)
+	f.enqueue(jobs.Request{ID: "passed", Graph: "work", RunAt: time.Now().Add(2 * time.Second)})
+	f.enqueue(jobs.Request{ID: "coming", Graph: "work", RunAt: time.Now().Add(6 * time.Second)})
+	f.enqueue(jobs.Request{ID: "kept", Graph: "work", RunAt: time.Now().Add(6 * time.Second)})
+	time.Sleep(700 * time.Millisecond) // dispatched
+	a.Close()
+	s, err := f.srv.JS().Stream(context.Background(), jobs.StreamName(features.LocalTenantID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"passed", "coming"} {
+		subject := jobs.AtSubject(features.LocalTenantID, id)
+		if _, err := s.GetLastMsgForSubject(context.Background(), subject); err != nil {
+			t.Fatalf("%s was not scheduled: %v", id, err)
+		}
+		if err := s.Purge(context.Background(), jetstream.WithPurgeSubject(subject)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(1500 * time.Millisecond)
+	f.start("b", time.Second)
+	f.start("c", time.Second)
+	f.until("passed", "done", 4*time.Second, status(jobs.StatusDone))
+	if s := f.job("coming").Status; s != jobs.StatusQueued {
+		t.Errorf("the job still to come is %s", s)
+	}
+	f.until("coming", "done", 8*time.Second, status(jobs.StatusDone))
+	f.until("kept", "done", 4*time.Second, status(jobs.StatusDone))
+	time.Sleep(700 * time.Millisecond)
+	if n := len(f.hits.named("work")); n != 3 {
+		t.Errorf("%d runs, want 3", n)
+	}
 }

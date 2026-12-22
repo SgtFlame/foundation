@@ -45,6 +45,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
 	"github.com/SgtFlame/foundation/backend/features/connectors/oauth"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/hold"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	kbtools "github.com/SgtFlame/foundation/backend/features/kb/tools"
 	"github.com/SgtFlame/foundation/backend/features/live"
@@ -160,6 +161,10 @@ type Env struct {
 	// there enqueues a job (jobs.Runner.Outbox; forge 170k-5), set once
 	// the job runner is made.
 	Outbox func(args foundation.ServiceArgs, area live.Area) error
+	// Work tells whether a restored server's work is held (forge 23d-7d);
+	// nil holds nothing. A feature whose Start does work of its own, not
+	// through a job, waits for it (Work.Wait) or skips while Work.Held.
+	Work *hold.Hold
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

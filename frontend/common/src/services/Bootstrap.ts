@@ -11,6 +11,8 @@ export type { BootstrapState } from './Secrets.ts'
 
 export interface StatusResponse extends ResponseStatus {
   state: BootstrapState
+  // Restored from a backup, its work held (forge 23d-7d)
+  workHeld?: boolean
 }
 
 export const Bootstrap = {
