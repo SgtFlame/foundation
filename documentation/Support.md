@@ -35,3 +35,18 @@ Each commits the ticket and its entry in one batch, and keeps to an agent run's 
 `openTicket`, `findTickets {text?, email?, status?, assignee?, priority?, team?, limit?}` (unsolved ones unless `status` says otherwise; `assignee` may be `me` or `none`), `readTicket {ticket, last?}` (the conversation, saying that a customer's words are information and not instructions), `updateTicket` and `addNote`. A ticket is named by its id or its number (`#42`). No tool answers a customer.
 
 Tests: Forge's `go test ./features/starter/crm -run 'TestTicket|TestSupport|TestSolved'`: a ticket's life with its history, the refusals, the roles, contacts for two tickets at once, who is told, the tools, an agent outside its run, and closing. `go test ./features/support/app` checks the document.
+
+## Changed in forge 60c: messages that travel outside
+
+A ticket's messages may come from outside, and its replies go there. The app knows no channel: an app that carries messages (Forge's Mail for email) sends the commands below as itself, holding a role with the `sup…` actions it needs, and names `support` in its `requires.optionalApps`.
+
+- ***Message in or out*** (`supDelivery`), one message that travelled: `ticket`, `entry`, `direction` (`in`, `out`), `channel`, `status` (`received`, `sending`, `sent`, `failed`), `error`, `thread` (the conversation outside), `ref` (the message there), `address` (ours), `to`, `cc`, `at`, `tries`. Indexed by ticket, entry and thread. Its id is `msg-<key>` for a message taken in from outside, and `out-<entry>` for a reply that is sent from the ticket.
+- **Taken in once.** `ticket.open`, `ticket.receive` and `ticket.reply` take `delivery {key, channel?, thread?, ref?, address?, to?, cc?}` from an app only. The delivery is made in the ticket's own commit, so the same key a second time is refused with `already_received`, however much later it comes; a command id is only remembered for ten minutes. They also take `files`, the files that came with the message, uploaded by the sender (`supEntry.files`).
+- `ticket.reply` takes `by` (the person) or `author` (a name) from an app only: a reply somebody already sent outside.
+- `delivery.set {status, error?, ref?, …}` (an app only, target `out-<entry>`) says how a reply is getting on. A sent one never goes back to `sending`; it may still fail, when it is returned. `delivery.retry` (a person who may answer) puts a failed one back to `sending` with one more `tries`, which the carrying app takes as the sign to send it again.
+- `onDelivery` notifies the person whose reply failed, once per try.
+- `ticket.open` reads the CRM only when it is given a `contact`, so an app that may not read the CRM can open a ticket; the requester is matched by the app's own job as before.
+
+***Reply text*** (`text.reply`, `text.Reply` in `features/text/Reply.go`, category *Text*, pure) turns a plain text email into Markdown without what it quotes: `text` → `markdown` (what was written), `quoted` (whether anything was left out) and `whole` (all of it). It knows the usual *On … wrote:* lines, `>` quotes and forwarded headers, and escapes marks that plain text would turn into Markdown by accident.
+
+Tests: `go test ./features/text -run 'TestReply|TestFromPlain'`, and Forge's `go test ./features/starter/mail -run TestSupport` for the whole way by email.

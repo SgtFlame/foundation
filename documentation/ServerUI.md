@@ -722,3 +722,7 @@ A page asks which screen it is on with `client.formFactor` (87a); prefer these, 
 
 ## Changed in forge 60b: lists that open on a click
 A `mui.virtualList` or `mui.virtualGrid` whose `selection` is `none` sends `open` on a click: with nothing to select, a click has nothing else to do, and a phone has no double click. A press on a button, link or field in the row stays that control's. With a selection a click still selects and a double click opens. Within a list's row (`PressedRow`, `src/ui/rowContext.ts`; not in a `reverse` message list) `mui.text`'s `oneLine` is only cut, with the whole text as its title: its own press would take the row's.
+
+## Changed in forge 60c: a list of files
+
+`record.fieldValue` shows a list field of files (`{type: "list", items: {type: "file"}}`), given `entity` and `record`, as a link per file. It was shown as JSON, on a mail message's attachments too.

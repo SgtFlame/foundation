@@ -1,0 +1,545 @@
+{
+  "id": "cmd-support-delivery-set",
+  "name": "support.delivery.set",
+  "description": "For the app that carries a ticket's replies outside, and no one else: keeps the state of the reply the target out-\u003centry\u003e names: args {ticket (the first time), status (sending, sent or failed), error?, channel?, thread?, ref?, address?, to?, cc?}. A reply that was sent stays sent.",
+  "kind": "command",
+  "version": 1,
+  "owner": "app:support",
+  "spec": {
+    "command": "delivery.set",
+    "title": "Say how a reply is getting on",
+    "description": "For the app that carries a ticket's replies outside, and no one else: keeps the state of the reply the target out-\u003centry\u003e names: args {ticket (the first time), status (sending, sent or failed), error?, channel?, thread?, ref?, address?, to?, cc?}. A reply that was sent stays sent.",
+    "args": {
+      "type": "object",
+      "properties": {
+        "ticket": {
+          "type": "string",
+          "description": "The ticket's id, needed the first time"
+        },
+        "status": {
+          "type": "string",
+          "description": "sending, sent or failed"
+        },
+        "error": {
+          "type": "string",
+          "description": "Why it failed, for a person to read"
+        },
+        "channel": {
+          "type": "string",
+          "description": "email (the default), chat, form or portal"
+        },
+        "thread": {
+          "type": "string",
+          "description": "The conversation it belongs to outside"
+        },
+        "ref": {
+          "type": "string",
+          "description": "The message, as the app names it"
+        },
+        "address": {
+          "type": "string",
+          "description": "The address of ours it is sent from"
+        },
+        "to": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Who it is sent to"
+        },
+        "cc": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Who it is copied to"
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "area": "rec",
+    "targetType": "supDelivery",
+    "projection": "records.record",
+    "action": "record.update",
+    "events": [
+      "created",
+      "updated"
+    ]
+  },
+  "nodes": [
+    {
+      "id": "event",
+      "type": "live.onCommand",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": []
+      }
+    },
+    {
+      "id": "me",
+      "type": "live.currentUser",
+      "position": {
+        "x": 0,
+        "y": 200
+      }
+    },
+    {
+      "id": "clock",
+      "type": "data.now",
+      "position": {
+        "x": 0,
+        "y": 400
+      }
+    },
+    {
+      "id": "entryId",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(target) matches \"^out-[A-Za-z0-9_-]+$\" ? string(target)[4:] : \"none\""
+      }
+    },
+    {
+      "id": "entry",
+      "type": "records.get",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "entity": "supEntry"
+      }
+    },
+    {
+      "id": "plan",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "type": "json",
+        "expr": "let a = args;\nlet d = state;\nlet st = string(a.status ?? \"\");\nlet given = fromPairs(filter(toPairs({channel: a.channel, thread: a.thread, ref: a.ref, address: a.address == nil ? nil : lower(string(a.address)), to: a.to, cc: a.cc}), #[1] != nil \u0026\u0026 #[1] != \"\" \u0026\u0026 toJSON(#[1]) != \"[]\"));\nlet set = fromPairs(concat(toPairs(given), toPairs({status: st, at: clock}), toPairs(st == \"failed\" ? {error: string(a.error ?? \"it could not be sent\")} : {error: nil})));\n{problem: kind != \"app\" ? \"only the app that carries a reply says how it is getting on\"\n   : !(st in [\"sending\", \"sent\", \"failed\"]) ? \"a reply is sending, sent or failed\"\n   : e == nil || string(e.kind) != \"reply\" ? \"there is no reply \" + eid\n   : d == nil \u0026\u0026 string(a.ticket ?? \"\") != string(e.ticket) ? \"say which ticket the reply is on\" : \"\",\n make: d == nil, skip: d != nil \u0026\u0026 (d.status == \"sent\" \u0026\u0026 st != \"failed\" || d.status == st \u0026\u0026 toJSON(d.error ?? \"\") == toJSON(set.error ?? \"\") \u0026\u0026 all(keys(given), toJSON(d[#]) == toJSON(given[#]))),\n values: fromPairs(filter(toPairs(fromPairs(concat(toPairs({ticket: string(e?.ticket ?? \"\"), entry: eid, direction: \"out\", channel: \"email\"}), toPairs(set)))), #[1] != nil)), set: set}"
+      }
+    },
+    {
+      "id": "badIs",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.problem != \"\""
+      }
+    },
+    {
+      "id": "badIf",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "badWhy",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "string(plan.problem)"
+      }
+    },
+    {
+      "id": "badNo",
+      "type": "live.reject",
+      "position": {
+        "x": 2040,
+        "y": 0
+      }
+    },
+    {
+      "id": "skip",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.skip"
+      }
+    },
+    {
+      "id": "skipIf",
+      "type": "flow.branch",
+      "title": "Nothing new?",
+      "position": {
+        "x": 2040,
+        "y": 200
+      }
+    },
+    {
+      "id": "make",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 600
+      },
+      "config": {
+        "type": "bool",
+        "expr": "plan.make"
+      }
+    },
+    {
+      "id": "makeIf",
+      "type": "flow.branch",
+      "title": "The first word of it?",
+      "position": {
+        "x": 2380,
+        "y": 0
+      }
+    },
+    {
+      "id": "values",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 800
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.values"
+      }
+    },
+    {
+      "id": "set",
+      "type": "data.expression",
+      "position": {
+        "x": 1360,
+        "y": 1000
+      },
+      "config": {
+        "type": "json",
+        "expr": "plan.set"
+      }
+    },
+    {
+      "id": "create",
+      "type": "records.create",
+      "position": {
+        "x": 2720,
+        "y": 0
+      },
+      "config": {
+        "entity": "supDelivery"
+      }
+    },
+    {
+      "id": "update",
+      "type": "records.update",
+      "position": {
+        "x": 2720,
+        "y": 200
+      },
+      "config": {
+        "entity": "supDelivery"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "entryId",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "entry",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "args"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "state"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "state"
+      }
+    },
+    {
+      "from": {
+        "node": "me",
+        "pin": "kind"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "kind"
+      }
+    },
+    {
+      "from": {
+        "node": "clock",
+        "pin": "time"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "clock"
+      }
+    },
+    {
+      "from": {
+        "node": "entry",
+        "pin": "record"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "e"
+      }
+    },
+    {
+      "from": {
+        "node": "entryId",
+        "pin": "value"
+      },
+      "to": {
+        "node": "plan",
+        "pin": "eid"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIs",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badIs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badWhy",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "badWhy",
+        "pin": "value"
+      },
+      "to": {
+        "node": "badNo",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "then"
+      },
+      "to": {
+        "node": "badIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "badNo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skip",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "skip",
+        "pin": "value"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "make",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "make",
+        "pin": "value"
+      },
+      "to": {
+        "node": "makeIf",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "values",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "plan",
+        "pin": "value"
+      },
+      "to": {
+        "node": "set",
+        "pin": "plan"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "create",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "values",
+        "pin": "value"
+      },
+      "to": {
+        "node": "create",
+        "pin": "values"
+      }
+    },
+    {
+      "from": {
+        "node": "event",
+        "pin": "target"
+      },
+      "to": {
+        "node": "update",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "set",
+        "pin": "value"
+      },
+      "to": {
+        "node": "update",
+        "pin": "set"
+      }
+    },
+    {
+      "from": {
+        "node": "badIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "skipIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "skipIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "makeIf",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeIf",
+        "pin": "true"
+      },
+      "to": {
+        "node": "create",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "makeIf",
+        "pin": "false"
+      },
+      "to": {
+        "node": "update",
+        "pin": "then"
+      }
+    }
+  ]
+}

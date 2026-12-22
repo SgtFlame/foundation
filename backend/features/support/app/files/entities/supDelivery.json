@@ -1,0 +1,184 @@
+{
+  "id": "supDelivery",
+  "name": "Ticket delivery",
+  "owner": "app:support",
+  "description": "One message of a ticket that travelled outside Axiom, by email for instance (forge 60c): taken in from there (its id msg-<the message's key>, so the same message is never taken in twice) or a reply on its way there (its id out-<the entry>), with whether it went. Written only by the app's commands, which the app carrying the messages sends.",
+  "titleField": "address",
+  "storage": {
+    "projection": "sql"
+  },
+  "fields": [
+    {
+      "id": "ticket",
+      "name": "Ticket",
+      "type": "relation",
+      "description": "The ticket the message is on",
+      "relation": {
+        "entity": "supTicket"
+      },
+      "required": true
+    },
+    {
+      "id": "entry",
+      "name": "Entry",
+      "type": "relation",
+      "description": "The message in the ticket's conversation",
+      "relation": {
+        "entity": "supEntry"
+      },
+      "required": true
+    },
+    {
+      "id": "direction",
+      "name": "Direction",
+      "type": "enum",
+      "description": "Whether it came in or goes out",
+      "options": [
+        {
+          "id": "in",
+          "name": "In"
+        },
+        {
+          "id": "out",
+          "name": "Out"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "channel",
+      "name": "Channel",
+      "type": "enum",
+      "description": "What carries it",
+      "options": [
+        {
+          "id": "email",
+          "name": "Email"
+        },
+        {
+          "id": "chat",
+          "name": "Chat"
+        },
+        {
+          "id": "form",
+          "name": "Form"
+        },
+        {
+          "id": "manual",
+          "name": "Typed in"
+        },
+        {
+          "id": "portal",
+          "name": "Customer portal"
+        }
+      ],
+      "default": "email"
+    },
+    {
+      "id": "status",
+      "name": "Status",
+      "type": "enum",
+      "description": "Received, or how a reply is getting on",
+      "options": [
+        {
+          "id": "received",
+          "name": "Received"
+        },
+        {
+          "id": "sending",
+          "name": "Sending"
+        },
+        {
+          "id": "sent",
+          "name": "Sent"
+        },
+        {
+          "id": "failed",
+          "name": "Not sent"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "error",
+      "name": "Error",
+      "type": "text",
+      "description": "Why it could not be sent"
+    },
+    {
+      "id": "thread",
+      "name": "Thread",
+      "type": "text",
+      "description": "The conversation it belongs to outside, as the app carrying it names it"
+    },
+    {
+      "id": "ref",
+      "name": "Message",
+      "type": "text",
+      "description": "The message outside, as the app carrying it names it"
+    },
+    {
+      "id": "address",
+      "name": "Our address",
+      "type": "text",
+      "description": "The address of ours it was written to or is sent from"
+    },
+    {
+      "id": "to",
+      "name": "To",
+      "type": "tags",
+      "description": "The addresses it is sent to; of a message that came in, those an answer goes to"
+    },
+    {
+      "id": "cc",
+      "name": "Copy to",
+      "type": "tags",
+      "description": "The addresses it is copied to; of a message that came in, those an answer is copied to"
+    },
+    {
+      "id": "at",
+      "name": "At",
+      "type": "dateTime",
+      "description": "When it was taken in, or its status last changed",
+      "required": true
+    },
+    {
+      "id": "tries",
+      "name": "Tries",
+      "type": "number",
+      "description": "How often a person had it sent again"
+    }
+  ],
+  "indexes": [
+    {
+      "id": "byTicket",
+      "fields": [
+        "ticket",
+        "at"
+      ]
+    },
+    {
+      "id": "byThread",
+      "fields": [
+        "thread",
+        "at"
+      ]
+    },
+    {
+      "id": "byEntry",
+      "fields": [
+        "entry"
+      ]
+    }
+  ],
+  "access": {
+    "delete": "false",
+    "commands": [
+      "support.ticket.open",
+      "support.ticket.receive",
+      "support.ticket.reply",
+      "support.delivery.set",
+      "support.delivery.retry"
+    ]
+  }
+}
