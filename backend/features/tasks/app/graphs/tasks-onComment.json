@@ -30,7 +30,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let r = record ?? {};\nlet author = string(r.author ?? \"\");\nlet body = string(r.body ?? \"\");\n{mentions: filter(uniq(map(r.mentions ?? [], string(#))), # != author && # != \"\"),\n body: len(body) > 140 ? body[:140] + \"…\" : body,\n link: \"workbench:taskItem/\" + string(r.task ?? \"\"),\n mentionKey: \"tasks:\" + id + \":mention\"}"
+        "expr": "let r = record ?? {};\nlet author = string(r.author ?? \"\");\nlet body = string(r.body ?? \"\");\n{mentions: filter(uniq(map(r.mentions ?? [], string(#))), # != author && # != \"\"),\n body: body,\n link: \"workbench:taskItem/\" + string(r.task ?? \"\"),\n mentionKey: \"tasks:\" + id + \":mention\"}"
       }
     },
     {
@@ -87,6 +87,17 @@
       "config": {
         "type": "string",
         "expr": "plan.body"
+      }
+    },
+    {
+      "id": "bodyPlain",
+      "type": "text.plain",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "max": 140
       }
     },
     {
@@ -179,6 +190,16 @@
     },
     {
       "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bodyPlain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
         "node": "plan",
         "pin": "value"
       },
@@ -249,8 +270,8 @@
     },
     {
       "from": {
-        "node": "body",
-        "pin": "value"
+        "node": "bodyPlain",
+        "pin": "text"
       },
       "to": {
         "node": "notifyMention",

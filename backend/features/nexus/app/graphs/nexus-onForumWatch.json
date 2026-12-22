@@ -126,7 +126,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let top = string(record?.parent ?? \"\") == \"\";\nlet topic = top ? record : parent;\nlet tid = top ? id : pid;\nlet by = string(record?.author ?? \"\");\nlet forum = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"forum\" \u0026\u0026 topic != nil \u0026\u0026 string(topic.board ?? \"\") != \"\";\nlet hits = filter(watches ?? [], #.kind == \"forum\" || (#.kind == \"board\" \u0026\u0026 string(#.target) == string(topic?.board ?? \"\")) || (!top \u0026\u0026 #.kind == \"topic\" \u0026\u0026 string(#.target) == tid));\nlet to = filter(uniq(map(hits, string(#.user ?? \"\"))), # != \"\" \u0026\u0026 # != by \u0026\u0026 !(# in (record?.mentions ?? [])));\nlet text = string(record?.text ?? \"\");\n{to: forum ? to : [],\n title: top ? \"New topic on \" + string(board?.name ?? \"the forum\") + \": \" + string(record?.subject ?? \"\") : \"New reply to \" + string(topic?.subject ?? \"\"),\n body: len(text) \u003e 140 ? text[:140] + \"…\" : text,\n link: \"workbench:nexusChannel/\" + string(record?.channel ?? \"\") + \"?message=\" + tid,\n key: top ? \"nexus:\" + id + \":topic\" : \"nexus:\" + pid + \":reply:\" + id}"
+        "expr": "let top = string(record?.parent ?? \"\") == \"\";\nlet topic = top ? record : parent;\nlet tid = top ? id : pid;\nlet by = string(record?.author ?? \"\");\nlet forum = chan != nil \u0026\u0026 string(chan.style ?? \"chat\") == \"forum\" \u0026\u0026 topic != nil \u0026\u0026 string(topic.board ?? \"\") != \"\";\nlet hits = filter(watches ?? [], #.kind == \"forum\" || (#.kind == \"board\" \u0026\u0026 string(#.target) == string(topic?.board ?? \"\")) || (!top \u0026\u0026 #.kind == \"topic\" \u0026\u0026 string(#.target) == tid));\nlet to = filter(uniq(map(hits, string(#.user ?? \"\"))), # != \"\" \u0026\u0026 # != by \u0026\u0026 !(# in (record?.mentions ?? [])));\nlet text = string(record?.text ?? \"\");\n{to: forum ? to : [],\n title: top ? \"New topic on \" + string(board?.name ?? \"the forum\") + \": \" + string(record?.subject ?? \"\") : \"New reply to \" + string(topic?.subject ?? \"\"),\n body: text,\n link: \"workbench:nexusChannel/\" + string(record?.channel ?? \"\") + \"?message=\" + tid,\n key: top ? \"nexus:\" + id + \":topic\" : \"nexus:\" + pid + \":reply:\" + id}"
       }
     },
     {
@@ -183,6 +183,17 @@
       "config": {
         "type": "string",
         "expr": "plan.body"
+      }
+    },
+    {
+      "id": "bodyPlain",
+      "type": "text.plain",
+      "position": {
+        "x": 2380,
+        "y": 600
+      },
+      "config": {
+        "max": 140
       }
     },
     {
@@ -438,6 +449,16 @@
     },
     {
       "from": {
+        "node": "body",
+        "pin": "value"
+      },
+      "to": {
+        "node": "bodyPlain",
+        "pin": "markdown"
+      }
+    },
+    {
+      "from": {
         "node": "plan",
         "pin": "value"
       },
@@ -508,8 +529,8 @@
     },
     {
       "from": {
-        "node": "body",
-        "pin": "value"
+        "node": "bodyPlain",
+        "pin": "text"
       },
       "to": {
         "node": "notify",

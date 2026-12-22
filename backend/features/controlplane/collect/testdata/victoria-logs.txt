@@ -1,0 +1,7 @@
+vl_rows_ingested_total{type="jsonline"} 12
+vl_rows_dropped_total{reason="debug"} 0
+vl_free_disk_space_bytes{path="/var/lib/victoria-logs"} 5.6e10
+vl_data_size_bytes{type="indexdb"} 50
+vl_data_size_bytes{type="storage"} 500
+vl_compressed_data_size_bytes{type="storage/small"} 500
+vl_uncompressed_data_size_bytes{type="storage/small"} 9000

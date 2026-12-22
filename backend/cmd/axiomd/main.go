@@ -13,12 +13,15 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/controlplane/agent"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/collect"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/daemon"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/gate"
@@ -26,6 +29,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/packages"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ship"
 	"github.com/SgtFlame/foundation/backend/features/maintenance"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 )
 
@@ -126,28 +130,57 @@ func run(mode string, args []string) error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if c.ShipLogs { // forge 72a-1: this machine's journal to the monitoring gate
-		d := &daemon.Daemon{Config: c}
-		if err := d.Connect(nil); err != nil {
-			return err
-		}
-		t, _ := c.TargetOf()
-		go (&ship.Shipper{State: c.State, Send: func(ctx context.Context, zipped []byte) (int, string, error) {
-			return gate.Put(ctx, d.Control().NC, t, ctl.MonitorLogs, zipped)
-		}}).Run(ctx)
-	}
 	if mode == "host" {
-		d, _, err := hostd.New(c, *socket) // forge 20c-2: LXD instances
+		d, h, err := hostd.New(c, *socket) // forge 20c-2: LXD instances
 		if err != nil {
 			return err
 		}
+		wait, err := monitor(ctx, c, &collect.Machine{Host: true, Containers: h.LXD.Metrics})
+		if err != nil {
+			return err
+		}
+		defer func() { stop(); wait() }()
 		return d.Run(ctx)
 	}
 	d, a := agent.New(c)                          // forge 20d-1: packages, files, units, health
 	if err := a.ServeLocal(ctx, ""); err != nil { // forge 20d-2: serve units' credentials
 		return err
 	}
+	wait, err := monitor(ctx, c, &collect.Machine{Health: a.Health})
+	if err != nil {
+		return err
+	}
+	defer func() { stop(); wait() }()
 	return d.Run(ctx)
+}
+
+// monitor sends the machine's journal (forge 72a-1) and figures (forge
+// 72a-2) to the monitoring gate until ctx ends, on a connection of their
+// own, as far as the config asks for them. wait returns once what could
+// not be sent is on disk.
+func monitor(ctx context.Context, c daemon.Config, m *collect.Machine) (wait func(), err error) {
+	if !c.ShipLogs && !c.ShipMetrics {
+		return func() {}, nil
+	}
+	d := &daemon.Daemon{Config: c}
+	if err := d.Connect(nil); err != nil {
+		return nil, err
+	}
+	t, _ := c.TargetOf()
+	put := func(what string) func(context.Context, []byte) (int, string, error) {
+		return func(ctx context.Context, zipped []byte) (int, string, error) {
+			return gate.Put(ctx, d.Control().NC, t, what, zipped)
+		}
+	}
+	if c.ShipLogs {
+		go (&ship.Shipper{State: c.State, Send: put(ctl.MonitorLogs)}).Run(ctx)
+	}
+	var wg sync.WaitGroup
+	if c.ShipMetrics {
+		p := &metrics.Pusher{Dir: filepath.Join(c.State, "metrics"), Send: put(ctl.MonitorMetrics), Collect: m.Collect}
+		wg.Go(func() { p.Run(ctx) })
+	}
+	return wg.Wait, nil
 }
 
 // serveGate is the only way into the log and metric databases on this
