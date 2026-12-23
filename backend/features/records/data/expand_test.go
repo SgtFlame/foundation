@@ -453,6 +453,14 @@ func TestABurstRunsAnAggregateOncePerWindow(t *testing.T) {
 	f.task()
 	q := data.Aggregation{Entity: "task", GroupBy: "done", Aggregates: []data.Aggregate{{Op: "count"}}}
 	s := f.aggregate(args(), q)
+	eventually(t, func() string { // else the burst may be over before it
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.data == nil {
+			return "no first answer"
+		}
+		return ""
+	})
 	start := time.Now()
 	var wg sync.WaitGroup
 	for c := range 4 {
