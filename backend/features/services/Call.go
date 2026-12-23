@@ -98,7 +98,7 @@ func call[R any](c *Client, subject, service, op string, args any, opts []CallOp
 		opt(&o)
 	}
 	a := ArgsOf(args)
-	ctx := a.Context()
+	ctx, step := metrics.Step(a.Context(), metrics.KindSend, service+"."+op)
 	start := time.Now()
 	var resp R
 	finish := func(common features.ServiceResponse, err error) R {
@@ -107,6 +107,7 @@ func call[R any](c *Client, subject, service, op string, args any, opts []CallOp
 		}
 		code := CommonOf(resp).Code
 		callsTotal.Inc(service, op, outcome(int(code)))
+		step.End(outcome(int(code)))
 		callSeconds.Since(start, service)
 		b := log.With("service", service, "op", op, "code", code, "durationMs", time.Since(start).Milliseconds(), "side", "caller")
 		if err != nil {
@@ -233,6 +234,7 @@ func (c *Client) request(ctx context.Context, service, op string, args any, opts
 	h := Headers{
 		CallID:      strconv.FormatUint(features.NewTSID(), 10),
 		Trace:       logging.TraceFrom(ctx),
+		Step:        metrics.StepOf(ctx),
 		Deadline:    deadline,
 		Meta:        withClasses(ctx, a.Meta),
 		Idempotency: o.key,

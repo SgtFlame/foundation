@@ -125,6 +125,11 @@ type Event struct {
 	// feature's outbox follower turns into jobs, so a job is enqueued if
 	// and only if the command's events commit.
 	Jobs []Job `json:"jobs,omitempty"`
+	// Trace and Step are the request the commit was part of, and the step
+	// of it (metrics.From), for a follower to carry on; from the message's
+	// headers (HeaderTrace), and empty for an event read otherwise.
+	Trace string `json:"-"`
+	Step  string `json:"-"`
 	// Set when read back from the stream.
 	Stream string `json:"-"`
 	Seq    uint64 `json:"-"`
@@ -474,3 +479,10 @@ type Sealing struct {
 	// Dry is set in a sandboxed run: nothing may be stored.
 	Dry bool
 }
+
+// Headers of an event's message naming the request that committed it
+// (forge 72e-1).
+const (
+	HeaderTrace = "Axiom-Trace"
+	HeaderStep  = "Axiom-Step"
+)

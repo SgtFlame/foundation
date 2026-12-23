@@ -11,16 +11,16 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/apps"
+	"github.com/SgtFlame/foundation/backend/features/apps/installs"
+	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/identity"
-	"github.com/SgtFlame/foundation/backend/features/records"
-	"github.com/SgtFlame/foundation/backend/features/apps/installs"
-	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
 	"github.com/SgtFlame/foundation/backend/features/jobs"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/SgtFlame/foundation/backend/features/records/entities"
 )
@@ -175,8 +175,9 @@ func TestScheduleTicksOnce(t *testing.T) {
 }
 
 // A command graph's job is enqueued if and only if its command commits.
-func TestCommandOutbox(t *testing.T) {
-	f := setup(t, fast)
+// memos publishes the entity memo and the command memo.make, which makes
+// one and enqueues a job that hits "after" with its id.
+func (f *fixture) memos() {
 	f.ok("entity.create", "memo", map[string]any{"name": "Memo", "fields": []map[string]any{{"name": "text", "type": "text"}}})
 	res := f.ok("entity.publish", "memo", map[string]any{"rev": 1})
 	f.wait(entities.PublishedProjector, "entity.memo", res.Seq)
@@ -197,6 +198,11 @@ func TestCommandOutbox(t *testing.T) {
 			Args: json.RawMessage(`{"type":"object","properties":{"reject":{"type":"boolean"}}}`),
 			Area: "rec", TargetType: "memo", Projection: data.Projector, Action: "record.create", Events: []string{"created"}},
 	})
+}
+
+func TestCommandOutbox(t *testing.T) {
+	f := setup(t, fast)
+	f.memos()
 	f.start("a", time.Second)
 	f.ok("memo.make", "m1", map[string]any{"reject": false})
 	if res := f.do("memo.make", "m2", map[string]any{"reject": true}); res.Common.Code != 422 {

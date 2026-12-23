@@ -16,6 +16,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/services/liveservice"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 )
 
 // queueSize is how many frames may wait for a slow client before the
@@ -487,13 +488,22 @@ func (c *conn) call(f liveservice.CallFrame) {
 			c.mu.Unlock()
 			cancel()
 		}()
-		resp := call.Run(live.CallRun{ServiceArgs: withTrace(base, ctx, f.Trace), Args: f.Args, Emit: func(event string, data any) {
+		args := withTrace(base, ctx, f.Trace)
+		var step *metrics.Timing
+		args.Ctx, step = metrics.Begin(args.Ctx, metrics.KindCall, f.Call)
+		resp := call.Run(live.CallRun{ServiceArgs: args, Args: f.Args, Emit: func(event string, data any) {
 			c.Send(liveservice.EventFrame{Type: "event", ID: f.ID, Event: event, Data: data})
 		}})
 		if resp != nil && resp.Code >= 300 {
+			outcome := "refused"
+			if resp.Code >= 500 {
+				outcome = "failed"
+			}
+			step.End(outcome)
 			end(resp.Code, resp.Message, resp.ErrorCode)
 			return
 		}
+		step.End("ok")
 		end(http.StatusOK, "", "")
 	}()
 }

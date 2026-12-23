@@ -25,6 +25,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/project"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/tools"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -144,8 +145,10 @@ func rejected(problems ...live.Problem) Result {
 // Execute decides and commits one command.
 func (b *Bus) Execute(r Request) Result {
 	start := time.Now()
+	ctx, step := metrics.Begin(r.Context(), metrics.KindCommand, commandLabel(r.Type))
+	r.Ctx = ctx
 	res := b.execute(r)
-	measure(start, r, r.Type, res)
+	step.End(measure(start, r, r.Type, res))
 	return res
 }
 
@@ -219,7 +222,9 @@ func (b *Bus) execute(r Request) Result {
 			}
 		}
 	}
+	waiting := time.Now()
 	held := b.hold(nil, keys)
+	metrics.Note(ctx, metrics.KindWait, "others on the same thing", waiting, "ok")
 	defer func() { b.release(held) }()
 
 	// wait is the sequence each target's projection must reflect before
@@ -287,7 +292,10 @@ func (b *Bus) execute(r Request) Result {
 			d.Op = &live.OpInfo{}
 		}
 		d.Outbox = &live.Outbox{}
+		dctx, deciding := metrics.Step(ctx, metrics.KindDecide, "what to change")
+		d.Ctx = dctx
 		events, problems := cmd.Decide(d)
+		deciding.End("ok")
 		if len(seen) > 0 && !last {
 			var keys []string
 			for t, seq := range seen {
@@ -321,7 +329,9 @@ func (b *Bus) execute(r Request) Result {
 				op.Inverse = []live.Op{}
 			}
 		}
+		committing := time.Now()
 		res, conflict, err := b.commit(r, cmd, ptg, stream, read, events, op, d.Jobs(), opAt)
+		metrics.Note(ctx, metrics.KindCommit, string(cmd.Area), committing, commitOutcome(conflict, err))
 		res.Target = tg.ID
 		if conflict {
 			// Someone committed since: decide again once projected
@@ -516,6 +526,7 @@ func (b *Bus) commit(r Request, cmd live.Command, tg live.Target, stream jetstre
 		}
 		m.Header.Set(jetstream.MsgIDHeader, msgID)
 		m.Header.Set(jetstream.ExpectedStreamHeader, streamName)
+		traced(ctx, m)
 		// A target's first event expects it as it was read; a later one
 		// on it in the batch follows that one (forge 06f: a command graph
 		// that creates a record and then updates it)

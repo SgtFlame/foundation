@@ -231,3 +231,6 @@ An editor, `LogsObject` (`src/editors/logs/`), opened from the **Administration*
 - **`StatsRange`** (`POST /logs/stats-range`, `Logs.statsRange`): a query ending in `stats` read once per `step` over a range, at most 1,000 steps and 500 lines, for a chart; a function whose answer is text gives no points. Of a query that only counts, a step without records is 0; of any other it is missing.
 - **The Log Explorer draws a `stats` query** as a chart beside its table (*Table*, *Chart*; `StatsChart.tsx`), for every tenant whose logs one may read. Dragging over it sets the range.
 - Somebody who may not read the logs is told so, where the Explorer used to stay empty.
+
+## Changed in forge 72e-1
+Records with `domain=step` are the steps of slow requests, not messages: they go to VictoriaLogs alone and at level *debug*, so a search for warnings never meets them (`Monitoring.md` › *Built in forge 72e-1*). A record with a trace opens its request with *Step by step*. `logging.Who(ctx)` gives the tenant and user a context's records carry.

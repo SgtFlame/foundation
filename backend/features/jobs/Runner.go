@@ -24,6 +24,8 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/project"
+	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -296,11 +298,16 @@ func (r *Runner) settings(tenant uint64) Settings {
 
 // send sends a job command as the tenant's service principal.
 func (r *Runner) send(tenant uint64, typ, target, id, request string, args any) bus.Result {
+	return r.sendIn(r.ctx, tenant, typ, target, id, request, args)
+}
+
+// sendIn is send as part of the request ctx is in.
+func (r *Runner) sendIn(ctx context.Context, tenant uint64, typ, target, id, request string, args any) bus.Result {
 	raw, _ := json.Marshal(args)
 	if id == "" {
 		id = typ + "-" + target + "-" + strconv.FormatUint(features.NewTSID(), 36)
 	}
-	return r.d.Bus.Execute(bus.Request{ServiceArgs: features.ServiceArgs{Ctx: r.ctx, Principal: features.ServicePrincipal(tenant)},
+	return r.d.Bus.Execute(bus.Request{ServiceArgs: features.ServiceArgs{Ctx: ctx, Principal: features.ServicePrincipal(tenant)},
 		ID: id, Type: typ, Target: target, RequestID: request, Args: raw})
 }
 
@@ -346,7 +353,7 @@ func (r *Runner) dispatch(t *tenant, e live.Event) error {
 		return err
 	}
 	m := nats.NewMsg(RunSubject(t.id, j.Queue, j.Key))
-	m.Data, _ = json.Marshal(work{ID: j.ID})
+	m.Data, _ = json.Marshal(work{ID: j.ID, Trace: e.Trace, Step: e.Step})
 	m.Header.Set(jetstream.MsgIDHeader, fmt.Sprintf("%s#%d", j.ID, j.Dispatch))
 	if time.Until(j.RunAt) > 500*time.Millisecond {
 		// Delayed: the server puts it on its queue when it is due
@@ -575,9 +582,10 @@ func (r *Runner) handle(t *tenant, msg jetstream.Msg) {
 		}
 	})
 	done := measuring(t.id, j)
-	fin := r.run(t, j)
+	ctx, step := metrics.Begin(metrics.From(logging.WithContext(r.ctx, logging.FromContext(r.ctx).Tenant(strconv.FormatUint(t.id, 10))), w.Trace, w.Step), metrics.KindJob, j.Graph)
+	fin := r.run(ctx, t, j)
 	close(alive)
-	done(fin.Outcome)
+	step.End(done(fin.Outcome))
 	if r.closing.Load() {
 		return // a stopped runner's job runs again elsewhere
 	}
@@ -601,14 +609,14 @@ func (r *Runner) handle(t *tenant, msg jetstream.Msg) {
 }
 
 // run runs a job's attempt and says how it ended.
-func (r *Runner) run(t *tenant, j Job) finishArgs {
+func (r *Runner) run(ctx context.Context, t *tenant, j Job) finishArgs {
 	fin := finishArgs{Attempt: j.Attempts, Outcome: OutcomeDone}
 	dead := func(err error) finishArgs {
 		fin.Outcome, fin.Error = OutcomeDead, err.Error()
 		return fin
 	}
 	info := Info{ID: j.ID, Attempt: j.Attempts, Queue: j.Queue, App: j.App, Trigger: j.Trigger}
-	args := features.ServiceArgs{Ctx: r.ctx, Principal: authz.MarkGuest(r.ctx, j.As.In(t.id))}
+	args := features.ServiceArgs{Ctx: ctx, Principal: authz.MarkGuest(ctx, j.As.In(t.id))}
 	args.Meta = args.Meta.WithFeature("jobs")
 	g, pinned, err := r.graphFor(args, j)
 	if err != nil {
@@ -619,7 +627,7 @@ func (r *Runner) run(t *tenant, j Job) finishArgs {
 	if err != nil {
 		return dead(err)
 	}
-	args.Ctx = WithInfo(r.ctx, info)
+	args.Ctx = WithInfo(ctx, info)
 	run := engine.RunArgs{ServiceArgs: args, GraphID: g.ID, Event: event, Inputs: inputs, Trigger: "job:" + j.ID, Trace: engine.TraceAll}
 	if j.WallSeconds > 0 {
 		run.Wall = min(time.Duration(j.WallSeconds)*time.Second, MaxWall)

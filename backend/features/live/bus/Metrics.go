@@ -1,11 +1,15 @@
 package bus
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/SgtFlame/foundation/backend/features/logging"
 	"github.com/SgtFlame/foundation/backend/features/metrics"
+	"github.com/nats-io/nats.go"
 )
 
 // Commands as they are decided (forge 72b-2). A sandboxed run's are not
@@ -25,7 +29,29 @@ func commandLabel(typ string) string {
 	return typ
 }
 
-func measure(start time.Time, r Request, typ string, res Result) {
+// commitOutcome is how a commit ended, for its step.
+func commitOutcome(conflict bool, err error) string {
+	switch {
+	case conflict:
+		return "conflict"
+	case err != nil:
+		return "failed"
+	}
+	return "ok"
+}
+
+// traced names on an event's message the request it is part of, for what
+// follows it (forge 72e-1).
+func traced(ctx context.Context, m *nats.Msg) {
+	if t := logging.TraceFrom(ctx); t != "" {
+		m.Header.Set(live.HeaderTrace, t)
+		if s := metrics.StepOf(ctx); s != "" {
+			m.Header.Set(live.HeaderStep, s)
+		}
+	}
+}
+
+func measure(start time.Time, r Request, typ string, res Result) string {
 	outcome := "ok"
 	switch code := int(res.Common.Code); {
 	case res.Common.ErrorCode == "unknown_command":
@@ -44,4 +70,5 @@ func measure(start time.Time, r Request, typ string, res Result) {
 		outcome = "duplicate"
 	}
 	commands.Done(start, r.Principal.TenantID, outcome, commandLabel(typ))
+	return outcome
 }

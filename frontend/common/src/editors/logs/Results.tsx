@@ -17,6 +17,7 @@ import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutlineOutlined'
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutlineOutlined'
 import LogRow from '../../components/logs/LogRow.tsx'
 import type { LogRow as StoredRow } from '../../services/Logs.ts'
+import { openTrace } from '../trace/openTrace.ts'
 import { recordFromRow, surroundingQuery } from './view.ts'
 
 export interface ResultActions {
@@ -36,6 +37,11 @@ function RowDetails({ row, onFilter, onQuery }: { row: StoredRow } & ResultActio
         {row.trace && (
           <Button size="small" onClick={() => onQuery(`trace:=${JSON.stringify(row.trace)}`)}>
             Show this trace
+          </Button>
+        )}
+        {row.trace && (
+          <Button size="small" onClick={() => openTrace(row.trace, Date.parse(row._time) / 1000)}>
+            Step by step
           </Button>
         )}
         {surrounding && (

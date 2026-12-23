@@ -6,6 +6,7 @@ import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import JsonView from '../../../components/json/JsonView.tsx'
 import { live } from '../../../live/LiveConnection.ts'
 import { liveFrames, setFramesPaused, type LiveFrame } from '../../../live/frames.ts'
+import StepsButton from '../StepsButton.tsx'
 import { useStore } from '../useStore.ts'
 
 function parse(frame: LiveFrame): unknown {
@@ -14,6 +15,12 @@ function parse(frame: LiveFrame): unknown {
   } catch {
     return frame.text
   }
+}
+
+// The trace of the request a frame we sent began
+function traceOf(frame: LiveFrame): string | undefined {
+  const body = frame.direction === 'out' ? (parse(frame) as { trace?: unknown } | undefined) : undefined
+  return typeof body?.trace === 'string' ? body.trace : undefined
 }
 
 // The live connection's frames, newest first: what went out, what came in,
@@ -81,6 +88,7 @@ function LiveViewer() {
       </Box>
       {current && (
         <Box sx={{ maxHeight: '40%', overflow: 'auto', borderTop: 1, borderColor: 'divider', p: 1 }}>
+          <StepsButton trace={traceOf(current)} at={current.at} />
           {current.text ? <JsonView value={parse(current)} /> : <Typography variant="body2">Binary frame, {current.size} bytes</Typography>}
         </Box>
       )}

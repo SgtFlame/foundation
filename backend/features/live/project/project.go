@@ -19,6 +19,8 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -296,7 +298,9 @@ func (p *Projections) run(ctx context.Context, tenant uint64, pr live.Projector,
 	since := time.Now()
 	cc, err := cons.Consume(func(msg jetstream.Msg) {
 		start := time.Now()
+		_, step := followed(p.ctx, msg, since, metrics.KindFold, pr.ID)
 		p.fold(pr, kv, msg)
+		step.End("ok")
 		measureFold(pr.ID, msg, start, since)
 	})
 	if err != nil {
@@ -381,6 +385,7 @@ func (p *Projections) follow(ctx context.Context, tenant uint64, area live.Area,
 	if err != nil {
 		return log.Wrapf(err, "cannot make the consumer of follower %s", name)
 	}
+	since := time.Now()
 	cc, err := cons.Consume(func(msg jetstream.Msg) {
 		meta, err := msg.Metadata()
 		var e live.Event
@@ -408,9 +413,13 @@ func (p *Projections) follow(ctx context.Context, tenant uint64, area live.Area,
 			}
 		}()
 		began := time.Now()
+		ctx, step := followed(p.ctx, msg, since, metrics.KindFollower, followerLabel(name))
+		if e.Trace = logging.TraceFrom(ctx); step != nil {
+			e.Step = metrics.StepOf(ctx)
+		}
 		err = fn(e)
 		close(done)
-		measureFollow(name, tenant, began, err)
+		step.End(measureFollow(name, tenant, began, err))
 		if err != nil {
 			log.With("subject", msg.Subject()).Error(p.ctx, err, "follower %s failed on event %d; retrying", name, e.Seq)
 			_ = msg.NakWithDelay(time.Second)
@@ -884,6 +893,8 @@ func (p *Projections) WaitFor(ctx context.Context, tenant uint64, projector, key
 	if v, _, err = p.get(ctx, tenant, projector, key); err != nil || v.Seq >= seq {
 		return v, err
 	}
+	waiting := time.Now()
+	defer func() { metrics.Note(ctx, metrics.KindWait, "projection "+projector, waiting, "ok") }()
 	for {
 		c, ok := l.next(ctx)
 		if !ok {

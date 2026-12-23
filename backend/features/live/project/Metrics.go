@@ -1,9 +1,12 @@
 package project
 
 import (
+	"context"
 	"strings"
 	"time"
 
+	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/SgtFlame/foundation/backend/features/logging"
 	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -28,15 +31,38 @@ func measureFold(projector string, msg jetstream.Msg, start, since time.Time) {
 	}
 }
 
-// measureFollow measures a follower's event. Its name is cut to two words:
-// some name the database or the type they copy as well.
-func measureFollow(name string, tenant uint64, start time.Time, err error) {
+// followerLabel is a follower's name cut to two words: some name the
+// database or the type they copy as well.
+func followerLabel(name string) string {
 	if parts := strings.SplitN(name, ".", 3); len(parts) == 3 {
-		name = parts[0] + "." + parts[1]
+		return parts[0] + "." + parts[1]
 	}
+	return name
+}
+
+// followed begins the part of a request (forge 72e-1) that handling an
+// event it committed is. An event from before this process followed is
+// history being caught up on, and nobody's request.
+func followed(ctx context.Context, msg jetstream.Msg, since time.Time, kind, name string) (context.Context, *metrics.Timing) {
+	trace := msg.Headers().Get(live.HeaderTrace)
+	if trace == "" {
+		return ctx, nil
+	}
+	if meta, err := msg.Metadata(); err != nil || meta.Timestamp.Before(since) {
+		return ctx, nil
+	}
+	if tenant, _, ok := strings.Cut(strings.TrimPrefix(msg.Subject(), "evt."), "."); ok {
+		ctx = logging.WithContext(ctx, logging.FromContext(ctx).Tenant(tenant))
+	}
+	return metrics.Begin(metrics.From(ctx, trace, msg.Headers().Get(live.HeaderStep)), kind, name)
+}
+
+// measureFollow measures a follower's event.
+func measureFollow(name string, tenant uint64, start time.Time, err error) string {
 	outcome := "ok"
 	if err != nil {
 		outcome = "retry"
 	}
-	follows.Done(start, tenant, outcome, name)
+	follows.Done(start, tenant, outcome, followerLabel(name))
+	return outcome
 }

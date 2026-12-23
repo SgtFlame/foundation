@@ -26,6 +26,7 @@ const Prefix = "svc"
 const (
 	HeaderCall        = "Svc-Call"
 	HeaderTrace       = "Svc-Trace"
+	HeaderStep        = "Svc-Step" // the step of the trace that makes the call (forge 72e-1)
 	HeaderDeadline    = "Svc-Deadline"
 	HeaderMeta        = "Svc-Meta"
 	HeaderIdempotency = "Svc-Idempotency"
@@ -72,6 +73,7 @@ func OpOf(subject string) string {
 type Headers struct {
 	CallID      string
 	Trace       string
+	Step        string
 	Deadline    time.Time
 	Meta        features.Meta
 	Idempotency string
@@ -86,6 +88,9 @@ func (h Headers) Set(hdr nats.Header) {
 	hdr.Set(HeaderCall, h.CallID)
 	if h.Trace != "" {
 		hdr.Set(HeaderTrace, h.Trace)
+	}
+	if h.Step != "" {
+		hdr.Set(HeaderStep, h.Step)
 	}
 	if !h.Deadline.IsZero() {
 		hdr.Set(HeaderDeadline, h.Deadline.UTC().Format(time.RFC3339Nano))
@@ -114,7 +119,7 @@ func (h Headers) Set(hdr nats.Header) {
 
 // ReadHeaders reads a call's headers.
 func ReadHeaders(hdr nats.Header) (Headers, error) {
-	h := Headers{CallID: hdr.Get(HeaderCall), Trace: hdr.Get(HeaderTrace), Idempotency: hdr.Get(HeaderIdempotency), Caller: hdr.Get(HeaderCaller), Token: hdr.Get(HeaderToken)}
+	h := Headers{CallID: hdr.Get(HeaderCall), Trace: hdr.Get(HeaderTrace), Step: hdr.Get(HeaderStep), Idempotency: hdr.Get(HeaderIdempotency), Caller: hdr.Get(HeaderCaller), Token: hdr.Get(HeaderToken)}
 	if h.CallID == "" {
 		return h, fmt.Errorf("the call has no id")
 	}

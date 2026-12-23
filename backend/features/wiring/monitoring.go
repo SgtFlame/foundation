@@ -21,6 +21,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/monitoring/alerts"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/natsmon"
+	"github.com/SgtFlame/foundation/backend/features/monitoring/steps"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 )
 
@@ -38,6 +39,13 @@ func init() {
 			})
 			var known namesRead
 			figures.Contribute(reg, func() figures.Deps { return env.figureDeps(&known) })
+			steps.ContributeSettings(reg)
+			steps.Contribute(reg, func() steps.Deps {
+				if env == nil {
+					return steps.Deps{}
+				}
+				return steps.Deps{Logs: env.LogReader, Names: func(ctx context.Context) figures.Names { return known.read(ctx, env) }}
+			})
 			alerts.Contribute(reg, func() alerts.Deps {
 				if env == nil {
 					return alerts.Deps{}

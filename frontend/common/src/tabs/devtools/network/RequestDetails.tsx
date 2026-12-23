@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { Box, Tab, Tabs, Typography } from '@mui/material'
 import type { NetworkEntry } from '../../../services/http/NetworkStore.ts'
 import JsonView from '../../../components/json/JsonView.tsx'
+import StepsButton from '../StepsButton.tsx'
+import { TRACE_HEADER } from '../../../services/http/trace.ts'
 import { formatSize } from './format.ts'
 
 type DetailTab = 'headers' | 'payload' | 'preview' | 'response' | 'timing'
@@ -45,6 +47,8 @@ function KeyValues({ values }: { values: Record<string, unknown> }) {
     </Box>
   )
 }
+
+const traceOf = (entry: NetworkEntry): string | undefined => Object.entries(entry.requestHeaders).find(([key]) => key.toLowerCase() === TRACE_HEADER.toLowerCase())?.[1]
 
 function statusText(entry: NetworkEntry): string {
   if (entry.state === 'pending') return '(pending)'
@@ -96,14 +100,17 @@ function RequestDetails({ entry }: { entry: NetworkEntry }) {
           <JsonView key={`${entry.id}-response`} value={entry.responseBody} defaultMode="raw" />
         )}
         {tab === 'timing' && (
-          <KeyValues
-            values={{
-              Started: new Date(entry.startedAt).toISOString(),
-              Ended: entry.endedAt ? new Date(entry.endedAt).toISOString() : '(pending)',
-              Duration: entry.durationMs !== undefined ? `${entry.durationMs} ms` : '(pending)',
-              Size: formatSize(entry.sizeBytes),
-            }}
-          />
+          <>
+            <KeyValues
+              values={{
+                Started: new Date(entry.startedAt).toISOString(),
+                Ended: entry.endedAt ? new Date(entry.endedAt).toISOString() : '(pending)',
+                Duration: entry.durationMs !== undefined ? `${entry.durationMs} ms` : '(pending)',
+                Size: formatSize(entry.sizeBytes),
+              }}
+            />
+            <StepsButton trace={traceOf(entry)} at={entry.startedAt} />
+          </>
         )}
       </Box>
     </Box>
