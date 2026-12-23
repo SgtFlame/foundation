@@ -236,6 +236,12 @@ func TestTwoUsersSeeEachOthersIncrements(t *testing.T) {
 		t.Fatalf("want one props patch, got %s", got)
 	}
 
+	// A click's sender is told that it was handled, even badly, so nobody
+	// times a wait for a change that never comes (forge 72e-2)
+	a.send(`{"type":"ui.event","session":"sa","handler":"nobody","trace":"5e1f"}`)
+	a.await(`"type":"ui.error"`, `"unknown_handler"`)
+	a.await(`"type":"ui.done"`, `"session":"sa"`, `"trace":"5e1f"`)
+
 	// Commands straight over the connection, acknowledged with their sequence
 	bb.send(`{"type":"command","id":"c1","command":"hello.connect","target":"main","args":{"source":"start","sourceHandle":"out","target":"greet","targetHandle":"in"}}`)
 	bb.await(`"type":"ack"`, `"id":"c1"`)

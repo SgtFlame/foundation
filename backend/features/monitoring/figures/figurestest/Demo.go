@@ -354,6 +354,28 @@ func (d *Demo) At(t time.Time) []byte {
 		d.times("axiom_page_seconds", 0.4*r*work, passed, 0.09*(1+4*slow), "instance", a, "app", app)
 		d.put("axiom_page_open", math.Round(26*r*l), "instance", a, "app", app)
 	}
+	// As browsers see it (forge 72e-2): phones wait longer, more so in the
+	// slow time
+	for app, r := range map[string]struct{ rate, open float64 }{"workbench": {0.1, 1.3}, "taskboard": {1, 0.42}, "messaging": {1.5, 0.38}, "mail": {0.7, 0.55}, "crmapp": {0.5, 0.4}} {
+		for screen, s := range map[string]struct{ rate, times float64 }{"desktop": {1, 1}, "phone": {0.4, 2.4}} {
+			if app == "crmapp" && screen == "phone" {
+				continue
+			}
+			labels := []string{"instance", a, "app", app, "type", screen}
+			with := func(operation string) []string { return append([]string{"operation", operation}, labels...) }
+			rate := r.rate * s.rate * work * n(app+screen)
+			if app == "workbench" {
+				d.times("axiom_browser_seconds", rate*0.3, passed, 1.3*s.times, with("start")...)
+				d.times("axiom_browser_seconds", rate*20, passed, 0.045*s.times*(1+3*slow), with("roundtrip")...)
+				d.times("axiom_browser_seconds", rate*0.4, passed, 0.27, with("blocked")...)
+				d.grow("axiom_browser_events_total", rate*0.06*(1+30*slow), passed, with("break")...)
+				d.grow("axiom_browser_events_total", rate*0.02, passed, with("error")...)
+				continue
+			}
+			d.times("axiom_browser_seconds", rate*0.12, passed, r.open*s.times*(1+3*slow), with("open")...)
+			d.times("axiom_browser_seconds", rate, passed, 0.14*s.times*(1+5*slow), with("click")...)
+		}
+	}
 	for m, r := range map[string]struct{ rate, time, cost float64 }{"gemini-flash": {0.22, 1.9, 0.0021}, "gemini-flash-lite": {0.3, 0.7, 0.0003}, "claude-sonnet": {0.06, 4.2, 0.019}} {
 		rate := r.rate * work * n(m)
 		d.grow("axiom_model_total", rate*0.99, passed, "instance", a, "model", m, "outcome", "ok")
@@ -389,6 +411,8 @@ func (d *Demo) At(t time.Time) []byte {
 		tn := of * work * n("t"+tenant)
 		d.grow("axiom_command_tenant_total", 11*tn, passed, "instance", a, "tenant", tenant)
 		d.grow("axiom_request_tenant_total", 30*tn, passed, "instance", a, "tenant", tenant)
+		d.grow("axiom_browser_tenant_clicks_total", tn, passed, "instance", a, "tenant", tenant)
+		d.grow("axiom_browser_tenant_click_seconds_total", tn*0.24*(1+4*slow)*n("click"+tenant), passed, "instance", a, "tenant", tenant)
 		d.grow("axiom_request_tenant_seconds_total", 1.3*tn, passed, "instance", a, "tenant", tenant)
 		d.grow("axiom_job_tenant_total", 2.4*tn, passed, "instance", a, "tenant", tenant)
 		d.grow("axiom_model_tenant_cost_usd_total", 0.0019*tn, passed, "instance", a, "tenant", tenant)

@@ -9,6 +9,7 @@ import { API_BASE, http, ServiceError } from '../services/http/client.ts'
 import { newTraceId } from '../services/http/trace.ts'
 import { log } from '../logging/index.ts'
 import { recordFrame } from './frames.ts'
+import { counted, took } from '../logging/vitals.ts'
 
 const logger = log.In('live')
 
@@ -144,6 +145,8 @@ export class LiveConnection {
   private retry?: ReturnType<typeof setTimeout>
   private pinger?: ReturnType<typeof setInterval>
   private lastPong = 0
+  private pinged?: number // when the ping not answered yet was sent (forge 72e-2)
+  private broke?: number // when the connection was lost
   private heard = 0 // when anything last arrived
   private status: LiveStatus = 'offline'
   private hello?: Hello
@@ -388,7 +391,7 @@ export class LiveConnection {
   // pause); lastHeard tells whether it answered
   probe() {
     if (!this.started) return
-    if (this.socket) this.send({ type: 'ping' })
+    if (this.socket) this.sendPing()
     else this.reconnectNow()
   }
 
@@ -413,6 +416,8 @@ export class LiveConnection {
 
     socket.onopen = () => {
       opened = true
+      if (this.broke !== undefined) took('return', this.broke)
+      this.broke = this.pinged = undefined
       this.attempts = 0
       this.lastPong = this.heard = Date.now()
       this.setStatus('open')
@@ -429,6 +434,10 @@ export class LiveConnection {
       if (this.socket !== socket) return
       this.socket = undefined
       clearInterval(this.pinger)
+      if (opened) {
+        this.broke = performance.now()
+        counted('break')
+      }
       this.setStatus('offline')
       for (const [id, c] of this.calls) {
         this.calls.delete(id)
@@ -454,7 +463,12 @@ export class LiveConnection {
       this.socket?.close()
       return
     }
-    this.send({ type: 'ping' })
+    this.sendPing()
+  }
+
+  private sendPing() {
+    const now = performance.now()
+    if (this.send({ type: 'ping' })) this.pinged ??= now
   }
 
   // Resends what the server must know after a reconnect
@@ -481,6 +495,8 @@ export class LiveConnection {
     switch (frame.type) {
       case 'pong':
         this.lastPong = Date.now()
+        if (this.pinged !== undefined) took('roundtrip', this.pinged)
+        this.pinged = undefined
         return
       case 'hello':
         this.hello = { connection: String(frame.connection), userId: String(frame.userId), color: String(frame.color) }

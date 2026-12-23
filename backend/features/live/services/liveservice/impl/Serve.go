@@ -491,7 +491,7 @@ func (c *conn) call(f liveservice.CallFrame) {
 		args := withTrace(base, ctx, f.Trace)
 		var step *metrics.Timing
 		args.Ctx, step = metrics.Begin(args.Ctx, metrics.KindCall, f.Call)
-		resp := call.Run(live.CallRun{ServiceArgs: args, Args: f.Args, Emit: func(event string, data any) {
+		resp := call.Run(live.CallRun{ServiceArgs: args, Args: f.Args, Connection: c.id, Emit: func(event string, data any) {
 			c.Send(liveservice.EventFrame{Type: "event", ID: f.ID, Event: event, Data: data})
 		}})
 		if resp != nil && resp.Code >= 300 {

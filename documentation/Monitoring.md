@@ -186,3 +186,25 @@ From *it was slow* to *the third database query took four seconds*. `features/me
 - **`main`** is found from the end: the step that was over last, then the last one over before that began, and so down each. Making one of these faster makes the request faster; making another faster does not.
 - **In the browser**: `editors/trace` draws a bar per step on one axis, what was waited for lit, the rest quiet, later work as an outline and only when asked for. Opened by `workbench:trace/<trace>?at=<Unix seconds>`, by `openTrace(trace, at)` where there is no registry, from a record in the Log Explorer (*Step by step*), and from DevTools (Network › Timing, Live, Log) by those who may read the logs. What to draw is `view.ts`, without React.
 - **Tests**: `go test ./features/metrics ./features/monitoring/steps`; `TestStepsOfARequestAreOneTree` (`features/jobs`) sends one request through a service, a command, projections and a job; `yarn test` in `common`.
+
+## Built in forge 72e-2: what people feel
+The server's figures say how long it worked; these say how long a person waited. Each window times itself and reports counts, which the server takes in only by names from a list.
+
+- **What is timed** (`frontend/common/src/logging/vitals.ts`), each until what was asked for is on the screen:
+
+| `operation` | From | Until |
+|---|---|---|
+| `start` | the browser began to load the page | the workbench, or a guest's spaces, can be used. Not when somebody had to sign in first |
+| `open` | `EditorRegistry.edit`, or a channel chosen by a guest | the tab's content is drawn |
+| `click` | a click or key press that a server-drawn page sends to the server | the page draws next. The server says when it is done with the event (`ui.done {session, trace}`); if nothing was drawn a second later, there was no change to wait for. A long list asking for more rows is not a click |
+| `roundtrip` | the live connection's `ping`, every 20 s | its `pong` |
+| `return` | the live connection was lost | it is open again |
+| `blocked` | a task began that blocked the page for over 200 ms (Chromium's browsers only) | its end |
+
+  Counted only: `error` (a fault in our code nobody caught) and `break` (a lost connection). A new kind of wait is timed with `took` or `shown`, its name added to `vitalsTally.ts` and `monitoring/vitals`.
+- **Nothing is counted that ran while the page was hidden**: browsers slow such pages down.
+- **What is sent** (`vitalsSender.ts`): how many fell in each bucket, by operation, app and kind of screen (`phone`, `tablet`, `desktop`), over the live call `monitoring.vitals`, once a minute and when the page is hidden. Bucket *n* holds what took up to 1.25ⁿ ms. Never what was on the page, an address, a record or who. A report that did not arrive goes with the next. It starts once there is a session: a visitor sends nothing.
+- **What the server takes** (`features/monitoring/vitals`): the listed operations and screens; an app only if this process has opened a page of it (`ui.Opened`), `workbench` or `guest`; at most 100 rows of 1,000 counts; one report every 30 s from a connection (429 `too_soon`, `live.CallRun.Connection`). The tenant is the principal's. Anything else in a report is dropped without a word.
+- **Figures**: `axiom_browser_seconds{operation, app, type}` (a histogram; each count is put at its bucket's middle, at most an eighth off), `axiom_browser_events_total{operation, app, type}`, and by tenant `axiom_browser_tenant_clicks_total` and `axiom_browser_tenant_click_seconds_total`.
+- **Guests' client**: the same, as the app `guest`. Every frame of a guest's connection names a tenant, so its reports go to the tenant of the channel opened last, and wait until there is one.
+- **Tests**: `go test ./features/monitoring/vitals`; `yarn test` in `common` (`vitalsTally.test.ts`).

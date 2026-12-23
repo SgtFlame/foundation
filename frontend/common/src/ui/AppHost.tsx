@@ -12,6 +12,7 @@ import { live } from '../live/LiveConnection.ts'
 import { PresenceAvatars } from '../live/PresenceAvatars.tsx'
 import { usePresence, type PresentUser } from '../live/usePresence.ts'
 import { LiveTenant, useQuery } from '../live/useQuery.ts'
+import Drawn from '../logging/Drawn.tsx'
 import { log } from '../logging/index.ts'
 import type { EditorProps } from '../workbench/points.ts'
 import { useWorkbenchSubject } from '../workbench/context/WorkbenchContext.ts'
@@ -220,6 +221,7 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
               {/* a tab of another tenant's page (a global space's) reads that tenant in its renderers' own queries too */}
               <LiveTenant.Provider value={object.tenant}>
                 <UiRenderer key={session.id} session={session} tree={state.tree} />
+                <Drawn id={tabId} app={app} />
               </LiveTenant.Provider>
             </Suspense>
           ) : state.status === 'opening' ? (

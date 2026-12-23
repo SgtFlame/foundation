@@ -1,4 +1,5 @@
 import { Actions, DockLocation, type Model } from 'flexlayout-react'
+import { opens } from '../../logging/vitals.ts'
 import { extensions } from '../../workbench/extensions/index.ts'
 import { editors, type EditableObject } from '../../workbench/points.ts'
 
@@ -35,6 +36,7 @@ export class EditorRegistry {
     const tabset = this.model.getActiveTabset() ?? this.model.getFirstTabSet()
     if (!tabset) return
 
+    opens(tabId)
     const editorName = extensions.get(editors).find((c) => c.id === object.kind)?.name ?? object.kind
     this.model.doAction(
       Actions.addNode(
