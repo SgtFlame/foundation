@@ -172,6 +172,8 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 	for try := 0; try < Tries; try++ {
 		over := overlay{}
 		read := map[string]uint64{} // the sequence each target was read at in the projections
+		// Each is read once, so the ops agree on what they saw (forge 72f-2)
+		once := map[string]json.RawMessage{}
 		// value is a projected value as the ops so far left it
 		// (forge 19a: t is a part's own id; on a branch its draft there,
 		// else its base's)
@@ -189,6 +191,10 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 				}
 				return v, nil
 			}
+			key := overlayKey(projector, pt.Key())
+			if v, ok := once[key]; ok && br == nil { // a branch's reads also note its copies
+				return v, nil
+			}
 			var v live.Projected
 			if br != nil {
 				value, seq, err := br.read(projector, t, waitFor(pt))
@@ -202,6 +208,7 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 			if seq, ok := read[pt.Key()]; !ok || v.Seq < seq {
 				read[pt.Key()] = v.Seq
 			}
+			once[key] = v.Value
 			return v.Value, nil
 		}
 		// raw is a projected value of a target already on the branch

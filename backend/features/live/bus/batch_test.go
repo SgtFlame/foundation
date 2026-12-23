@@ -3,6 +3,7 @@ package bus_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -114,6 +115,34 @@ func bank(t *testing.T, beforeCommit func(try int)) (*bus.Bus, *project.Projecti
 				return nil, []live.Problem{{Message: err.Error()}}
 			}
 			return []live.NewEvent{{Type: "debited", Data: amount{first.Balance}}}, nil
+		},
+	})
+	// Counts one more in "to" as a record's update does: the new value is
+	// worked out from one read, compared with another, and an unchanged
+	// one is not written
+	live.Commands.Register(reg, live.Command{
+		Descriptor: extensions.Descriptor{ID: "bank.count"}, Title: "Count", Area: area, TargetType: "account",
+		Projection: "bank.account", Action: "bank.write", Events: []string{"credited"},
+		Decide: func(d live.Decision) ([]live.NewEvent, []live.Problem) {
+			var a struct {
+				To string `json:"to"`
+			}
+			_ = json.Unmarshal(d.Args, &a)
+			to := live.Target{Area: area, Type: "account", ID: a.To}
+			var was, is account
+			raw, err := d.Read("bank.account", to)
+			_ = json.Unmarshal(raw, &was)
+			beforeCommit(int(tries.Add(1)))
+			raw, err2 := d.Read("bank.account", to)
+			_ = json.Unmarshal(raw, &is)
+			if err = errors.Join(err, err2); err != nil {
+				return nil, []live.Problem{{Message: err.Error()}}
+			}
+			events := []live.NewEvent{{Type: "credited", Data: amount{1}}}
+			if n := was.Balance + 1 - is.Balance; n != 0 {
+				events = append(events, live.NewEvent{Type: "credited", Target: &to, Data: amount{n}})
+			}
+			return events, nil
 		},
 	})
 	srv := natsd.StartTest(t)
@@ -375,5 +404,43 @@ func TestStaleReadIsDecidedAgain(t *testing.T) {
 	res := ok(t, send(b, "m1", "bank.match", "a", map[string]any{"to": "b"}))
 	if a := balance(t, p, "a", res.Seq); a.Balance != 85 {
 		t.Fatalf("a holds %d, want 85: the match used the stale 10, not 15", a.Balance)
+	}
+}
+
+// However often others change what a command counts in, it counts itself
+// or is refused whole (forge 72f-2): its last try once committed without
+// its own count.
+func TestLastTryCountsItself(t *testing.T) {
+	for _, busy := range []int{bus.Tries - 1, bus.Tries} {
+		var b *bus.Bus
+		var p *project.Projections
+		others, inside := 0, false
+		b, p, _ = bank(t, func(int) {
+			if inside || others == busy {
+				return
+			}
+			inside = true // a transfer calls this too
+			others++
+			// b is the second its batch changes, so its lock is not needed
+			balance(t, p, "b", ok(t, send(b, fmt.Sprint("other", others), "bank.transfer", "c", map[string]any{"to": "b", "amount": 1})).Seq)
+			inside = false
+		})
+		ok(t, send(b, "fund", "bank.deposit", "c", amount{100}))
+		res := send(b, "c1", "bank.count", "a", map[string]any{"to": "b"})
+		counted := 0
+		if res.Common.Code == 200 {
+			counted = 1
+		} else if res.Common.Code != 409 {
+			t.Fatalf("%+v", res)
+		}
+		v, _, err := p.Get(context.Background(), features.LocalTenantID, "bank.account", "account.b")
+		if res.Common.Code == 200 {
+			v, err = p.WaitFor(context.Background(), features.LocalTenantID, "bank.account", "account.b", res.Seq, 5*time.Second)
+		}
+		var got account
+		_ = json.Unmarshal(v.Value, &got)
+		if err != nil || got.Balance != others+counted {
+			t.Errorf("%d busy tries: b counts %d of %d others and %d of its own, %v", busy, got.Balance, others, counted, err)
+		}
 	}
 }

@@ -231,6 +231,7 @@ func (b *Bus) execute(r Request) Result {
 	}
 	busy := 0
 	for try := 0; try < Tries; try++ {
+		last := try == Tries-1
 		var state live.Projected
 		if br != nil {
 			br.copies = map[string]copied{}
@@ -245,11 +246,21 @@ func (b *Bus) execute(r Request) Result {
 		read := map[string]uint64{ptg.Key(): state.Seq} // the sequence each target was read at
 		seen := map[live.Target]uint64{}                // the latest sequence a target was read at, when later than read
 		d := live.Decision{ServiceArgs: r.ServiceArgs, Target: tg, State: state.Value, Args: r.Args, Branch: br.name(), Command: r.Type}
+		// The last try has no other to put a stale read right, so it reads
+		// each target once: the decision agrees with itself, and the commit
+		// is refused when something it changes moved on meanwhile (forge
+		// 72f-2: a posting whose second read of its period already showed
+		// the count it was about to write left its own entry uncounted)
+		once := map[string]json.RawMessage{overlayKey(cmd.Projection, ptg.Key()): state.Value}
 		d.Read = func(projection string, t live.Target) (json.RawMessage, error) {
 			if t.Area != cmd.Area {
 				return nil, log.Code("other_area").Errorf("%s changes targets in the %s area only, not %s", r.Type, cmd.Area, t.Area)
 			}
 			pt := br.physical(t)
+			key := overlayKey(projection, pt.Key())
+			if v, ok := once[key]; ok && last {
+				return v, nil
+			}
 			var v live.Projected
 			if br != nil {
 				value, seq, err := br.read(projection, t, waitFor(pt))
@@ -269,6 +280,7 @@ func (b *Bus) execute(r Request) Result {
 				// read it again and found no change to make)
 				seen[pt] = max(seen[pt], v.Seq)
 			}
+			once[key] = v.Value
 			return v.Value, nil
 		}
 		if cmd.Logged() {
@@ -276,7 +288,7 @@ func (b *Bus) execute(r Request) Result {
 		}
 		d.Outbox = &live.Outbox{}
 		events, problems := cmd.Decide(d)
-		if len(seen) > 0 && try < Tries-1 {
+		if len(seen) > 0 && !last {
 			var keys []string
 			for t, seq := range seen {
 				wait[t.Key()] = max(wait[t.Key()], seq)
