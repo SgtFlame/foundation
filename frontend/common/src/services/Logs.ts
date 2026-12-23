@@ -71,6 +71,23 @@ export interface HitsResponse extends QueryStatus {
   series: HitsSeries[]
 }
 
+// A query ending in stats, read once per step: a chart of it (forge 72c-2)
+export interface StatsRangeRequest extends TimeRange {
+  query: string
+  stepMs?: number // a 60th of the range by default
+}
+
+export interface StatsSeries {
+  name: string // the result's name in the stats pipe
+  fields: Record<string, string> // what it is by
+  points: [number, number][] // Unix seconds and the figure
+}
+
+export interface StatsRangeResponse extends QueryStatus {
+  stepMs: number
+  series: StatsSeries[]
+}
+
 export interface FieldNamesRequest extends TimeRange {
   query: string
 }
@@ -201,6 +218,7 @@ export const Logs = {
 
   query: (request: QueryRequest) => post<QueryResponse>('/logs/query', request),
   hits: (request: HitsRequest) => post<HitsResponse>('/logs/hits', request),
+  statsRange: (request: StatsRangeRequest) => post<StatsRangeResponse>('/logs/stats-range', request),
   fieldNames: (request: FieldNamesRequest) => post<FieldNamesResponse>('/logs/fields/names', request),
   fieldValues: (request: FieldValuesRequest) => post<FieldValuesResponse>('/logs/fields/values', request),
   streams: (request: StreamsRequest) => post<StreamsResponse>('/logs/streams', request),

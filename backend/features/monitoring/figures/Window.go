@@ -43,12 +43,18 @@ func WindowOf(text string, now time.Time) (Window, bool) {
 	}
 	a, _ := strconv.ParseInt(m[1], 10, 64)
 	b, _ := strconv.ParseInt(m[2], 10, 64)
-	span := time.Duration(b-a) * time.Second
+	return Between(time.Unix(a, 0), time.Unix(b, 0))
+}
+
+// Between is the window from one time to another, some 300 points of it;
+// not ok when it is shorter than a minute or longer than 400 days.
+func Between(from, to time.Time) (Window, bool) {
+	span := to.Sub(from)
 	if span < time.Minute || span > 400*24*time.Hour {
 		return Window{}, false
 	}
 	step := max(Tick, (span / 300).Truncate(Tick))
-	return Window{From: time.Unix(a, 0).Truncate(step), To: time.Unix(b, 0).Truncate(step), Step: step}, true
+	return Window{From: from.Truncate(step), To: to.Truncate(step), Step: step}, true
 }
 
 // Every is the stretch a rate is taken over at each point: the step, but
@@ -80,5 +86,28 @@ func Fill(expr string, w Window, vars map[string]string) string {
 		}
 		quoted := strconv.Quote(regexp.QuoteMeta(v))
 		return strings.TrimSuffix(strings.TrimPrefix(quoted, `"`), `"`)
+	})
+}
+
+var ofVariable = regexp.MustCompile(`(\w+)=~"\$([a-z]+)"(,\s*)?`)
+
+// Plain is an expression as somebody would write it who asks for just what
+// a page is about: its vars in place, a matcher that matches everything
+// left out, and $every and $range kept, so it is asked again over any
+// window (forge 72c-2).
+func Plain(expr string, vars map[string]string) string {
+	expr = ofVariable.ReplaceAllStringFunc(expr, func(m string) string {
+		at := ofVariable.FindStringSubmatch(m)
+		if v := vars[at[2]]; v != "" && v != "-" {
+			return at[1] + "=" + strconv.Quote(v) + at[3]
+		}
+		return ""
+	})
+	expr = strings.ReplaceAll(strings.ReplaceAll(expr, ",}", "}"), "{}", "")
+	return variable.ReplaceAllStringFunc(expr, func(m string) string {
+		if m == "$every" || m == "$range" {
+			return m
+		}
+		return Fill(m, Window{}, vars)
 	})
 }

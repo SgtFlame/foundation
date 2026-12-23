@@ -16,6 +16,7 @@ func Ops(svc logsservice.Service) map[string]services.Handler {
 		"Status":       services.Unary(svc.Status),
 		"Query":        services.Unary(svc.Query),
 		"Hits":         services.Unary(svc.Hits),
+		"StatsRange":   services.Unary(svc.StatsRange),
 		"FieldNames":   services.Unary(svc.FieldNames),
 		"FieldValues":  services.Unary(svc.FieldValues),
 		"Streams":      services.Unary(svc.Streams),

@@ -41,6 +41,9 @@ type Spec struct {
 	// query ignores them (forge 48a-2).
 	Format   string `json:"format,omitempty"`
 	Currency string `json:"currency,omitempty"`
+	// Figures, in place of an entity type and its fields, asks what the
+	// deployment measured (forge 72c-2): a widget of kind metric.
+	Figures *Figures `json:"figures,omitempty"`
 }
 
 // Filters are a dashboard's filters, as its record holds them.

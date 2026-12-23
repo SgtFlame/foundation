@@ -17,9 +17,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/figures/figurestest"
 )
 
@@ -123,13 +125,24 @@ func TestFillMatchesAsItIs(t *testing.T) {
 		Fill(`rate(x{machine=~"$machine",tenant=~"$tenant"}[$every]) / $range`, w, map[string]string{"machine": `a.b"|c`, "tenant": "-"}))
 }
 
+func TestPlain(t *testing.T) {
+	vars := map[string]string{"machine": `a.b`, "tenant": "-"}
+	for expr, want := range map[string]string{
+		`rate(x{machine=~"$machine",tenant=~"$tenant"}[$every])`: `rate(x{machine="a.b"}[$every])`,
+		`sum(x{tenant=~"$tenant"}) / $range`:                     `sum(x) / $range`,
+		`x{type="a",name=~"n_$machine"}`:                         `x{type="a",name=~"n_a\\.b"}`,
+	} {
+		must.Equal(t, want, Plain(expr, vars))
+	}
+}
+
 func TestSay(t *testing.T) {
 	for _, c := range []struct {
 		v    float64
 		unit string
 		want string
 	}{{1234, Count, "1,234"}, {12900, Count, "12.9K"}, {0.03, Count, "<0.1"}, {0, Count, "0"}, {2.44, Rate, "2.4/s"}, {0.32, Seconds, "320 ms"}, {1.24, Seconds, "1.2 s"},
-		{3 * 3600, Seconds, "3 hours"}, {1.5 * (1 << 30), Bytes, "1.5 GB"}, {0.0123, Share, "1.2%"}, {0.87, Share, "87%"}, {1234.5, Dollars, "$1,234.50"}, {0.001, Dollars, "<$0.01"}} {
+		{3 * 3600, Seconds, "3 hours"}, {1.5 * (1 << 30), Bytes, "1.5 GB"}, {0.0123, Share, "1.2%"}, {0.87, Share, "87%"}, {1234.5, Dollars, "$1,234.50"}, {0.001, Dollars, "<$0.01"}, {-3, Seconds, "-3 s"}} {
 		must.Equal(t, c.want, Say(c.v, c.unit))
 	}
 	must.Equal(t, "40 days", Lasted(40*24*time.Hour))
@@ -260,10 +273,10 @@ func TestTheStoreAway(t *testing.T) {
 	must.Equal(t, NoNews, h.State)
 	must.True(t, strings.Contains(fmt.Sprint(h.Text), "does not answer"), h.Text)
 	w, _ := WindowOf("1h", time.Now())
-	r := d.over(t.Context(), RangeParams{Panels: []Panel{{Key: "a", Expr: "up"}}}, w)
+	r := d.Over(t.Context(), features.ServiceArgs{}, RangeParams{Panels: []Panel{{Key: "a", Expr: "up"}}}, w)
 	must.Equal(t, storeAway, r.Away)
 	must.True(t, len(r.Panels) == 1)
-	must.Equal(t, noStore, Deps{}.over(t.Context(), RangeParams{}, w).Away)
+	must.Equal(t, noStore, Deps{}.Over(t.Context(), features.ServiceArgs{}, RangeParams{}, w).Away)
 	must.Equal(t, NoNews, Deps{}.health(t.Context(), time.Now()).State)
 }
 
@@ -317,7 +330,7 @@ func TestRealStore(t *testing.T) {
 		}
 	}
 	w, _ := WindowOf("1d", now)
-	r := d.over(t.Context(), RangeParams{Panels: []Panel{{Key: "cpu", Expr: `sum(rate(axiom_machine_cpu_seconds_total{type!="idle",machine=~"$machine"}[$every])) by (machine)`, Legend: "{machine}"}, {Key: "bad", Expr: `sum(up)) x`}}, Vars: map[string]string{"machine": figurestest.Host}}, w)
+	r := d.Over(t.Context(), features.ServiceArgs{}, RangeParams{Panels: []Panel{{Key: "cpu", Expr: `sum(rate(axiom_machine_cpu_seconds_total{type!="idle",machine=~"$machine"}[$every])) by (machine)`, Legend: "{machine}"}, {Key: "bad", Expr: `sum(up)) x`}}, Vars: map[string]string{"machine": figurestest.Host}}, w)
 	must.Equal(t, "", r.Away)
 	must.Equal(t, "westus2-main-1", r.Panels["cpu"].Series[0].Label)
 	must.True(t, len(r.Panels["cpu"].Series[0].Points) > 280)
@@ -348,12 +361,87 @@ func TestReadingIsTheOperators(t *testing.T) {
 	reg := extensions.NewRegistry()
 	Contribute(reg, func() Deps { return Deps{} })
 	all := live.Queries.All(reg)
-	if len(all) != 3 {
-		t.Fatalf("%d queries, not 3", len(all))
+	if len(all) != 5 {
+		t.Fatalf("%d queries, not 5", len(all))
 	}
 	for _, q := range all {
 		if q.Action != "infra.read" {
 			t.Errorf("%s asks %q", q.ID, q.Action)
 		}
 	}
+}
+
+// A panel compared with the day before has the same lines moved to today's
+// times, and what was read is left as it is.
+func TestBefore(t *testing.T) {
+	store, _ := fakeStore(t, func(_ string, from, to, step int64) []Series {
+		return []Series{line(from, to, step, map[string]string{"tenant": "4"}, func(at int64) (float64, bool) { return float64(at), true })}
+	})
+	d := Deps{Store: store, Names: func(context.Context) Names { return Names{Tenants: map[string]string{"4": "Acme"}} }}
+	w, _ := WindowOf("1h", time.Now())
+	ask := RangeParams{Panels: []Panel{{Key: "a", Expr: "x", Before: "1d"}, {Key: "b", Expr: "x", Before: "2y"}, {Key: "c", Expr: "x"}}}
+	for range 2 {
+		r := d.Over(t.Context(), features.ServiceArgs{}, ask, w)
+		a := r.Panels["a"]
+		must.Equal(t, 1, len(a.Before))
+		must.Equal(t, a.Series[0].Key, a.Before[0].Key)
+		must.Equal(t, "Acme", a.Before[0].Label)
+		must.Equal(t, a.Series[0].Points[0][0], a.Before[0].Points[0][0])
+		must.Equal(t, short(a.Series[0].Points[0][0]-86400), a.Before[0].Points[0][1])
+		must.True(t, r.Panels["b"].Problem != nil)
+		must.Equal(t, 0, len(r.Panels["c"].Before))
+	}
+}
+
+// Logs are read as whoever asks, and charted where no figures are kept.
+func TestLogsOverTime(t *testing.T) {
+	var asked features.ServiceArgs
+	d := Deps{LogStats: func(args features.ServiceArgs, query string, w Window) ([]Series, error) {
+		asked = args
+		if query == "bad" {
+			at := 2
+			return nil, &Problem{Message: "no", Position: &at}
+		}
+		return []Series{line(w.From.Unix(), w.To.Unix(), 60, map[string]string{"tenant.id": "4"}, always(3))}, nil
+	}, Names: func(context.Context) Names { return Names{Tenants: map[string]string{"4": "Acme"}} }}
+	w, _ := WindowOf("1h", time.Now())
+	who := features.ServiceArgs{Principal: features.Principal{UserID: 7}}
+	r := d.Over(t.Context(), who, RangeParams{Panels: []Panel{{Key: "a", Logs: "level:error | stats by (tenant.id) count() errors", Legend: "{tenant.id}"}, {Key: "bad", Logs: "bad"}}}, w)
+	must.Equal(t, "", r.Away)
+	must.Equal(t, uint64(7), asked.Principal.UserID)
+	must.Equal(t, "Acme", r.Panels["a"].Series[0].Label)
+	must.Equal(t, 2, *r.Panels["bad"].Problem.Position)
+	r = d.Over(t.Context(), who, RangeParams{Panels: []Panel{{Key: "a", Expr: "x"}}}, w)
+	must.Equal(t, noStore, r.Away)
+}
+
+var _ = metrics.Histogram("axiom_catalogtest_seconds", "How long tests of the catalog take.", "command")
+
+func TestCatalog(t *testing.T) {
+	store, _ := fakeStore(t, func(expr string, _, to, _ int64) []Series {
+		one := func(k, v string) Series { return line(to, to, 1, map[string]string{k: v}, always(1)) }
+		switch {
+		case strings.Contains(expr, "__name__"):
+			return []Series{one("__name__", "axiom_disk_free_bytes"), one("__name__", "axiom_catalogtest_seconds_count")}
+		case strings.Contains(expr, "axiom_catalogtest_seconds_count[") && strings.HasSuffix(expr, "by (command)"):
+			return []Series{one("command", "record.update"), one("command", "app.publish")}
+		case strings.HasSuffix(expr, "by (machine)"):
+			return []Series{one("machine", "host_1")}
+		}
+		return nil
+	})
+	d := Deps{Store: store, Names: func(context.Context) Names { return Names{Machines: map[string]string{"host_1": "main"}} }}
+	by := map[string]Metric{}
+	for _, m := range d.catalog(t.Context(), time.Now()).Metrics {
+		by[m.Name] = m
+	}
+	must.True(t, by["axiom_disk_free_bytes"].Heard && by["axiom_catalogtest_seconds"].Heard)
+	must.Equal(t, "disk", by["axiom_disk_free_bytes"].Group)
+	must.True(t, by["axiom_machine_cpu_seconds_total"].Help != "" && !by["axiom_machine_cpu_seconds_total"].Heard, "the machines' own figures are in the catalog")
+
+	l := d.labels(t.Context(), "axiom_catalogtest_seconds_bucket", time.Now())
+	must.Equal(t, []LabelValue{{"app.publish", "app.publish"}, {"record.update", "record.update"}}, l.Labels["command"])
+	must.Equal(t, []LabelValue{{"host_1", "main"}}, l.Labels["machine"])
+	must.Equal(t, []LabelValue{}, l.Labels["instance"])
+	must.Equal(t, 0, len(d.labels(t.Context(), `up) or (x`, time.Now()).Labels), "only what is in the catalog is asked for")
 }

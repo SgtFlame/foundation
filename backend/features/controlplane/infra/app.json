@@ -24,7 +24,9 @@
     "monContact",
     "monRule",
     "monAlert",
-    "monQuiet"
+    "monQuiet",
+    "monBoard",
+    "monPanel"
   ],
   "roles": [
     {
@@ -53,7 +55,9 @@
         "entity:monRule.*",
         "entity:monAlert.read",
         "entity:monAlert.update",
-        "entity:monQuiet.*"
+        "entity:monQuiet.*",
+        "entity:monBoard.*",
+        "entity:monPanel.*"
       ],
       "installer": true
     },
@@ -88,7 +92,9 @@
         "entity:monRule.read",
         "entity:monAlert.read",
         "entity:monAlert.update",
-        "entity:monQuiet.read"
+        "entity:monQuiet.read",
+        "entity:monBoard.*",
+        "entity:monPanel.*"
       ]
     },
     {
@@ -116,7 +122,9 @@
         "entity:monContact.read",
         "entity:monRule.read",
         "entity:monAlert.read",
-        "entity:monQuiet.read"
+        "entity:monQuiet.read",
+        "entity:monBoard.read",
+        "entity:monPanel.read"
       ]
     }
   ]

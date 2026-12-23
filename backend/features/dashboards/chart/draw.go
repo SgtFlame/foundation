@@ -276,7 +276,16 @@ func cartesian(c Chart, t theme, cv canvas, b rect) {
 			cv.poly(arc(top[0], 3.5, 0, 0, 2*math.Pi), col)
 			continue
 		}
-		cv.line(top, col, 2)
+		// A line breaks off where nothing was measured
+		from := 0
+		for _, gap := range append(slices.Clone(s.Gaps), n) {
+			if part := top[min(from, n):min(gap, n)]; len(part) > 1 {
+				cv.line(part, col, 2)
+			} else if len(part) == 1 {
+				cv.poly(arc(part[0], 1.5, 0, 0, 2*math.Pi), col)
+			}
+			from = gap + 1
+		}
 	}
 }
 

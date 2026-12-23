@@ -53,6 +53,7 @@ function time(v: number): string {
 }
 
 export function say(v: number, unit: Unit): string {
+  if (v < 0) return `-${say(-v, unit)}`
   switch (unit) {
     case 'seconds':
       return time(v)
@@ -84,8 +85,18 @@ export function ticksOf(max: number, unit: Unit, wanted = 4): number[] {
   return out
 }
 
+// The axis of figures that may go below nothing: always with 0 on it
+export function axis(low: number, high: number, unit: Unit, wanted = 4): number[] {
+  if (low >= 0) return ticksOf(high, unit, wanted)
+  const step = ticksOf(Math.max(high, -low), unit, wanted)[1]
+  const out: number[] = []
+  for (let i = Math.floor(low / step + 1e-6); i <= Math.ceil(high / step - 1e-6); i++) out.push(Number((i * step).toPrecision(12)))
+  return out
+}
+
 // An axis value: more digits than say gives where its neighbours need them
 export function sayTick(v: number, unit: Unit, step: number): string {
+  if (v < 0) return `-${sayTick(-v, unit, step)}`
   if (v === 0) return unit === 'share' ? '0%' : unit === 'usd' ? '$0' : '0'
   if (unit === 'seconds' && v >= 120) return v >= 7200 ? `${trim(v / 3600, 1)} h` : `${trim(v / 60, 1)} min`
   if (unit === 'seconds' && v < 1) return `${trim(v * 1000, step < 0.001 ? 1 : 0)} ms`

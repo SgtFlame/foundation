@@ -5,6 +5,7 @@
 package dashboardsnodes
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -19,6 +20,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/dashboards/chart"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	"github.com/SgtFlame/foundation/backend/features/records"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsnodes "github.com/SgtFlame/foundation/backend/features/records/nodes"
@@ -109,6 +111,7 @@ func contributeRender(reg *extensions.Registry, render func() chart.Renderer) {
 			In: []cognition.Pin{
 				{ID: "widget", Name: "Widget", Type: "json", Description: "The dashWidget record: its kind, title and spec (measures, format, currency)"},
 				{ID: "groups", Name: "Groups", Type: "json", Description: "Read widget's groups: [{key, label, values}]"},
+				{ID: "measures", Name: "Measures", Type: "json", Optional: true, Description: "Read widget's measures, naming a metric widget's lines"},
 				{ID: "width", Name: "Width", Type: "number", Optional: true, Description: "Its width in points (200 to 2000); 800 when empty. The PNG has twice as many pixels."},
 				{ID: "height", Name: "Height", Type: "number", Optional: true, Description: "Its height in points (120 to 2000); 400 when empty"},
 				{ID: "dark", Name: "Dark", Type: "bool", Optional: true, Description: "Draw on a dark background"},
@@ -135,6 +138,15 @@ func contributeRender(reg *extensions.Registry, render func() chart.Renderer) {
 				}
 			}
 			out := cognition.Values{"png": "", "svg": "", "name": fileName(w.Title), "problem": ""}
+			if ms, _ := in["measures"].([]any); len(ms) > 0 { // a metric widget's lines (forge 72c-2)
+				unit := ""
+				if spec, _ := w.Spec.(map[string]any); spec != nil {
+					if asked, _ := spec["figures"].(map[string]any); asked != nil {
+						unit, _ = asked["unit"].(string)
+					}
+				}
+				w.Kind, w.Spec = "line", map[string]any{"measures": ms, "format": cmp.Or(unit, figures.Count)}
+			}
 			c, err := chart.FromJSON(w.Kind, w.Title, in["groups"], w.Spec)
 			if err != nil {
 				out["problem"] = err.Error()
@@ -182,20 +194,33 @@ func fileName(title string) string {
 	return n + ".png"
 }
 
-// Contribute registers the nodes; deps gives the records' dependencies and
-// render, when given, the PNG renderer of Render chart (a server's
-// chart.Child; in process when left out, as in tests).
-func Contribute(reg *extensions.Registry, deps func() data.Deps, render ...func() chart.Renderer) {
-	contributeNext(reg)
-	var r func() chart.Renderer
-	if len(render) > 0 {
-		r = render[0]
+// Option gives the nodes what only a server has.
+type Option func(*options)
+
+type options struct {
+	render  func() chart.Renderer
+	figures func() figures.Deps
+}
+
+// WithRender gives Render chart its PNG renderer (a server's chart.Child;
+// in process when left out, as in tests).
+func WithRender(render func() chart.Renderer) Option { return func(o *options) { o.render = render } }
+
+// WithFigures lets Read widget read metric widgets (forge 72c-2).
+func WithFigures(deps func() figures.Deps) Option { return func(o *options) { o.figures = deps } }
+
+// Contribute registers the nodes; deps gives the records' dependencies.
+func Contribute(reg *extensions.Registry, deps func() data.Deps, opts ...Option) {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
 	}
-	contributeRender(reg, r)
+	contributeNext(reg)
+	contributeRender(reg, o.render)
 	contributeDrill(reg, deps)
 	cognition.Nodes.Register(reg, cognition.NodeType{
 		Descriptor: extensions.Descriptor{ID: ReadID, Source: "dashboards", Order: 968}, Title: "Read widget", Category: "Dashboards", Volatile: true,
-		Description: "Reads a dashboard widget's query spec ({entity, where?, filter?, groupBy?, bucket?, measures?, dateField?, ownerField?}) with its dashboard's filters (range, person, zone) as the run's principal, as records.aggregate does: the groups, the request it ran, and when the date range next moves. A spec that does not fit its entity type gives problem and no groups instead of failing. In a query graph it runs again when the records change; wire rerunAt to Rerun at for the range.",
+		Description: "Reads a dashboard widget's query spec ({entity, where?, filter?, groupBy?, bucket?, measures?, dateField?, ownerField?}) with its dashboard's filters (range, person, zone) as the run's principal, as records.aggregate does: the groups, the request it ran, and when the date range next moves. A spec that does not fit its entity type gives problem and no groups instead of failing. A spec of figures ({figures: {expr or logs, legend?, unit?, before?}}, a metric widget) reads what the deployment measured over the range instead, for those who may see it, with the lines as figures and the groups by time. In a query graph it runs again when the records change; wire rerunAt to Rerun at for the range.",
 		Example:     "Read widget of a dashWidget's spec and its dashDashboard, into Return {groups, problem}",
 		Tags:        []string{"dashboards", "aggregate", "chart", "records"},
 		Kinds:       []string{livenodes.KindQuery, livenodes.KindAction, livenodes.KindTrigger, cognition.KindFunction, cognition.KindAgent},
@@ -209,7 +234,9 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps, render ...func(
 				cognition.DataPin("groups", "Groups", "json", "[{key, label, values}], ordered by key; label names the key (a related record's title, a person's name, an option's name, else the key as text, None for no value); values keyed by each measure's as (count, sum_<field> …)"),
 				cognition.DataPin("request", "Request", "json", "The records.aggregate request it ran"),
 				cognition.DataPin("problem", "Problem", "string", "Why the spec cannot be read, or empty"),
-				cognition.DataPin("rerunAt", "Rerun at", "string", "When the date range next moves (RFC 3339), or empty"),
+				cognition.DataPin("rerunAt", "Rerun at", "string", "When the date range next moves, or more was measured (RFC 3339), or empty"),
+				cognition.DataPin("figures", "Figures", "json", "A metric widget's lines, for chart.timeSeries: {from, to, step, away, series, before, marks, problem}; null for any other"),
+				cognition.DataPin("measures", "Measures", "json", "A metric widget's lines as its groups' values name them, [{as, label}], for Render chart; null for any other"),
 			},
 		},
 		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
@@ -228,6 +255,26 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps, render ...func(
 					return problem("now is not an RFC 3339 time"), "", nil
 				}
 				now = t
+			}
+			if s.Figures != nil {
+				if o.figures == nil {
+					return problem("figures are not kept here"), "", nil
+				}
+				got, err := dashboards.ReadFigures(x.ServiceArgs, o.figures(), *s.Figures, f, now)
+				if err != nil {
+					return problem(err.Error()), "", nil
+				}
+				var lines any
+				raw, _ = json.Marshal(got)
+				_ = json.Unmarshal(raw, &lines)
+				out := cognition.Values{"groups": got.Groups, "request": map[string]any{"figures": s.Figures}, "problem": got.Away, "rerunAt": "", "figures": lines, "measures": got.Measures}
+				if got.Problem != nil {
+					out["problem"] = got.Problem.Message
+				}
+				if !got.Next.IsZero() {
+					out["rerunAt"] = got.Next.UTC().Format(time.RFC3339)
+				}
+				return out, "", nil
 			}
 			d := deps().For(x.ServiceArgs)
 			recordsnodes.Watch(x, d, s.Entity)
@@ -262,7 +309,7 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps, render ...func(
 			if !next.IsZero() {
 				at = next.UTC().Format(time.RFC3339)
 			}
-			return cognition.Values{"groups": groups, "request": req, "problem": "", "rerunAt": at}, "", nil
+			return cognition.Values{"groups": groups, "request": req, "problem": "", "rerunAt": at, "figures": nil, "measures": nil}, "", nil
 		},
 	})
 }
@@ -284,7 +331,7 @@ func labelOf(key any) string {
 }
 
 func problem(p string) cognition.Values {
-	return cognition.Values{"groups": []any{}, "request": nil, "problem": p, "rerunAt": ""}
+	return cognition.Values{"groups": []any{}, "request": nil, "problem": p, "rerunAt": "", "figures": nil, "measures": nil}
 }
 
 // DrillID is Widget records' type.

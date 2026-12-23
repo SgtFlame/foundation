@@ -487,6 +487,7 @@ var Services = []services.Spec{
 			{Name: "Status"},
 			{Name: "Query"},
 			{Name: "Hits"},
+			{Name: "StatsRange"},
 			{Name: "FieldNames"},
 			{Name: "FieldValues"},
 			{Name: "Streams"},

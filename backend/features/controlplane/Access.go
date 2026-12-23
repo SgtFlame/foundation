@@ -39,10 +39,10 @@ func ContributeAccess(reg *extensions.Registry) {
 	for _, r := range []authz.Role{
 		{ID: RoleInfraViewer, Name: "Infrastructure viewer", Description: "Sees the infrastructure and its state, in the root tenant",
 			Permissions: []string{"infra.read"}},
-		{ID: RoleInfraOperator, Name: "Infrastructure operator", Description: "Sees the infrastructure and starts, stops and restarts its services",
-			Permissions: []string{"infra.read", "infra.operate"}},
-		{ID: RoleInfraAdmin, Name: "Infrastructure administrator", Description: "Holds every infrastructure action: desired state, enrollment, approvals",
-			Permissions: []string{"infra.read", "infra.operate", "infra.admin", "infra.enroll", "infra.approve"}},
+		{ID: RoleInfraOperator, Name: "Infrastructure operator", Description: "Sees the infrastructure and starts, stops and restarts its services; reads the root tenant's logs",
+			Permissions: []string{"infra.read", "infra.operate", "logs.read"}},
+		{ID: RoleInfraAdmin, Name: "Infrastructure administrator", Description: "Holds every infrastructure action: desired state, enrollment, approvals; reads the root tenant's logs",
+			Permissions: []string{"infra.read", "infra.operate", "infra.admin", "infra.enroll", "infra.approve", "logs.read"}},
 	} {
 		authz.ContributedRoles.Register(reg, authz.ContributedRole{Descriptor: extensions.Descriptor{ID: "infra.role." + r.Name, Source: "controlplane", Order: int(r.ID)}, Role: r})
 	}

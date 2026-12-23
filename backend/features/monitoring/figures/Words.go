@@ -21,6 +21,9 @@ const (
 
 // Say is a figure in words a person reads: 1.4 GB, 320 ms, 12%.
 func Say(v float64, unit string) string {
+	if v < 0 {
+		return "-" + Say(-v, unit)
+	}
 	switch unit {
 	case Seconds:
 		return sayTime(v)

@@ -9,3 +9,4 @@ extensions.contribute(renderers, { id: 'mui.gauge', source: 'ui', component: laz
 extensions.contribute(renderers, { id: 'mui.busMap', source: 'ui', component: lazy(() => import('./BusMap.tsx')) })
 extensions.contribute(renderers, { id: 'chart.states', source: 'ui', component: lazy(() => import('./States.tsx')) })
 extensions.contribute(renderers, { id: 'chart.timeSeries', source: 'ui', component: lazy(() => import('./TimeSeries.tsx')) })
+extensions.contribute(renderers, { id: 'figures.question', source: 'ui', component: lazy(() => import('./Question.tsx')) })

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { say, sayTick, ticksOf, type Unit } from './say.ts'
+import { axis, say, sayTick, ticksOf, type Unit } from './say.ts'
 
 test('figures are said as the server says them', () => {
   const said: [number, Unit, string][] = [
     [1234, 'count', '1,234'], [12345, 'count', '12.3K'], [2.5e6, 'count', '2.5M'], [0.04, 'rate', '<0.1/s'], [14.25, 'rate', '14.3/s'],
     [0.0004, 'seconds', '<1 ms'], [0.0421, 'seconds', '42 ms'], [1.5, 'seconds', '1.5 s'], [3600 * 5.4, 'seconds', '5 hours'],
-    [3 * 1024 ** 3, 'bytes', '3 GB'], [1536, 'bytesRate', '1.5 KB/s'], [0.034, 'share', '3.4%'], [0.62, 'share', '62%'], [0.004, 'usd', '<$0.01'], [1234.5, 'usd', '$1,234.50'],
+    [3 * 1024 ** 3, 'bytes', '3 GB'], [1536, 'bytesRate', '1.5 KB/s'], [0.034, 'share', '3.4%'], [0.62, 'share', '62%'], [0.004, 'usd', '<$0.01'], [1234.5, 'usd', '$1,234.50'], [-3, 'seconds', '-3 s'],
   ]
   for (const [v, unit, want] of said) assert.equal(say(v, unit), want)
 })
@@ -28,4 +28,11 @@ test('an axis has a few round values that hold the highest, each said differentl
     assert.equal(new Set(all).size, all.length, all.join(' '))
   }
   assert.deepEqual(ticksOf(0, 'count'), [0, 1])
+})
+
+test('figures below nothing have an axis with nothing on it', () => {
+  assert.deepEqual(axis(0, 4, 'count'), ticksOf(4, 'count'))
+  assert.deepEqual(axis(-3, 0, 'seconds'), [-3, -2, -1, 0])
+  const t = axis(-12, 40, 'count')
+  assert.ok(t[0] <= -12 && t[t.length - 1] >= 40 && t.includes(0) && t.length <= 9, String(t))
 })

@@ -38,6 +38,8 @@ import type { EditorProps } from '../../workbench/points.ts'
 import type { CompletionSource } from './logsql.ts'
 import QueryEditor from './QueryEditor.tsx'
 import { isRecords, RecordList, StatsTable } from './Results.tsx'
+import StatsChart from './StatsChart.tsx'
+import { endsInStats } from './statsLines.ts'
 import {
   appendFilter,
   defaultRange,
@@ -57,6 +59,7 @@ const defaultColumns: string[] = []
 type Mode = 'builder' | 'logsql'
 
 interface Results {
+  query: string
   rows: LogRow[]
   limited: boolean
   hits?: HitsResponse
@@ -136,6 +139,7 @@ function LogsEditor({ object, tabId }: EditorProps<LogsObject>) {
   const [columns, setColumns] = useState<string[]>(defaultColumns)
   const [tailing, setTailing] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [drawn, setDrawn] = useState(false) // a stats query as a chart, not a table
   const [follow, setFollow] = useState(true)
   const [buffered, setBuffered] = useState<LogRow[]>([])
   const pausedRef = useRef(paused)
@@ -148,7 +152,10 @@ function LogsEditor({ object, tabId }: EditorProps<LogsObject>) {
   useEffect(() => {
     Logs.status()
       .then(setStatus)
-      .catch((err: unknown) => logsLog.fromError(err).warn('cannot read the log storage status'))
+      .catch((err: unknown) => {
+        logsLog.fromError(err).warn('cannot read the log storage status')
+        setError({ message: err instanceof Error ? err.message : String(err) })
+      })
   }, [])
 
   // Completion over the current range, cached until the next run
@@ -188,7 +195,7 @@ function LogsEditor({ object, tabId }: EditorProps<LogsObject>) {
           Logs.query({ query: q, ...resolved }),
           Logs.hits({ query: q.split('|')[0] || '*', field: 'level', ...resolved }).catch(() => undefined),
         ])
-        setResults({ rows: rows.rows, limited: rows.limited ?? false, hits, ...resolved })
+        setResults({ query: q, rows: rows.rows, limited: rows.limited ?? false, hits, ...resolved })
       } catch (err) {
         const queryError = err instanceof QueryServiceError ? err.queryError : undefined
         setError({ message: err instanceof Error ? err.message : String(err), queryError })
@@ -284,6 +291,7 @@ function LogsEditor({ object, tabId }: EditorProps<LogsObject>) {
 
   const fieldOptions = names.map((n) => n.value).filter((n) => !n.startsWith('_'))
   const records = results ? isRecords(results.rows) : true
+  const charts = results !== undefined && !records && endsInStats(results.query)
 
   return (
     <Stack sx={{ height: '100%', minHeight: 0 }}>
@@ -430,6 +438,16 @@ function LogsEditor({ object, tabId }: EditorProps<LogsObject>) {
                 renderInput={(params) => <TextField {...params} placeholder="Columns" />}
               />
             )}
+            {charts && (
+              <ToggleButtonGroup exclusive size="small" value={drawn ? 'chart' : 'table'} onChange={(_, v: string | null) => v && setDrawn(v === 'chart')} aria-label="Show as">
+                <ToggleButton value="table" sx={{ py: 0.25, fontSize: 11, textTransform: 'none' }}>
+                  Table
+                </ToggleButton>
+                <ToggleButton value="chart" sx={{ py: 0.25, fontSize: 11, textTransform: 'none' }}>
+                  Chart
+                </ToggleButton>
+              </ToggleButtonGroup>
+            )}
           </Stack>
           {records ? (
             <RecordList
@@ -438,6 +456,17 @@ function LogsEditor({ object, tabId }: EditorProps<LogsObject>) {
               follow={tailing && follow && !paused}
               onFilter={onFilter}
               onQuery={(q) => runQuery(q)}
+            />
+          ) : charts && drawn ? (
+            <StatsChart
+              query={results.query}
+              start={results.start}
+              end={results.end}
+              onZoom={(start, end) => {
+                const r = { start, end }
+                setRange(r)
+                void run(results.query, r)
+              }}
             />
           ) : (
             <StatsTable rows={results.rows} />

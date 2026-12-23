@@ -3,11 +3,17 @@ package chart
 import (
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 )
 
 var symbols = map[string]string{"USD": "$", "EUR": "€", "GBP": "£", "JPY": "¥", "CAD": "CA$", "AUD": "A$", "INR": "₹", "CNY": "CN¥", "BRL": "R$", "MXN": "MX$"}
+
+// units are the formats that monitoring's figures come in (forge 72c-2).
+var units = []string{figures.Count, figures.Rate, figures.Seconds, figures.Bytes, figures.ByteSec, figures.Share, figures.Dollars}
 
 // Format writes a value as the browser's formatValue does, in English:
 // money with its currency (whole above 1000), percent of a fraction,
@@ -25,11 +31,17 @@ func Format(v float64, format, currency string) string {
 	case "duration":
 		return duration(v)
 	}
+	if slices.Contains(units, format) {
+		return figures.Say(v, format)
+	}
 	return grouped(v, 0, 2)
 }
 
 // Compact writes an axis tick: 1.2K, 3.5M, with the format's sign or unit.
 func Compact(v float64, format, currency string) string {
+	if slices.Contains(units, format) {
+		return figures.Say(v, format)
+	}
 	if format == "duration" || format == "percent" || math.Abs(v) < 10000 {
 		if format == "money" {
 			return money(grouped(v, 0, 0), currency)

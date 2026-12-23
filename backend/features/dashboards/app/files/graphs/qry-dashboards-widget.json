@@ -118,7 +118,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "w == nil ? {groups: [], problem: \"there is no widget \" + string(id ?? \"\"), request: nil} : {groups: groups, problem: problem, request: request}"
+        "expr": "w == nil ? {groups: [], problem: \"there is no widget \" + string(id ?? \"\"), request: nil} : {groups: groups, problem: problem, request: request, figures: figures}"
       }
     },
     {
@@ -141,7 +141,7 @@
           {
             "id": "result",
             "type": "json",
-            "description": "{groups: [{key, label, values}], problem, request}"
+            "description": "{groups: [{key, label, values}], problem, request, figures: a metric widget's lines}"
           }
         ]
       }
@@ -339,6 +339,16 @@
       "to": {
         "node": "filters",
         "pin": "view"
+      }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "figures"
+      },
+      "to": {
+        "node": "shaped",
+        "pin": "figures"
       }
     }
   ]

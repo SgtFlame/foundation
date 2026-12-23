@@ -226,3 +226,8 @@ An editor, `LogsObject` (`src/editors/logs/`), opened from the **Administration*
 - A deployment stores its logs in its `monitor` container, reached over NATS (`serve --monitor`, [Monitoring.md](Monitoring.md)): `logging.Target.Via` carries what `logging.Victoria` and `logsservice` send. `--vlogs-url` is for a VictoriaLogs reached directly, as in development.
 - Every machine's journal is stored beside the server's records, with `source=machine` and the stream field `machine`, and no tenant.
 - Slow and failed database queries are records of the `db` domain, without their values.
+
+## Changed in forge 72c-2
+- **`StatsRange`** (`POST /logs/stats-range`, `Logs.statsRange`): a query ending in `stats` read once per `step` over a range, at most 1,000 steps and 500 lines, for a chart; a function whose answer is text gives no points. Of a query that only counts, a step without records is 0; of any other it is missing.
+- **The Log Explorer draws a `stats` query** as a chart beside its table (*Table*, *Chart*; `StatsChart.tsx`), for every tenant whose logs one may read. Dragging over it sets the range.
+- Somebody who may not read the logs is told so, where the Explorer used to stay empty.

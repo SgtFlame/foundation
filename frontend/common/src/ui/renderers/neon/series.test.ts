@@ -1,13 +1,23 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { mergeStates } from './states.ts'
-import { highest, linesOf, marksOf, pieces, stack, timeTicks, valueAt, zoneOffset } from './series.ts'
+import { foremost, highest, linesOf, marksOf, pieces, stack, timeTicks, valueAt, zoneOffset } from './series.ts'
 
 test('what cannot be drawn is left out', () => {
   assert.deepEqual(linesOf(null), [])
   assert.deepEqual(linesOf([{ key: 'a', label: 'A', points: [[1, 2], [2, null], ['x', 1], null, [3, 4]] }, 7]), [{ key: 'a', label: 'A', points: [[1, 2], [3, 4]] }])
   assert.equal(linesOf(Array.from({ length: 80 }, (_, i) => ({ key: String(i) }))).length, 50)
   assert.deepEqual(marksOf([{ at: 5, label: 'v1' }, { label: 'no time' }]), [{ at: 5, kind: '', label: 'v1' }])
+})
+
+test('the highest of too many lines come first, and stay there', () => {
+  const at = (key: string, y: number) => ({ key, label: key, points: [[0, y]] as [number, number][] })
+  const keys = (all: { key: string }[]) => all.map((l) => l.key).join('')
+  const lines = [at('a', 1), at('b', 9), at('c', 3), at('d', 5)]
+  assert.equal(keys(foremost(lines, 4)), 'abcd')
+  assert.equal(keys(foremost(lines, 2)), 'bdca')
+  assert.equal(keys(foremost(lines, 2, ['c', 'b'])), 'bcda') // chosen before
+  assert.equal(keys(foremost(lines, 2, ['gone', 'a'])), 'abdc')
 })
 
 test('a gap breaks a line', () => {

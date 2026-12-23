@@ -55,6 +55,19 @@ export function pieces(points: Point[], step: number): Point[][] {
   return out
 }
 
+// With more lines than there are colours to tell apart, the ones that matter
+// come first and get them: the highest over the time shown. Those chosen
+// before stay chosen while they are there, so no line changes its colour as
+// figures arrive.
+export function foremost(lines: Line[], n: number, chosen: string[] = []): Line[] {
+  if (lines.length <= n) return lines
+  const area = new Map(lines.map((l) => [l.key, l.points.reduce((a, p) => a + Math.abs(p[1]), 0)]))
+  const high = [...lines].sort((a, b) => area.get(b.key)! - area.get(a.key)!)
+  const keep = new Set(chosen.filter((k) => area.has(k)).slice(0, n))
+  for (const l of high) if (keep.size < n) keep.add(l.key)
+  return [...lines.filter((l) => keep.has(l.key)), ...high.filter((l) => !keep.has(l.key))]
+}
+
 // Lines put on top of each other: each point's value with what lies under it
 export function stack(lines: Line[]): { line: Line; under: Point[] }[] {
   const sums = new Map<number, number>()
@@ -74,6 +87,12 @@ export function highest(lines: Line[]): number {
   let max = 0
   for (const l of lines) for (const p of l.points) if (p[1] > max) max = p[1]
   return max
+}
+
+export function lowest(lines: Line[]): number {
+  let min = 0
+  for (const l of lines) for (const p of l.points) if (p[1] < min) min = p[1]
+  return min
 }
 
 // The value nearest a time, unless the line has a gap there

@@ -127,7 +127,13 @@ func (s *service) call(args features.ServiceArgs, client *http.Client, path stri
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	text := strings.TrimSpace(string(body))
-	if resp.StatusCode == http.StatusBadRequest {
+	var said struct { // some endpoints answer in JSON
+		Error string `json:"error"`
+	}
+	if json.Unmarshal(body, &said) == nil && said.Error != "" {
+		text = said.Error
+	}
+	if resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusUnprocessableEntity {
 		qe := parseError(text)
 		return nil, &failure{resp: args.Fail(http.StatusBadRequest, log.Code("bad_query").Public(qe.Message).New(text)), queryError: &qe}
 	}

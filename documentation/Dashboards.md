@@ -45,3 +45,8 @@ The `dashboards` library app (`features/dashboards/app`, forge 48a): a person's 
 
 ## Changed in forge 66e-4
 - **The Clients template**: `dashboards.fromTemplate {template: "clients"}` makes *Clients* (last 30 days), a freelancer's view across clients: Approvals waiting (stat), Posts published by client, Engagement by client (likes, reposts, replies, impressions), Content planned by client, Content by status, Followers by client from the monthly reports (`cwReport`), and Reports by status. Like every template, its widgets read as the viewer.
+
+## Changed in forge 72c-2
+- **A widget of kind `metric`** asks what the deployment measured: its `spec.figures` is `dashboards.Figures` `{expr or logs, legend, unit, before, stacked, title}`, the Explorer's own question (`Monitoring.md`). *Read widget* answers it (`dashboards.ReadFigures`, wired with `dashboardsnodes.WithFigures`) as the viewer, in the root tenant and with `infra.read` alone; anyone else gets the problem *you may not see what the deployment measures* and no figure. It follows the dashboard's range, 30 days when that is *all*, and the person filter does not touch it.
+- *Read widget* has two more pins: `figures`, what `chart.timeSeries` draws, and `measures`, which *Render chart* takes, so a scheduled report draws the same widget as a line chart in the figure's unit: at most 60 points and the 7 highest lines, which the written summary reads too. A line breaks off at a gap.
+- `dashboardsnodes.Contribute(reg, deps, …)` takes options, `WithRender` and `WithFigures`, in place of its third argument.

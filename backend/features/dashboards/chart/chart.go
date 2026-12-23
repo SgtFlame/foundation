@@ -34,7 +34,7 @@ type Chart struct {
 	Title    string   `json:"title,omitempty"`
 	X        []string `json:"x"`
 	Series   []Series `json:"series"`
-	Format   string   `json:"format,omitempty"`   // number, money, percent, duration
+	Format   string   `json:"format,omitempty"`   // number, money, percent, duration, or a figure's unit (figures.Say)
 	Currency string   `json:"currency,omitempty"` // for money; USD when empty
 	Width    int      `json:"width,omitempty"`    // 800 when 0
 	Height   int      `json:"height,omitempty"`   // 400 when 0
@@ -48,6 +48,7 @@ type Series struct {
 	Values []float64 `json:"values"`
 	Other  bool      `json:"other,omitempty"`
 	Plain  bool      `json:"plain,omitempty"` // a count: a plain number whatever the format
+	Gaps   []int     `json:"gaps,omitempty"`  // the x without a value, where a line breaks off
 }
 
 // Measure names a group's value: as the spec's measure names it in a
@@ -56,6 +57,7 @@ type Measure struct {
 	Op    string `json:"op"`
 	Field string `json:"field,omitempty"`
 	As    string `json:"as,omitempty"`
+	Label string `json:"label,omitempty"` // its name in the legend, in place of one made of op and field
 }
 
 // Group is one group of a widget's result, as Read widget gives it.
@@ -91,8 +93,11 @@ func FromGroups(kind, title string, groups []Group, measures []Measure, format, 
 			}
 		}
 		s := Series{Label: MeasureLabel(m), Plain: m.Op == "count" && format != "percent"}
-		for _, g := range groups {
+		for i, g := range groups {
 			s.Values = append(s.Values, number(g.Values[as]))
+			if _, given := g.Values[as]; !given {
+				s.Gaps = append(s.Gaps, i)
+			}
 		}
 		c.Series = append(c.Series, s)
 	}
@@ -123,6 +128,9 @@ func FromJSON(kind, title string, groups, spec any) (Chart, error) {
 
 // MeasureLabel names a measure for a legend: Count, Sum of amount.
 func MeasureLabel(m Measure) string {
+	if m.Label != "" {
+		return m.Label
+	}
 	field := strings.ReplaceAll(m.Field, "_", " ")
 	switch m.Op {
 	case "count":
@@ -188,7 +196,7 @@ func (c Chart) normalized() Chart {
 				v[i] = s.Values[i]
 			}
 		}
-		series = append(series, Series{Label: s.Label, Values: v, Other: s.Other, Plain: s.Plain})
+		series = append(series, Series{Label: s.Label, Values: v, Other: s.Other, Plain: s.Plain, Gaps: s.Gaps})
 	}
 	if len(series) > MaxSeries+1 {
 		other := Series{Label: "Other", Other: true, Values: make([]float64, len(c.X))}

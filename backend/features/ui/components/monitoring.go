@@ -54,6 +54,7 @@ func init() {
 		description: "Figures over time as lines, or stacked areas, up to 50 of them (forge 72c-1). Every chart of a page shares one crosshair; dragging over a stretch sends zoom {range, from, to}; missing figures are gaps, never drawn across. " +
 			"Bind series to a panel of the monitoring.range query (query:figures.panels.cpu.series) and from, to, step and marks to the same query. For bars or shares by group use mui.chart.",
 		props: `"series":{"type":"array","description":"The lines: {key, label, points: [[Unix seconds, value]]}","items":{"type":"object","properties":{"key":{"type":"string"},"label":{"type":"string"},"points":{"type":"array"}}}},` +
+			`"before":{"type":"array","description":"The same lines a day or a week earlier, by the same keys (panels.<key>.before), drawn thin and dashed under them (forge 72c-2)","items":{}},"beforeLabel":{"type":"string","description":"What they are, such as the day before"},` +
 			`"from":{"type":"number","description":"Unix seconds at its left edge"},"to":{"type":"number","description":"Unix seconds at its right edge"},"step":{"type":"number","description":"Seconds between two figures; a longer silence is a gap"},` + unitProp +
 			`"stacked":{"type":"boolean","description":"Lines lie on each other, for parts of a whole"},"max":{"type":"number","description":"The axis goes at least this far, such as 1 for a share"},` +
 			`"limit":{"description":"From where the figures need attention, drawn as an amber band when they come near it"},` +
@@ -64,5 +65,15 @@ func init() {
 		required: `"series"`,
 		events:   ev("zoom", "A stretch of time was dragged over: payload {range: from-to, from, to} in Unix seconds"),
 		example:  `{"type":"chart.timeSeries","key":"cpu","props":{"label":"Processor","unit":"share","from":1766400000,"to":1766400045,"step":15,"series":[{"key":"cpu","label":"Processor","points":[[1766400000,0.12],[1766400015,0.14],[1766400030,0.11]]}]}}`,
+	}, spec{id: "figures.question", title: "Question of the figures", category: "Input",
+		tags: []string{"metric", "metrics", "query", "expression", "metricsql", "logsql", "chart", "monitoring", "explore"},
+		description: "What a chart of the deployment's figures asks, picked instead of typed (forge 72c-2): a metric by what it says, how it is read (each second, the slowest 5%), a line for each value of its labels, and which of them are meant; or a LogsQL query ending in stats. The expression is shown and can be written by hand. " +
+			"Bind metrics to the monitoring.metrics query and value to the question; change sends the whole new one, whose expr, logs, legend and before are a panel of monitoring.range. Slot actions holds what belongs beside it.",
+		props: `"value":{"description":"The question: {expr, logs, legend, unit, before, stacked, title}; nothing asked yet when empty"},` +
+			`"metrics":{"type":"array","description":"What there is to choose from: monitoring.metrics' metrics","items":{}},` +
+			`"problem":{"description":"Why the expression cannot be read, {message, position}: its panel's problem"},` + sx,
+		required: `"metrics"`, slots: []string{"actions"},
+		events:  ev("change", "Something else is asked: payload {question: {expr, logs, legend, unit, before, stacked, title}}"),
+		example: `{"type":"figures.question","key":"ask","props":{"metrics":[{"name":"axiom_command_total","help":"Commands decided.","kind":"counter","labels":["command"]}],"value":{"expr":"sum(rate(axiom_command_total[$every]))","unit":"rate"}}}`,
 	})
 }
