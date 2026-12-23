@@ -20,6 +20,7 @@ func TestInvites(t *testing.T) {
 	s.ok(ana, "space.addMember", "iv", map[string]any{"user": fmt.Sprint(bo), "role": "moderator"})
 	s.ok(ana, "space.addMember", "iv", map[string]any{"user": fmt.Sprint(cy), "role": "writer"})
 	until(t, "Bo moderates", func() bool { return s.get(bo, nexus.EntitySpace, "iv") != nil })
+	until(t, "Cy writes", func() bool { return s.get(cy, nexus.EntitySpace, "iv") != nil })
 
 	// Who may invite, and what
 	s.refused(cy, "invite.create", "iv", map[string]any{"email": "guest@outside.org"}, "does not let you invite people")

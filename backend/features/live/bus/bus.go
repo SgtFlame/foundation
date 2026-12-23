@@ -231,6 +231,7 @@ func (b *Bus) execute(r Request) Result {
 	}
 	busy := 0
 	for try := 0; try < Tries; try++ {
+		last := try == Tries-1
 		var state live.Projected
 		if br != nil {
 			br.copies = map[string]copied{}
@@ -245,11 +246,21 @@ func (b *Bus) execute(r Request) Result {
 		read := map[string]uint64{ptg.Key(): state.Seq} // the sequence each target was read at
 		seen := map[live.Target]uint64{}                // the latest sequence a target was read at, when later than read
 		d := live.Decision{ServiceArgs: r.ServiceArgs, Target: tg, State: state.Value, Args: r.Args, Branch: br.name(), Command: r.Type}
+		// The last try has no other to put a stale read right, so it reads
+		// each target once: the decision agrees with itself, and the commit
+		// is refused when something it changes moved on meanwhile (forge
+		// 72f-2: a posting whose second read of its period already showed
+		// the count it was about to write left its own entry uncounted)
+		once := map[string]json.RawMessage{overlayKey(cmd.Projection, ptg.Key()): state.Value}
 		d.Read = func(projection string, t live.Target) (json.RawMessage, error) {
 			if t.Area != cmd.Area {
 				return nil, log.Code("other_area").Errorf("%s changes targets in the %s area only, not %s", r.Type, cmd.Area, t.Area)
 			}
 			pt := br.physical(t)
+			key := overlayKey(projection, pt.Key())
+			if v, ok := once[key]; ok && last {
+				return v, nil
+			}
 			var v live.Projected
 			if br != nil {
 				value, seq, err := br.read(projection, t, waitFor(pt))
@@ -269,6 +280,7 @@ func (b *Bus) execute(r Request) Result {
 				// read it again and found no change to make)
 				seen[pt] = max(seen[pt], v.Seq)
 			}
+			once[key] = v.Value
 			return v.Value, nil
 		}
 		if cmd.Logged() {
@@ -276,7 +288,7 @@ func (b *Bus) execute(r Request) Result {
 		}
 		d.Outbox = &live.Outbox{}
 		events, problems := cmd.Decide(d)
-		if len(seen) > 0 && try < Tries-1 {
+		if len(seen) > 0 && !last {
 			var keys []string
 			for t, seq := range seen {
 				wait[t.Key()] = max(wait[t.Key()], seq)
@@ -314,8 +326,9 @@ func (b *Bus) execute(r Request) Result {
 		if conflict {
 			// Someone committed since: decide again once projected
 			var keys []string
-			for _, t := range targets(ptg, events) {
-				wait[t.Key()] = max(wait[t.Key()], read[t.Key()]+1, b.lastSeq(ctx, stream, tenant, t))
+			changed := targets(ptg, events)
+			b.waitChanged(ctx, stream, tenant, changed, read, wait)
+			for _, t := range changed {
 				keys = append(keys, b.lockKey(tenant, t))
 			}
 			retries.Inc(commandLabel(r.Type))
@@ -425,6 +438,26 @@ func (b *Bus) lastSeq(ctx context.Context, stream jetstream.Stream, tenant uint6
 	return m.Sequence
 }
 
+// waitChanged notes, after a conflict, what each target's projection must
+// reflect before it is read again: its last event. Those nobody changed are
+// not waited for (forge 72f-2: a payment that did not exist yet took each
+// of its command's reads two seconds). When no target shows a later event,
+// as from a replica behind the others, any change of each is waited for.
+func (b *Bus) waitChanged(ctx context.Context, stream jetstream.Stream, tenant uint64, ts []live.Target, read, wait map[string]uint64) {
+	found := false
+	for _, t := range ts {
+		last := b.lastSeq(ctx, stream, tenant, t)
+		found = found || last > read[t.Key()]
+		wait[t.Key()] = max(wait[t.Key()], last)
+	}
+	if found {
+		return
+	}
+	for _, t := range ts {
+		wait[t.Key()] = max(wait[t.Key()], read[t.Key()]+1)
+	}
+}
+
 // badTarget is an event's target the command may not change.
 type badTarget struct{ problem live.Problem }
 
@@ -507,7 +540,7 @@ func (b *Bus) commit(r Request, cmd live.Command, tg live.Target, stream jetstre
 			return res, project.IsConflict(err), err
 		}
 		res.Seq, res.Duplicate = ack.Sequence, ack.Duplicate
-		b.lock(b.lockKey(tenant, evTargets[0])).last.Store(ack.Sequence)
+		b.committed(tenant, evTargets[0], ack.Sequence)
 		return res, false, nil
 	}
 	ack, err := project.PublishBatch(ctx, js.Conn(), msgs)
@@ -528,8 +561,15 @@ func (b *Bus) commit(r Request, cmd live.Command, tg live.Target, stream jetstre
 	// The batch is stored in one run, ending at the ack's sequence
 	first := ack.Seq - uint64(len(msgs)) + 1
 	for i, t := range evTargets {
-		b.lock(b.lockKey(tenant, t)).last.Store(first + uint64(i))
+		b.committed(tenant, t, first+uint64(i))
 	}
 	res.Seq = ack.Seq
 	return res, false, nil
+}
+
+// committed keeps a target's last commit of this process, which the next
+// decision and the next reads of it wait for.
+func (b *Bus) committed(tenant uint64, t live.Target, seq uint64) {
+	b.lock(b.lockKey(tenant, t)).last.Store(seq)
+	b.p.Committed(tenant, t, seq)
 }

@@ -155,10 +155,10 @@ func TestScriptedTypeAnswersAsTheBuiltinDoes(t *testing.T) {
 	f.install("app.install", "stub", m{})
 	f.online("test.secure")
 	f.online("stub.echo")
-	ti, _, _ := f.deps.Registry.Type(context.Background(), 1, "stub.echo")
-	if ti.Source != connectors.SourceScripted || ti.Instances != 2 {
-		t.Fatalf("stub.echo is listed as %s with %d instances", ti.Source, ti.Instances)
-	}
+	eventually(t, "both processes serving stub.echo", 3*time.Second, func() bool {
+		ti, _, _ := f.deps.Registry.Type(context.Background(), 1, "stub.echo")
+		return ti.Source == connectors.SourceScripted && ti.Instances == 2
+	})
 	builtin := f.create(m{"type": "test.secure", "name": "Builtin", "settings": m{"user": "ada"}, "secrets": m{"password": "pw"}})
 	script := f.create(m{"type": "stub.echo", "name": "Scripted", "settings": m{"user": "ada"}, "secrets": m{"password": "pw"}})
 

@@ -85,7 +85,8 @@ func (x *Index) Follow(args features.ServiceArgs) error {
 	return d.Projections.Follow(args.Context(), tenant, live.AreaDefinitions, DefsIndexer, "Rebuilds the search table when an entity type is published.", []string{defs}, x.republished)
 }
 
-// Changes sends the position of each change to tenant's table.
+// Changes sends the position of each change to tenant's table until ctx
+// ends, which closes it.
 func (x *Index) Changes(ctx context.Context, tenant uint64) <-chan live.Position {
 	ch := make(chan live.Position, 16)
 	x.mu.Lock()
@@ -98,6 +99,7 @@ func (x *Index) Changes(ctx context.Context, tenant uint64) <-chan live.Position
 		<-ctx.Done()
 		x.mu.Lock()
 		delete(x.subs[tenant], ch)
+		close(ch) // ends its reader; changed sends only under the lock
 		x.mu.Unlock()
 	}()
 	return ch

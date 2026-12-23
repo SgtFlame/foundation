@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // schema is the part of JSON Schema tool inputs are checked against: types,
@@ -41,11 +42,42 @@ func CheckArgs(input, args json.RawMessage) error {
 	if len(input) == 0 {
 		return nil
 	}
-	var s schema
-	if err := json.Unmarshal(input, &s); err != nil {
+	s, err := schemas.of(input)
+	if err != nil {
 		return fmt.Errorf("the tool's input schema is invalid: %v", err)
 	}
 	return s.check("", v)
+}
+
+// schemas are the input schemas read so far: every command checks its
+// arguments against one, the same each time (forge 72f-2).
+var schemas parsed
+
+const maxSchemas = 5000
+
+type parsed struct {
+	mu sync.RWMutex
+	by map[string]*schema
+}
+
+func (p *parsed) of(input json.RawMessage) (*schema, error) {
+	p.mu.RLock()
+	s := p.by[string(input)]
+	p.mu.RUnlock()
+	if s != nil {
+		return s, nil
+	}
+	s = &schema{}
+	if err := json.Unmarshal(input, s); err != nil {
+		return nil, err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.by == nil || len(p.by) >= maxSchemas { // tools of apps since changed leave theirs behind
+		p.by = map[string]*schema{}
+	}
+	p.by[string(input)] = s
+	return s, nil
 }
 
 func (s *schema) check(path string, v any) error {

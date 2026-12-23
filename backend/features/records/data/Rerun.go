@@ -26,6 +26,16 @@ type computed struct {
 	result any
 	items  []item
 	keys   map[string]json.RawMessage
+	// concerns tells whether a record changed since may change it; nil for
+	// always.
+	concerns Concerns
+}
+
+// change is something that happened to what a query reads: the position
+// reached, and the record changed when that is known.
+type change struct {
+	pos   live.Position
+	entry *live.Entry
 }
 
 // rerun feeds a query that reads more than one record per row, so a change
@@ -35,7 +45,7 @@ type computed struct {
 func rerun(f live.Feed, d Deps, entityIDs []string, list string, compute func() (computed, error)) error {
 	tenant := f.Args().Principal.TenantID
 	// Changes are followed from before the first run
-	updates := make(chan live.Position, 64)
+	updates := make(chan change, 64)
 	for _, id := range entityIDs {
 		ch, err := d.Projections.Updates(f.Context(), tenant, Projector, id+".*")
 		if err != nil {
@@ -44,7 +54,7 @@ func rerun(f live.Feed, d Deps, entityIDs []string, list string, compute func() 
 		go func() {
 			for e := range ch {
 				select {
-				case updates <- e.Value.Position():
+				case updates <- change{pos: e.Value.Position(), entry: e}:
 				case <-f.Context().Done():
 					return
 				}
@@ -54,12 +64,20 @@ func rerun(f live.Feed, d Deps, entityIDs []string, list string, compute func() 
 	return rerunOn(f, d, updates, list, compute)
 }
 
+// maxRerunWait is the longest a query that takes long waits to run again.
+const maxRerunWait = 2 * time.Second
+
 // rerunOn is rerun after each change updates sends, with the position it
-// reached: records.search runs again as the search index changes.
-func rerunOn(f live.Feed, d Deps, updates <-chan live.Position, list string, compute func() (computed, error)) error {
+// reached: records.search runs again as the search index changes. One that
+// cannot change the answer is only told as reached. It is judged by the last
+// answer once that is worked out, so a change during a run is not missed.
+func rerunOn(f live.Feed, d Deps, updates <-chan change, list string, compute func() (computed, error)) error {
 	args := f.Args()
 	tenant := args.Principal.TenantID
+	var took time.Duration
 	run := func(pos live.Position) (computed, live.Position, error) {
+		start := time.Now()
+		defer func() { took = time.Since(start) }()
 		folded, err := d.Projections.Folded(f.Context(), tenant, Projector)
 		if err != nil {
 			return computed{}, pos, err
@@ -77,22 +95,37 @@ func rerunOn(f live.Feed, d Deps, updates <-chan live.Position, list string, com
 		wait = 100 * time.Millisecond
 	}
 	for {
-		select {
-		case <-f.Context().Done():
-			return nil
-		case at := <-updates:
-			pos = pos.Merge(at)
+		var passed <-chan time.Time // tells of changes that did not matter, together
+	idle:
+		for {
+			select {
+			case <-f.Context().Done():
+				return nil
+			case <-passed:
+				f.Change(live.Reached, pos)
+				passed = nil
+			case c := <-updates:
+				pos = pos.Merge(c.pos)
+				if c.entry == nil || cur.concerns.of(c.entry) {
+					break idle
+				}
+				if passed == nil {
+					passed = time.After(wait)
+				}
+			}
 		}
-		// Every change within the window is one run
-		timer := time.NewTimer(wait)
+		// Every change within the window is one run. One that takes long
+		// waits longer, so queries many people hold open slow down together
+		// rather than take the server from everything else (forge 72f-2)
+		timer := time.NewTimer(max(wait, min(2*took, maxRerunWait)))
 	window:
 		for {
 			select {
 			case <-f.Context().Done():
 				timer.Stop()
 				return nil
-			case at := <-updates:
-				pos = pos.Merge(at)
+			case c := <-updates:
+				pos = pos.Merge(c.pos)
 			case <-timer.C:
 				break window
 			}
@@ -180,7 +213,7 @@ func rerunFind(f live.Feed, d Deps, p *planned) error {
 		if err := p.expandAll(args, d, res.Records, rows); err != nil {
 			return computed{}, err
 		}
-		c := computed{result: res, keys: map[string]json.RawMessage{}}
+		c := computed{result: res, keys: map[string]json.RawMessage{}, concerns: p.concerns(res, rows)}
 		for _, r := range res.Records {
 			var id string
 			_ = json.Unmarshal(r[MetaID], &id)

@@ -172,6 +172,8 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 	for try := 0; try < Tries; try++ {
 		over := overlay{}
 		read := map[string]uint64{} // the sequence each target was read at in the projections
+		// Each is read once, so the ops agree on what they saw (forge 72f-2)
+		once := map[string]json.RawMessage{}
 		// value is a projected value as the ops so far left it
 		// (forge 19a: t is a part's own id; on a branch its draft there,
 		// else its base's)
@@ -189,6 +191,10 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 				}
 				return v, nil
 			}
+			key := overlayKey(projector, pt.Key())
+			if v, ok := once[key]; ok && br == nil { // a branch's reads also note its copies
+				return v, nil
+			}
 			var v live.Projected
 			if br != nil {
 				value, seq, err := br.read(projector, t, waitFor(pt))
@@ -202,6 +208,7 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 			if seq, ok := read[pt.Key()]; !ok || v.Seq < seq {
 				read[pt.Key()] = v.Seq
 			}
+			once[key] = v.Value
 			return v.Value, nil
 		}
 		// raw is a projected value of a target already on the branch
@@ -382,8 +389,8 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 		if err != nil && project.IsConflict(err) {
 			// Someone committed since: decide again once projected
 			var keys []string
+			b.waitChanged(ctx, stream, tenant, evTargets, read, wait)
 			for _, t := range evTargets {
-				wait[t.Key()] = max(wait[t.Key()], read[t.Key()]+1, b.lastSeq(ctx, stream, tenant, t))
 				if k := b.lockKey(tenant, t); !slices.Contains(keys, k) {
 					keys = append(keys, k)
 				}
@@ -402,7 +409,7 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 		}
 		first := ack.Seq - uint64(len(msgs)) + 1
 		for i, t := range evTargets {
-			b.lock(b.lockKey(tenant, t)).last.Store(first + uint64(i))
+			b.committed(tenant, t, first+uint64(i))
 		}
 		out.Seq = ack.Seq
 		if b.Committed != nil {

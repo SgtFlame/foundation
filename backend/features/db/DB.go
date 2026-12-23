@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/glebarez/sqlite"
 	"github.com/jackc/pgx/v5"
@@ -88,7 +89,10 @@ func Open(opts ...Option) (*gorm.DB, error) {
 		if err := os.MkdirAll(filepath.Dir(c.path), 0o755); err != nil {
 			return nil, err
 		}
-		dsn = c.path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+		// A transaction takes its turn to write when it begins, where
+		// busy_timeout applies: one that read first and then wrote was
+		// refused at once when another had written in between (forge 099-034)
+		dsn = c.path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 	}
 
 	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: queryLog{}})
@@ -146,5 +150,24 @@ func openPostgres(url, password, schema string) (*gorm.DB, error) {
 	if collation != "C" && collation != "POSIX" {
 		return nil, fmt.Errorf("db: %s sorts in the %q collation; make it with LC_COLLATE 'C' (CREATE DATABASE … TEMPLATE template0 LC_COLLATE 'C' LC_CTYPE 'C.UTF-8')", where, collation)
 	}
+	pool, err := gdb.DB()
+	if err != nil {
+		return nil, fmt.Errorf("db: open %s: %w", where, err)
+	}
+	pool.SetMaxOpenConns(maxConnections)
+	pool.SetMaxIdleConns(maxConnections)
+	pool.SetConnMaxIdleTime(idleConnection)
 	return gdb, measure(gdb, cfg.Database)
 }
+
+// maxConnections is how many connections one process opens to a PostgreSQL
+// database; who comes when all are in use waits for one. A server allows
+// 100 by default, a process opens two databases, and tools, backups and
+// monitoring need some too. Without a limit twenty people at work took them
+// all, and with Go's own limit of two idle ones nearly every query opened a
+// connection (forge 72f-2). A query must not wait on another connection
+// while its own transaction is open.
+const maxConnections = 32
+
+// idleConnection is how long a connection nobody uses is kept.
+const idleConnection = 5 * time.Minute

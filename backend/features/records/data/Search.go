@@ -185,7 +185,17 @@ func contributeSearch(reg *extensions.Registry, deps func() Deps) {
 			if err := Follow(args, d); err != nil {
 				return err
 			}
-			return rerunOn(f, d, d.Search.Changes(f.Context(), args.Principal.TenantID), ListSearch, func() (computed, error) {
+			updates := make(chan change)
+			go func() {
+				for pos := range d.Search.Changes(f.Context(), args.Principal.TenantID) {
+					select {
+					case updates <- change{pos: pos}:
+					case <-f.Context().Done():
+						return
+					}
+				}
+			}()
+			return rerunOn(f, d, updates, ListSearch, func() (computed, error) {
 				res, err := SearchRecords(args, d, q)
 				if err != nil {
 					return computed{}, err

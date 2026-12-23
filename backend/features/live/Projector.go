@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
+	"unsafe"
 
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 )
@@ -63,6 +65,45 @@ type Projected struct {
 	Seq    uint64          `json:"seq"`
 	Value  json.RawMessage `json:"value"`
 	Kept   []string        `json:"kept,omitempty"` // the keys the projector's Keep keeps for it
+
+	memo *memo // of a value the store holds in memory
+}
+
+// memo keeps what a value was decoded to, beside the value it was made of.
+type memo struct {
+	mu      sync.Mutex
+	of      *byte
+	decoded any
+}
+
+// Memoized is p for a store that goes on giving out the same value: Decode
+// decodes it once.
+func (p Projected) Memoized() Projected {
+	p.memo = &memo{of: unsafe.SliceData(p.Value)}
+	return p
+}
+
+// Decode is a projected value as a T. A large value that is read again and
+// again (an installed app, which every command and query of it needs) is
+// decoded once and shared by its readers (forge 72f-2), so what it gives
+// must never be changed.
+func Decode[T any](p Projected) (T, error) {
+	var out T
+	m := p.memo
+	if m == nil || m.of != unsafe.SliceData(p.Value) { // another value was put in
+		err := json.Unmarshal(p.Value, &out)
+		return out, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if got, ok := m.decoded.(T); ok {
+		return got, nil
+	}
+	if err := json.Unmarshal(p.Value, &out); err != nil {
+		return out, err
+	}
+	m.decoded = out
+	return out, nil
 }
 
 // Position is the projected value's position.

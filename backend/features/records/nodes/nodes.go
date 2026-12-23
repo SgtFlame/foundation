@@ -87,6 +87,8 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps) {
 		Pins: cognition.Pins{Out: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
 			cognition.DataPin("record", "Record", "json", "The record as it is when the run starts; nothing once deleted or hidden from the app"),
 			cognition.DataPin("old", "Old", "json", "The values the change replaced"),
+			cognition.DataPin("values", "Values", "json", "The values the change itself set, by field id (all of a new record's): Record may hold a later change's by the time the run starts, so what a change says of itself, such as who was assigned, is read here (forge 72f-2)"),
+			cognition.DataPin("by", "By", "string", "The id of the user who made the change; empty for an app's or an agent's"),
 			cognition.DataPin("event", "Event", "string", "created, updated or deleted"),
 			cognition.DataPin("id", "ID", "string", "The record's id"),
 			cognition.DataPin("seq", "Change", "string", "The change's place in the records' stream (forge 62e-5): one per change, whatever the record holds when the run starts, so a key made from it does a piece of work once for each change; Record's _seq is its latest change, which two changes close together share")}},
@@ -248,9 +250,29 @@ func watch(x *cognition.Exec, d data.Deps, types ...string) {
 			{Projector: entities.PublishedProjector, Key: entities.TargetType + "." + t},
 		}
 		for _, r := range reads {
-			if !slices.Contains(q.Reads, r) {
-				q.Reads = append(q.Reads, r)
-			}
+			q.Reads = append(q.Reads, r)
+		}
+	}
+}
+
+// reads is how many reads x's query graph noted so far.
+func reads(x *cognition.Exec) int {
+	if q, ok := x.Host.(*livenodes.QueryHost); ok {
+		return len(q.Reads)
+	}
+	return 0
+}
+
+// watchOnly has the patterns noted since from run the query graph again only
+// for a change the answer is concerned by.
+func watchOnly(x *cognition.Exec, from int, concerns data.Concerns) {
+	q, ok := x.Host.(*livenodes.QueryHost)
+	if !ok || concerns == nil {
+		return
+	}
+	for i := from; i < len(q.Reads); i++ {
+		if q.Reads[i].Pattern {
+			q.Reads[i].Concerns = concerns
 		}
 	}
 }
@@ -401,6 +423,7 @@ func contributeReads(reg *extensions.Registry, deps func() data.Deps) {
 				return nil, "", err
 			}
 			d := deps().For(x.ServiceArgs)
+			from := reads(x)
 			watch(x, d, related(x, d, q.Entity, q.Expand)...)
 			res, err := data.Find(x.ServiceArgs, d, q)
 			if err != nil {
@@ -409,6 +432,7 @@ func contributeReads(reg *extensions.Registry, deps func() data.Deps) {
 				}
 				return nil, "", err
 			}
+			watchOnly(x, from, res.Concerns)
 			rows := plain(res.Records)
 			if rows == nil {
 				rows = []any{}

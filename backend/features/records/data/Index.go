@@ -220,10 +220,41 @@ func (s *state) index(ctx context.Context, tenant uint64, entity, index string) 
 	case <-t.ready:
 		if t.err != nil {
 			s.drop(tenant, entity, index)
+			return t, t.err
 		}
-		return t, t.err
 	case <-ctx.Done():
 		return nil, ctx.Err()
+	}
+	// One that writes and then searches finds what it wrote: the entries of
+	// its last record are kept before the record is, but heard a moment later
+	if v, ok := s.p.CatchUp(ctx, tenant, Projector, entity+".*"); ok {
+		prefix := IndexPrefix(entity, index)
+		for _, key := range v.Kept {
+			if entry, ours := strings.CutPrefix(key, prefix); ours {
+				t.await(ctx, entry)
+			}
+		}
+	}
+	return t, nil
+}
+
+// await waits until the tree holds an entry, but not for long: a later
+// change may have taken it away.
+func (t *tree) await(ctx context.Context, entry string) {
+	ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer cancel()
+	for {
+		t.mu.RLock()
+		heard := t.bt.Has(entry)
+		t.mu.RUnlock()
+		if heard {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Millisecond):
+		}
 	}
 }
 

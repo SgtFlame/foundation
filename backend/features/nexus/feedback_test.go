@@ -104,6 +104,11 @@ func newFeedbackStack(t *testing.T) *feedbackStack {
 	until(t, "Bo and Gina in general", func() bool {
 		return f.in2(nexus.EntityMember, fmt.Sprint("town-general-", bo)) != nil && f.in2(nexus.EntityMember, fmt.Sprint("town-general-", gina)) != nil
 	})
+	for _, u := range []uint64{bo, gina} { // a job gives the role after the membership
+		until(t, "a guest's role in general", func() bool {
+			return authz.HasRole(ctx, inGlobal(u, true).Principal, "channelGuest", "town-general")
+		})
+	}
 	return f
 }
 
@@ -325,6 +330,7 @@ func TestFeedbackAccess(t *testing.T) {
 		return len(out.Records)
 	}
 	until(t, "the task kept for the triage", func() bool { return f.in2(nexus.EntityFeedbackItem, "town-1-"+task.ID) != nil })
+	until(t, "Bo's moderating withdrawn", func() bool { return sees(guest, nexus.EntityFeedbackBoard) == 0 }) // by a job
 	for _, e := range []string{nexus.EntityFeedback, nexus.EntityFeedbackBoard, nexus.EntityFeedbackItem} {
 		if n := sees(guest, e); n != 0 {
 			t.Fatalf("a writer reads %d %s", n, e)

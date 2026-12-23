@@ -50,7 +50,7 @@ An app's triggers run as **the app's own principal** (`features.AppPrincipal(ten
 - A manifest trigger names its app's own `app.trigger` graph (`graph`; a trigger without one is only declared) and optionally a `queue`. `apps.CheckManifest` refuses a graph that is missing, of another kind, or not the app's own.
 - `app.publish` pins trigger graphs, and also every app-owned graph a pinned graph names in a node's `graph` config (an *Enqueue job*'s, *Call graph*'s), transitively (`apps.GraphsNamed`).
 - The graph's event node says when it runs:
-  - *On record changed* `{entity, events}`: created, updated (including items added or removed) and deleted, on a type the app principal may `record.read`. Its outputs are `record` (read as the app when the run starts), `old`, `event` and `id`.
+  - *On record changed* `{entity, events}`: created, updated (including items added or removed) and deleted, on a type the app principal may `record.read`. Its outputs are `record` (read as the app when the run starts, so it may hold a later change's values), `old`, `event`, `id`, and since forge 72f-2 `values` (what the change itself set) and `by` (the user who made it, empty for an app or an agent): act on what a change says from these.
   - *On event* `{type, events}`: the app's own area `app_<appId>`. Its outputs are `event`, `data`, `type` and `target`.
   - *On schedule* `{every}` or `{at, timeZone}`.
   - *On webhook* still has no runs (forge 11).

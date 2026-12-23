@@ -3,12 +3,15 @@
 // under /api/v1 and the live connection (/api/v1/live),
 // signed in as a user (or as user 1 on a single-user server, with no
 // sign-in). It sends commands, takes one snapshot of a query and runs
-// calls, as the browser does.
+// calls, as the browser does. Since forge 72f-2 it can also stay: follow a
+// query (Watch), hold a server-driven page open (OpenPage) and write in a
+// document with others (JoinRoom), and sign in as a guest.
 package liveclient
 
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -29,12 +32,20 @@ type Client struct {
 	Server   string // e.g. http://localhost:8080
 	Username string // empty on a single-user server
 	Password string
+	// Guest signs in at a guest host (Server must be one) with Username as
+	// the email address; Tenant is then named on every live frame.
+	Guest  bool
+	Tenant string
 
 	http     *http.Client
 	mu       sync.Mutex
 	signedIn bool
 	conn     *websocket.Conn
 	waiting  map[string]chan frame // by command, subscription or call id
+	lasting  map[string]func(frame, []byte)
+	rooms    map[uint32]func([]byte)
+	channels uint32
+	received atomic.Int64
 	n        atomic.Int64
 	run      string
 }
@@ -45,8 +56,8 @@ func New(server, username, password string) *Client {
 	return &Client{
 		Server: strings.TrimSuffix(server, "/"), Username: username, Password: password,
 		http:    &http.Client{Jar: jar, Timeout: 5 * time.Minute},
-		waiting: map[string]chan frame{},
-		run:     fmt.Sprintf("%x", time.Now().UnixNano()),
+		waiting: map[string]chan frame{}, lasting: map[string]func(frame, []byte){}, rooms: map[uint32]func([]byte){},
+		run: fmt.Sprintf("%x", time.Now().UnixNano()),
 	}
 }
 
@@ -67,13 +78,28 @@ func (c *Client) SignIn(ctx context.Context) error {
 	if done || c.Username == "" {
 		return nil
 	}
-	if _, err := c.post(ctx, "/identity/login", map[string]string{"username": c.Username, "password": c.Password}); err != nil {
+	path, who := "/identity/login", "username"
+	if c.Guest {
+		path, who = "/guest/login", "email"
+	}
+	if _, err := c.post(ctx, path, map[string]string{who: c.Username, "password": c.Password}); err != nil {
 		return fmt.Errorf("signing in as %s: %w", c.Username, err)
 	}
 	c.mu.Lock()
 	c.signedIn = true
 	c.mu.Unlock()
 	return nil
+}
+
+// Refresh renews the session, whose access token lasts 15 minutes; a client
+// that makes requests for longer calls it now and then.
+func (c *Client) Refresh(ctx context.Context) error {
+	path := "/identity/refresh"
+	if c.Guest {
+		path = "/guest/refresh"
+	}
+	_, err := c.post(ctx, path, map[string]any{})
+	return err
 }
 
 // Post sends JSON to /api/v1<path> and gives the response body, or the
@@ -137,6 +163,8 @@ type frame struct {
 	Data      json.RawMessage `json:"data,omitempty"`
 	Event     string          `json:"event,omitempty"`
 	Delta     json.RawMessage `json:"delta,omitempty"`
+	Session   string          `json:"session,omitempty"` // a page's (ui.*)
+	Channel   uint32          `json:"channel,omitempty"` // a room's (collab.closed)
 }
 
 // live opens the live connection once.
@@ -149,7 +177,11 @@ func (c *Client) live(ctx context.Context) (*websocket.Conn, error) {
 	if c.conn != nil {
 		return c.conn, nil
 	}
-	url := "ws" + strings.TrimPrefix(c.Server, "http") + "/api/v1/live"
+	path := "/live"
+	if c.Guest {
+		path = "/guest/live" // theirs, across their tenants
+	}
+	url := "ws" + strings.TrimPrefix(c.Server, "http") + "/api/v1" + path
 	dial, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	conn, _, err := websocket.Dial(dial, url, &websocket.DialOptions{HTTPClient: &http.Client{Jar: c.http.Jar}})
@@ -177,10 +209,25 @@ func (c *Client) read(conn *websocket.Conn) {
 				}
 				delete(c.waiting, id)
 			}
+			lasting := c.lasting
+			c.lasting, c.rooms = map[string]func(frame, []byte){}, map[uint32]func([]byte){}
 			c.mu.Unlock()
+			for _, fn := range lasting {
+				fn(frame{Type: "closed", Message: err.Error()}, nil)
+			}
 			return
 		}
+		c.received.Add(int64(len(msg)))
 		if typ != websocket.MessageText {
+			if len(msg) < 4 {
+				continue
+			}
+			c.mu.Lock()
+			fn := c.rooms[binary.BigEndian.Uint32(msg)]
+			c.mu.Unlock()
+			if fn != nil {
+				fn(msg[4:])
+			}
 			continue
 		}
 		var f frame
@@ -188,12 +235,20 @@ func (c *Client) read(conn *websocket.Conn) {
 			continue
 		}
 		key := f.ID
-		if f.Sub != "" {
+		switch {
+		case f.Sub != "":
 			key = f.Sub
+		case f.Session != "":
+			key = f.Session
+		case f.Type == "collab.closed":
+			key = roomKey(f.Channel)
 		}
 		c.mu.Lock()
-		ch := c.waiting[key]
+		ch, fn := c.waiting[key], c.lasting[key]
 		c.mu.Unlock()
+		if fn != nil {
+			fn(f, msg)
+		}
 		if ch != nil {
 			select {
 			case ch <- f:
@@ -209,6 +264,10 @@ func (c *Client) send(ctx context.Context, v any) error {
 		return err
 	}
 	raw, _ := json.Marshal(v)
+	if c.Tenant != "" && len(raw) > 2 {
+		tenant, _ := json.Marshal(c.Tenant)
+		raw = append(append([]byte(`{"tenant":`), tenant...), append([]byte{','}, raw[1:]...)...)
+	}
 	return conn.Write(ctx, websocket.MessageText, raw)
 }
 

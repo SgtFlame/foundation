@@ -399,6 +399,7 @@ func TestProjectionRebuildsAndImport(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	f.deps.Projections = p // the queries read the new process's too: the old one follows nothing any more
 	rebuilt := recordimpl.New(recordimpl.WithRecords(bus.New(p), subscribe.New(p, f.reg), data.Deps{Projections: p}))
 	after := rebuilt.List(recordservice.ListArgs{ServiceArgs: args(), Entity: "task"}).Records
 	if len(after) != 999 || !reflect.DeepEqual(norm(before), norm(after)) {

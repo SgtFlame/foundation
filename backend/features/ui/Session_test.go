@@ -3,8 +3,11 @@ package ui
 import (
 	"context"
 	"encoding/json"
+	"math"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
@@ -157,5 +160,76 @@ func TestEventsFromSlots(t *testing.T) {
 	p := f.last()
 	if len(p.Patches) != 1 || p.Patches[0].Props["open"] != false {
 		t.Fatalf("the click should close the dialog: %+v / %+v", p.Patches, f.got[len(f.got)-1])
+	}
+}
+
+// A page others keep changing rests between draws, drawing all that changed
+// at once; what the person does on it is sent at once, with what waited.
+func TestABusyPageDrawsChangesTogether(t *testing.T) {
+	f := &frames{}
+	args := features.ServiceArgs{Ctx: context.Background(), Principal: features.LocalPrincipal()}
+	s, fail := Open(args, "s1", testPage(map[string]int{}), json.RawMessage(`{}`), nil, Options{Send: f.send})
+	if fail != nil {
+		t.Fatal(fail)
+	}
+	defer s.Close(true)
+	change := func(name string) {
+		s.state["name"] = name
+		s.changed = append(s.changed, "state.name")
+		s.draw()
+	}
+	sent := func() int { s.mu.Lock(); defer s.mu.Unlock(); return len(f.got) }
+
+	s.mu.Lock()
+	s.cost, s.drawn = 50*time.Millisecond, time.Now() // a page that takes long to draw
+	for _, name := range []string{"a", "b", "c"} {
+		change(name)
+	}
+	if len(f.got) != 1 {
+		t.Fatalf("a page just drawn was drawn again at once: %+v", f.got[1:])
+	}
+	s.mu.Unlock()
+	for start := time.Now(); sent() < 2; time.Sleep(5 * time.Millisecond) {
+		if time.Since(start) > 5*time.Second {
+			t.Fatal("what changed was never drawn")
+		}
+	}
+	time.Sleep(50 * time.Millisecond)
+	if p := f.last(); sent() != 2 || len(p.Patches) != 1 || p.Patches[0].Props["text"] != "c" {
+		t.Fatalf("three changes should be one patch: %+v", f.got[1:])
+	}
+
+	// An event does not wait, and takes along what does
+	s.mu.Lock()
+	s.cost, s.drawn = time.Minute, time.Now()
+	change("d")
+	s.mu.Unlock()
+	s.Event(args, "tab", []string{"tabs"}, map[string]any{"tab": "z"})
+	if p := f.last(); len(p.Patches) != 2 {
+		t.Fatalf("the event's patch should hold both: %+v", p.Patches)
+	}
+}
+
+func TestNormalizeIsWhatJSONReadsBack(t *testing.T) {
+	type row struct {
+		A int `json:"a"`
+	}
+	for _, v := range []any{
+		nil, "x", true, 1.5, 3, []any{1, "a", nil}, []any(nil), map[string]any(nil),
+		map[string]any{"a": []any{map[string]any{"b": 2}}, "c": json.RawMessage(`{"d":[1]}`)},
+		map[string]any{"row": row{A: 1}, "ids": []string{"a"}, "big": uint64(math.MaxUint32)}, math.NaN(),
+	} {
+		var want any
+		if raw, err := json.Marshal(v); err == nil {
+			_ = json.Unmarshal(raw, &want)
+		}
+		if got := normalize(v); !reflect.DeepEqual(got, want) {
+			t.Errorf("normalize(%#v) = %#v, not %#v", v, got, want)
+		}
+	}
+	in := map[string]any{"list": []any{"a"}}
+	normalize(in).(map[string]any)["list"].([]any)[0] = "b"
+	if in["list"].([]any)[0] != "a" {
+		t.Error("what normalize gives is shared with what it was given")
 	}
 }

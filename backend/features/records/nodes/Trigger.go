@@ -90,14 +90,22 @@ func contributeTrigger(reg *extensions.Registry, deps func() data.Deps) {
 			var c onChangedConfig
 			_ = json.Unmarshal(config, &c)
 			var change struct {
-				Old json.RawMessage `json:"old"`
+				Old    json.RawMessage `json:"old"`
+				Values json.RawMessage `json:"values"`
 			}
 			_ = json.Unmarshal(e.Data, &change)
-			var old map[string]any
+			var old, values map[string]any
 			if len(change.Old) > 0 {
 				old, _ = exactRecord(change.Old)
 			}
-			out := cognition.Values{"event": changeOf(e.Type), "old": old, "record": nil, "id": e.Target.ID, "seq": strconv.FormatUint(e.Seq, 10)}
+			if len(change.Values) > 0 {
+				values, _ = exactRecord(change.Values)
+			}
+			by := ""
+			if e.UserID != 0 {
+				by = strconv.FormatUint(e.UserID, 10)
+			}
+			out := cognition.Values{"event": changeOf(e.Type), "old": old, "values": values, "by": by, "record": nil, "id": e.Target.ID, "seq": strconv.FormatUint(e.Seq, 10)}
 			if e.Type == data.EventDeleted {
 				return out, nil
 			}

@@ -9,6 +9,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/nexus/invites"
 	"github.com/SgtFlame/foundation/backend/features/tasks"
 	"github.com/SgtFlame/foundation/backend/features/tasks/tracker"
+	"net/http"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -441,7 +442,12 @@ func (f *fixture) refused(as features.ServiceArgs, typ, target string, a any, wa
 // setting sets one of the app's settings for the tenant, as its Owner.
 func (f *fixture) setting(patch string) {
 	f.t.Helper()
-	res := f.cfg.Set(configservice.SetArgs{ServiceArgs: user(owner), Section: "app." + assignments.AppID, Scope: configservice.ScopeTenant, Patch: json.RawMessage(patch), Revision: f.cfgRev})
+	set := configservice.SetArgs{ServiceArgs: user(owner), Section: "app." + assignments.AppID, Scope: configservice.ScopeTenant, Patch: json.RawMessage(patch), Revision: f.cfgRev}
+	res := f.cfg.Set(set)
+	// The app's section is there a moment after the app is installed
+	for end := time.Now().Add(3 * time.Second); res.Common.Code == http.StatusNotFound && time.Now().Before(end); res = f.cfg.Set(set) {
+		time.Sleep(20 * time.Millisecond)
+	}
 	if res.Common.Code >= 300 {
 		f.t.Fatalf("setting %s: %s %v", patch, res.Common.Message, res.Errors)
 	}

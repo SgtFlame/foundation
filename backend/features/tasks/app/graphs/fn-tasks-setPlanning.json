@@ -5,6 +5,13 @@
   "kind": "function",
   "version": 1,
   "owner": "app:tasks",
+  "variables": [
+    {
+      "id": "previous",
+      "name": "What was set before",
+      "type": "json"
+    }
+  ],
   "nodes": [
     {
       "id": "call",
@@ -150,7 +157,7 @@
       "id": "send",
       "type": "live.sendCommand",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 0
       },
       "config": {
@@ -197,7 +204,7 @@
       "id": "ok",
       "type": "flow.return",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 0
       },
       "config": {
@@ -221,7 +228,7 @@
       "id": "refused",
       "type": "flow.return",
       "position": {
-        "x": 2380,
+        "x": 2720,
         "y": 200
       },
       "config": {
@@ -242,7 +249,7 @@
       "type": "flow.return",
       "title": "Outside the run",
       "position": {
-        "x": 2040,
+        "x": 2380,
         "y": 200
       },
       "config": {
@@ -256,6 +263,30 @@
             "type": "string"
           }
         ]
+      }
+    },
+    {
+      "id": "keep",
+      "type": "data.setVariable",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "variable": "previous",
+        "type": "json"
+      }
+    },
+    {
+      "id": "was",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 800
+      },
+      "config": {
+        "variable": "previous",
+        "type": "json"
       }
     }
   ],
@@ -446,6 +477,26 @@
         "pin": "false"
       },
       "to": {
+        "node": "keep",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "before",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keep",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "keep",
+        "pin": "then"
+      },
+      "to": {
         "node": "send",
         "pin": "then"
       }
@@ -492,7 +543,7 @@
     },
     {
       "from": {
-        "node": "before",
+        "node": "was",
         "pin": "value"
       },
       "to": {

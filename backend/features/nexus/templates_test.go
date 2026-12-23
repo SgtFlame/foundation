@@ -72,10 +72,10 @@ func TestAccessWithoutASpace(t *testing.T) {
 func TestChannelShowsItsSpacesDocument(t *testing.T) {
 	s := newStack(t)
 	s.ok(ana, "space.create", "sd", map[string]any{"name": "Docs", "template": "support"})
-	d := s.query(ana, "doc", map[string]any{"channel": "sd-announcements", "orSpace": true})
-	if d["kind"] != "space" || d["id"] != "sd" || d["empty"] != false {
-		t.Fatalf("the fallback: %v", d)
-	}
+	until(t, "the fallback", func() bool {
+		d := s.query(ana, "doc", map[string]any{"channel": "sd-announcements", "orSpace": true})
+		return d["kind"] == "space" && d["id"] == "sd" && d["empty"] == false
+	})
 	if d := s.query(ana, "doc", map[string]any{"channel": "sd-announcements"}); d["kind"] != "channel" || d["empty"] != true {
 		t.Fatalf("without orSpace: %v", d)
 	}
