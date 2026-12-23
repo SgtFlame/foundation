@@ -89,7 +89,10 @@ func Open(opts ...Option) (*gorm.DB, error) {
 		if err := os.MkdirAll(filepath.Dir(c.path), 0o755); err != nil {
 			return nil, err
 		}
-		dsn = c.path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
+		// A transaction takes its turn to write when it begins, where
+		// busy_timeout applies: one that read first and then wrote was
+		// refused at once when another had written in between (forge 099-034)
+		dsn = c.path + "?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_txlock=immediate"
 	}
 
 	gdb, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{Logger: queryLog{}})
