@@ -11,43 +11,9 @@ import { openSegment, openable } from '../../../components/chat/openSegment.ts'
 import { useSession } from '../../../session/session.ts'
 import { useUiHost } from '../../UiHostContext.ts'
 import type { RendererProps } from '../../points.ts'
-
-interface Source {
-  number: number
-  sourceId?: string
-  key?: string
-  title: string
-  snippet?: string
-  location: { volumeId?: string; path?: string; startLine?: number; endLine?: number; entryId?: string; owner?: string }
-}
+import { sourcesOf, type Source } from './sources.ts'
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
-const num = (v: unknown) => (typeof v === 'number' ? v : Number(v) || 0)
-
-function sourcesOf(v: unknown): Source[] {
-  if (!Array.isArray(v)) return []
-  return v
-    .filter((s): s is Record<string, unknown> => !!s && typeof s === 'object')
-    .map((s) => {
-      const loc = (s.location && typeof s.location === 'object' ? s.location : {}) as Record<string, unknown>
-      return {
-        number: num(s.number),
-        sourceId: str(s.sourceId),
-        key: str(s.key),
-        title: str(s.title) || str(loc.path) || 'Untitled',
-        snippet: str(s.snippet),
-        location: {
-          volumeId: str(loc.volumeId) || undefined,
-          path: str(loc.path) || undefined,
-          startLine: num(loc.startLine) || undefined,
-          endLine: num(loc.endLine) || undefined,
-          entryId: str(loc.entryId) && str(loc.entryId) !== '0' ? str(loc.entryId) : undefined,
-          owner: str(loc.owner) || undefined,
-        },
-      }
-    })
-    .sort((a, b) => a.number - b.number)
-}
 
 function lines(s: Source): string {
   const { startLine, endLine } = s.location

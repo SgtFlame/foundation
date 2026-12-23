@@ -70,3 +70,7 @@ func (p *Proxy) Watch(args configservice.WatchArgs) *configservice.WatchRequest 
 func (p *Proxy) Resolve(args configservice.ResolveArgs) configservice.ResolveResponse {
 	return services.Call[configservice.ResolveResponse](p.C, Service, "Resolve", args, services.Idempotent())
 }
+
+func (p *Proxy) History(args configservice.HistoryArgs) configservice.HistoryResponse {
+	return services.Call[configservice.HistoryResponse](p.C, Service, "History", args, services.Idempotent())
+}

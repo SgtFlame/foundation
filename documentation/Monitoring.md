@@ -1,6 +1,6 @@
 # Monitoring
 
-How a deployment watches itself: every machine's logs, and later its metrics and alerts, kept in the deployment's own VictoriaLogs and VictoriaMetrics, everything sent over NATS (forge iteration 72, `forge/documentation/plans/072-Monitoring.md`). [Logging.md](Logging.md) has the records themselves and the Log Explorer; Forge's `documentation/Deployment.md` has the `monitor` container they run in.
+How a deployment watches itself: every machine's logs, and later its metrics and alerts, kept in the deployment's own VictoriaLogs and VictoriaMetrics, everything sent over NATS (forge iteration 72, `forge/documentation/plans/archive/072-Monitoring.md`). [Logging.md](Logging.md) has the records themselves and the Log Explorer; Forge's `documentation/Deployment.md` has the `monitor` container they run in.
 
 ## Built in forge 72a-1: logs from every machine, through one gate
 
@@ -208,3 +208,20 @@ The server's figures say how long it worked; these say how long a person waited.
 - **Figures**: `axiom_browser_seconds{operation, app, type}` (a histogram; each count is put at its bucket's middle, at most an eighth off), `axiom_browser_events_total{operation, app, type}`, and by tenant `axiom_browser_tenant_clicks_total` and `axiom_browser_tenant_click_seconds_total`.
 - **Guests' client**: the same, as the app `guest`. Every frame of a guest's connection names a tenant, so its reports go to the tenant of the channel opened last, and wait until there is one.
 - **Tests**: `go test ./features/monitoring/vitals`; `yarn test` in `common` (`vitalsTally.test.ts`).
+
+## Built in forge 72f-1: asking about it
+`features/monitoring/operator` lets a model read what the pages show, and changes nothing.
+
+- **Eight tools**, `EffectRead`, given through `tools.Sources` only to a principal of the root tenant who holds `infra.read`, and checked again when called:
+  - `monitoring.health` (every part, now or at a time), `monitoring.metrics` (find a metric by what it says), `monitoring.nats` (who is behind now, and who was, from when to when), `monitoring.alerts`, `monitoring.changes` (runs, starts of servers, alerts and changed settings, in order).
+  - `monitoring.query` cuts each series to its least, most, average, last, when it was highest (`peak`) and when it jumped (`jump`), beside the same hours earlier with `before`.
+  - `monitoring.logs` counts records by kind before it gives examples. Its `filter` takes no pipe.
+  - `monitoring.trace` gives the slowest requests, or one step by step.
+- **Times** are taken and told in the person's zone (their `peopleProfile`), or `timeZone`; a range is `1h`, `1d`, `1w`, `30d` or `from`/`to`.
+- **What they return is citable**: each finding is a segment (source `monitoring`, class *internal*) whose link opens the chart, the logs or the alert over the same stretch.
+- **Log text is data**: it comes back with a note that says so, no tool writes, and both prompts say to ignore orders in it and to tell the person that a record tried.
+- **The 🩺 Operator mode** (`operatorMode`, editable) is offered where `infra.read` is held (`ModeEntry.Needs`, [ChatCompletion.md](ChatCompletion.md)) and chosen on the Monitoring app's tabs.
+- **Explaining an alert**: the job `monitoring-explainAlert` runs the agent `monitoring-explainer` (both editable) as the root tenant's service and writes `explained`, `explainSources`, `explainedAt` or `explainProblem` on the `monAlert`. They are not the person's `note`, which two people may be typing in.
+- **By itself, for urgent ones**: the `monitoring.explain` settings (*Explaining alerts*; `urgent`, off, and the chat `level`). `alerts.Deps.Explain` asks a minute after an urgent alert opens, so there is something to see, once per alert and at most four an hour.
+- **For other pages**: `mui.markdown` takes `citations` (segments as `chat.sources` takes them) and draws each `[n]` as a chip that opens its source; `chat.sources` now opens a segment's `link` too.
+- **Tests**: `operator_test.go` over `operator/operatortest`, an afternoon with a release, a follower that stopped after it, its errors and a log record that gives orders; `alerts/explain_test.go`; Forge's golden test `operator-behind` and `TestExplainAlert`.

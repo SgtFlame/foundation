@@ -1,7 +1,10 @@
 package conversationsettings
 
 import (
+	"slices"
+
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/config"
 )
 
@@ -22,9 +25,13 @@ func SetMadeModes(m MadeModes) { made = m }
 
 // ReadModes is the modes the principal sees: the chat.modes settings, then
 // the modes people made whose ids the settings do not already use. Every
-// reader of the chat modes goes through it.
+// reader of the chat modes goes through it, so one the principal may not
+// use (Mode.Needs) is nowhere.
 func ReadModes(r config.Reader, args features.ServiceArgs) (Modes, error) {
 	modes, err := config.Read[Modes](r, args, ModesID)
+	modes.Modes = slices.DeleteFunc(slices.Clone(modes.Modes), func(m Mode) bool {
+		return m.Needs != "" && !authz.Check(args.Context(), args.Principal, m.Needs, authz.Tenant(args.Principal)).Allowed
+	})
 	if err != nil || made == nil {
 		return modes, err
 	}

@@ -35,6 +35,10 @@ type ModeEntry struct {
 	// MakesModes marks the mode that makes new modes (forge 15h: the Mode
 	// Builder): the menu's New mode… and /mode new switch to it.
 	MakesModes bool
+	// Needs, when set, is an action on the tenant that a person must hold
+	// for the mode to be there for them (forge 72f-1: the Operator, whose
+	// infra.read exists in the root tenant alone).
+	Needs string
 	// Focus, when set, offers the mode only while the editor the user was
 	// in matches it, and picks it for a new conversation started there.
 	Focus *Focus

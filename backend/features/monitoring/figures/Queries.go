@@ -133,6 +133,8 @@ type Line struct {
 	Key    string  `json:"key"`
 	Label  string  `json:"label"`
 	Points []Point `json:"points"`
+	// Labels are the series' own, for who reads it in Go.
+	Labels map[string]string `json:"-"`
 }
 
 // Drawn is a panel's answer.
@@ -373,7 +375,7 @@ func linesOf(got []Series, legend string, names Names) []Line {
 		for i, p := range s.Points {
 			points[i] = Point{p[0], short(p[1])}
 		}
-		out = append(out, Line{Key: key, Label: label, Points: points})
+		out = append(out, Line{Key: key, Label: label, Points: points, Labels: s.Labels})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Label < out[j].Label })
 	return out

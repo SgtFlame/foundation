@@ -78,6 +78,9 @@ type Mode struct {
 	// MakesModes marks the mode that makes new modes: the menu's New mode…
 	// and /mode new switch to it (forge 15h)
 	MakesModes bool `json:"makesModes,omitempty"`
+	// Needs is an action on the tenant without which the mode is not there
+	// (forge 72f-1); it hides the mode, and its tools do their own checks
+	Needs string `json:"needs,omitempty"`
 	// Made modes (forge 15h) are read, never stored in the settings: whose
 	// it is and whether it is shared with the tenant
 	Made   bool `json:"made,omitempty"`
@@ -137,7 +140,7 @@ func Contribute(reg *extensions.Registry) {
 	})
 	var modes Modes
 	for _, m := range conversation.Modes.All(reg) {
-		modes.Modes = append(modes.Modes, Mode{ID: m.ID, Label: m.Label, Icon: m.Icon, GraphRef: m.GraphRef, Default: m.Default, Focus: m.Focus, Purpose: m.Purpose, MakesModes: m.MakesModes})
+		modes.Modes = append(modes.Modes, Mode{ID: m.ID, Label: m.Label, Icon: m.Icon, GraphRef: m.GraphRef, Default: m.Default, Focus: m.Focus, Purpose: m.Purpose, MakesModes: m.MakesModes, Needs: m.Needs})
 	}
 	if modes.Modes == nil {
 		modes.Modes = []Mode{}
@@ -193,6 +196,7 @@ const modesSchema = `{
       "graphRef": {"type": "string", "title": "Graph", "description": "The mode graph each round runs"},
       "default": {"type": "boolean", "title": "Default", "description": "The mode of a new conversation away from every focus"},
       "makesModes": {"type": "boolean", "title": "Makes modes", "description": "The mode that makes new modes: New mode… in the mode menu and /mode new switch to it"},
+      "needs": {"type": "string", "title": "Needs", "description": "A permission on the tenant, such as infra.read, without which the mode is not offered to a person"},
       "purpose": {"type": "string", "title": "Purpose", "format": "multiline", "description": "What the mode is for, in a sentence or two: the chat suggests switching to it by this, so keep it short and distinct from the other modes'"},
       "focus": {"type": "object", "title": "Focus", "description": "Offered only while the editor you were in is of one of these kinds or subject types, and chosen for a new conversation started there", "properties": {
         "kinds": {"type": "array", "title": "Editor kinds", "items": {"type": "string"}, "description": "A kind ending in * matches every kind it begins: app:* is any installed app's tab"},

@@ -123,6 +123,31 @@ func readTable(ctx context.Context, kv jetstream.KeyValue) (*table, error) {
 	return t, nil
 }
 
+// Read is the table once (forge 72f-1), for whoever has checked that the
+// reader may see it.
+func Read(ctx context.Context, d QueryDeps, p Params) (Result, error) {
+	t := &table{}
+	if d.Control != nil {
+		kv, err := d.Control.KeyValue(ctx, Bucket)
+		if err != nil && !errors.Is(err, jetstream.ErrBucketNotFound) {
+			return Result{}, log.Wrap(err)
+		}
+		if err == nil {
+			if t, err = readTable(ctx, kv); err != nil {
+				return Result{}, err
+			}
+			if time.Since(t.at) >= TableTTL {
+				t = &table{}
+			}
+		}
+	}
+	var names map[uint64]string
+	if d.Tenants != nil {
+		names, _ = d.Tenants(ctx)
+	}
+	return choose(t, p, names), nil
+}
+
 // choose is the result of the table for the parameters.
 func choose(t *table, p Params, names map[uint64]string) Result {
 	r := Result{Collector: t.collector, Servers: t.servers, Totals: []Total{}, Streams: []Stream{}}

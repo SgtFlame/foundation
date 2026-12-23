@@ -224,3 +224,6 @@ Forge's part 15h ([forge 015h-ModeBuilder.md](../../forge/documentation/plans/ar
 
 ## Changed in forge 18f
 - **A mode's focus takes `offerIn`**: kind patterns where it is offered but never chosen for a new conversation, `"*"` matching every tab and none (`conversation.Focus.OfferIn`; `Focus.Chooses` is the focus without it, `Matches` with it). In the browser `inFocus` offers by both and `startingMode` chooses by `chooses` alone; `whereOffered` says *everywhere* for `"*"`. Forge's 📋 Requirements Builder is chosen on the Requirements app's tabs and offered everywhere; the 🛠️ App Builder is also offered on those tabs, to build from a space. Tests: `modeMatch.test.ts`; Forge's `builder` `TestTheRequirementsBuilderWorksOnTheOpenSpace`.
+
+## Changed in forge 72f-1
+**A mode may need a permission**: `conversation.ModeEntry.Needs` (`needs` in `chat.modes`) names an action on the tenant, and `conversationsettings.ReadModes` leaves the mode out for whoever does not hold it, so it is neither offered nor run for them. The 🩺 Operator mode needs `infra.read`, which only the root tenant has. Tests: `conversation/settings/needs_test.go`.

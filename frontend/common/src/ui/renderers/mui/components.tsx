@@ -76,6 +76,8 @@ import { formatValue, type Format } from '../../../components/charts/chartData.t
 import { useMembers } from '../../../people/usePeople.ts'
 import { PeopleName } from '../../../people/PeopleName.tsx'
 import { useUiHost } from '../../UiHostContext.ts'
+import { openSegment } from '../../../components/chat/openSegment.ts'
+import { sourcesOf } from '../doc/sources.ts'
 import { useCompact } from '../../compact.ts'
 import { useInPressedRow } from '../../rowContext.ts'
 
@@ -199,10 +201,21 @@ export function MuiHeading(p: P) {
 }
 
 export function MuiMarkdown(p: P) {
+  const { registry } = useUiHost()
+  const sources = sourcesOf(p.props.citations)
+  const citations = sources.length > 0
+    ? {
+        titles: Array.from({ length: sources[sources.length - 1].number }, (_, i) => sources.find((s) => s.number === i + 1)?.title ?? ''),
+        onCite: (n: number) => {
+          const cited = sources.find((s) => s.number === n)
+          if (registry && cited) openSegment(registry, cited)
+        },
+      }
+    : undefined
   const h = p.props.highlight as { text?: unknown; line?: unknown } | undefined
   const highlight = h && typeof h.text === 'string' && h.text ? { text: h.text, line: typeof h.line === 'number' ? h.line : undefined } : undefined
   return (
-    <MarkdownText text={str(p.props.text)} highlight={highlight}
+    <MarkdownText text={str(p.props.text)} highlight={highlight} citations={citations}
       onSelectText={p.handles('select') ? (sel) => p.emit('select', { text: sel.text, context: sel.context }) : undefined} />
   )
 }
