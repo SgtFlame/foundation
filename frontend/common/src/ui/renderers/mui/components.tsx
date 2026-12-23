@@ -63,7 +63,7 @@ import MarkdownText from '../../../components/markdown/MarkdownText.tsx'
 import type { RendererProps } from '../../points.ts'
 import { ErrorBox } from '../../UiRenderer.tsx'
 import { NamedIcon } from './icons.tsx'
-import { timeText, type TimeFormat } from './timeText.ts'
+import { timeText, timeTitle, type TimeFormat } from './timeText.ts'
 import { imageSrc } from './imageSrc.ts'
 import { mentionOptions, mentionQuery, pickMention, type Mentionable } from './mentions.ts'
 import type { Field } from '../record/fields.ts'
@@ -185,7 +185,7 @@ function PlainText(p: P) {
   return (
     <Typography variant={(p.props.variant as 'body1') ?? 'body1'} color={p.props.color as string}
       sx={p.props.lines ? { whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', ...sxOf(p) } : sxOf(p)}
-      title={time && typeof p.props.time === 'string' ? new Date(p.props.time).toLocaleString() : undefined}>
+      title={time ? timeTitle(p.props.time) : undefined}>
       {time + str(p.props.text)}
     </Typography>
   )
