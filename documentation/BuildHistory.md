@@ -2438,3 +2438,7 @@ Built 2026-12-23 (`documentation/Monitoring.md` › *Built in forge 72c-2*). The
 ### Forge 72e-1: slow requests, step by step
 
 Built 2026-12-23 (`documentation/Monitoring.md` › *Built in forge 72e-1*). `metrics.Begin|Step|Note` with a keeper that writes the parts of slow, failed and sampled requests to VictoriaLogs; the trace and step carried over services, events and jobs; the `monitoring` settings; the live queries `monitoring.trace` and `monitoring.slowest`; the *Request* editor (`workbench:trace/<trace>`), opened from the Log Explorer and DevTools. Forge holds the Server page's list.
+
+### Forge 72e-2: what people feel
+
+Built 2026-12-23 (`documentation/Monitoring.md` › *Built in forge 72e-2*). `frontend/common/src/logging/vitals*.ts` time starting, opening, clicks, the live connection and blocked pages in every window and report counts over the live call `monitoring.vitals`; `features/monitoring/vitals` takes listed names only, one report every 30 s from a connection (`live.CallRun.Connection`), into `axiom_browser_*`. A page's session says `ui.done` when an event was handled. Forge holds the pages and the guest client's part.
