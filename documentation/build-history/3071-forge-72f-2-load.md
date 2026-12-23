@@ -11,3 +11,5 @@ A page's session draws other people's changes together when it is busy (`ui.Sess
 Tests that read another process's change once, or a value a follower makes, must wait for the answer (`until`), as a subscriber would.
 
 **In a graph, *Get record* and *Query* read again each time something pulls them**, so a value meant as *before the change* must be kept with *Set variable* before the command is sent: `tasks.setPlanning` gave the new values as `previous` once reads after a command were always fresh. Tenants that have the Tasks app installed keep the old graph until it is upgraded there.
+
+A goroutine a query starts must end with the query's context, also when the channel it reads goes quiet: it holds the query's feed, and through it a whole page. `records.search` left one behind for each search (`search.Index.Changes` now closes its channel), so a server kept every page ever opened. Look for this by comparing heap and goroutine counts after people have come and gone twice, not once.

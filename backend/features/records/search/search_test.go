@@ -253,3 +253,20 @@ func (s *listSink) Change(d live.Delta, _ live.Position) {
 }
 
 func (s *listSink) Failed(resp features.ServiceResponse) { panic(resp.Message) }
+
+// Who reads the changes stops when their context ends: a reader left
+// waiting kept its whole page in memory (forge 72f-2).
+func TestChangesEnd(t *testing.T) {
+	x := search.New(t.TempDir(), 0, nil, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	ch := x.Changes(ctx, 1)
+	cancel()
+	select {
+	case _, open := <-ch:
+		if open {
+			t.Fatal("a change nobody made")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("still open")
+	}
+}

@@ -177,7 +177,11 @@ func (c *Client) live(ctx context.Context) (*websocket.Conn, error) {
 	if c.conn != nil {
 		return c.conn, nil
 	}
-	url := "ws" + strings.TrimPrefix(c.Server, "http") + "/api/v1/live"
+	path := "/live"
+	if c.Guest {
+		path = "/guest/live" // theirs, across their tenants
+	}
+	url := "ws" + strings.TrimPrefix(c.Server, "http") + "/api/v1" + path
 	dial, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	conn, _, err := websocket.Dial(dial, url, &websocket.DialOptions{HTTPClient: &http.Client{Jar: c.http.Jar}})

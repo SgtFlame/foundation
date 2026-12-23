@@ -24,6 +24,7 @@ type relay struct {
 	log    [][]byte
 	saved  string
 	frames []map[string]any
+	paths  []string // where each connection was opened
 }
 
 func (s *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -35,6 +36,9 @@ func (s *relay) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
+	s.mu.Lock()
+	s.paths = append(s.paths, r.URL.Path)
+	s.mu.Unlock()
 	ctx := r.Context()
 	say := func(frames ...string) {
 		for _, f := range frames {
@@ -194,6 +198,9 @@ func TestLasting(t *testing.T) {
 	}
 	if tenants["42"] < 5 || tenants[nil] != 2 {
 		t.Errorf("the guest's frames name the tenant, a member's none: %v", tenants)
+	}
+	if s.paths[0] != "/api/v1/guest/live" || s.paths[1] != "/api/v1/live" {
+		t.Errorf("a guest has a live connection of their own: %v", s.paths)
 	}
 	// The connection's end is told once per thing held
 	if _, _, err := a.Watch(ctx, "some.query", nil, hear); err != nil {
