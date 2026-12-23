@@ -32,6 +32,7 @@ type Projections interface {
 	Settle(ctx context.Context, tenant uint64, projector string) error
 	Folded(ctx context.Context, tenant uint64, projector string) (live.Position, error)
 	WaitFor(ctx context.Context, tenant uint64, projector, key string, seq uint64, timeout time.Duration) (live.Projected, error)
+	CatchUp(ctx context.Context, tenant uint64, projector, pattern string) (live.Projected, bool)
 	Context() context.Context
 }
 

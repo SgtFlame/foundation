@@ -314,8 +314,9 @@ func (b *Bus) execute(r Request) Result {
 		if conflict {
 			// Someone committed since: decide again once projected
 			var keys []string
-			for _, t := range targets(ptg, events) {
-				wait[t.Key()] = max(wait[t.Key()], read[t.Key()]+1, b.lastSeq(ctx, stream, tenant, t))
+			changed := targets(ptg, events)
+			b.waitChanged(ctx, stream, tenant, changed, read, wait)
+			for _, t := range changed {
 				keys = append(keys, b.lockKey(tenant, t))
 			}
 			retries.Inc(commandLabel(r.Type))
@@ -423,6 +424,26 @@ func (b *Bus) lastSeq(ctx context.Context, stream jetstream.Stream, tenant uint6
 		return 0
 	}
 	return m.Sequence
+}
+
+// waitChanged notes, after a conflict, what each target's projection must
+// reflect before it is read again: its last event. Those nobody changed are
+// not waited for (forge 72f-2: a payment that did not exist yet took each
+// of its command's reads two seconds). When no target shows a later event,
+// as from a replica behind the others, any change of each is waited for.
+func (b *Bus) waitChanged(ctx context.Context, stream jetstream.Stream, tenant uint64, ts []live.Target, read, wait map[string]uint64) {
+	found := false
+	for _, t := range ts {
+		last := b.lastSeq(ctx, stream, tenant, t)
+		found = found || last > read[t.Key()]
+		wait[t.Key()] = max(wait[t.Key()], last)
+	}
+	if found {
+		return
+	}
+	for _, t := range ts {
+		wait[t.Key()] = max(wait[t.Key()], read[t.Key()]+1)
+	}
 }
 
 // badTarget is an event's target the command may not change.

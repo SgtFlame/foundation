@@ -92,7 +92,18 @@ type Read struct {
 	// read itself, such as an app's, folds right after it, forge 26d-4).
 	Checked bool   `json:"-"`
 	Seq     uint64 `json:"-"`
+	// Concerns, of a pattern, tells of a changed value whether the run would
+	// read something else now; nil for always.
+	Concerns func(*live.Entry) bool `json:"-"`
 }
+
+// watched is what a read is followed by: the same for every run's.
+type watched struct {
+	projector, key string
+	pattern        bool
+}
+
+func (r Read) watched() watched { return watched{r.Projector, r.Key, r.Pattern} }
 
 // patternDebounce is how long a query graph that read a key pattern waits
 // for more changes before it runs again.
@@ -436,38 +447,32 @@ func RunQuery(f live.Feed, d Deps, q QueryRun) error {
 		if !host.RerunAt.IsZero() {
 			clock = time.After(max(time.Until(host.RerunAt), rerunMin))
 		}
-		select {
-		case <-clock:
-		case <-w.changed:
-			if w.debounce {
-				// A query slow to answer runs at most half the time, so many
-				// of them on a busy server fall behind rather than fill it
-				select {
-				case <-time.After(min(max(patternDebounce, took), maxDebounce)):
-				case <-f.Context().Done():
-				}
-			}
-		case <-f.Context().Done():
-		}
-		if f.Context().Err() != nil {
+		if !w.wait(clock, host.Pos, took) {
 			return nil
 		}
-		w.heard()
 	}
 }
 
 // watcher follows what a query graph read, from run to run: a watch stays
 // open while the runs go on reading it, so a change during a run is seen,
-// and a run costs no new watches (forge 72f-2).
+// and a run costs no new watches (forge 72f-2). What it hears is judged only
+// between runs, by what the last one read.
 type watcher struct {
 	f        live.Feed
-	open     map[Read]context.CancelFunc
-	changed  chan struct{} // holds one: something read changed since heard
-	debounce bool          // a pattern is among what it follows
+	open     map[watched]context.CancelFunc
+	tests    map[watched][]func(*live.Entry) bool // whether a change matters; none for always
+	heard    chan heard
+	stale    bool // what the last run read changed before it was followed
+	debounce bool // a pattern is among what it follows
+}
+
+type heard struct {
+	at    watched
+	entry *live.Entry
 }
 
 func newWatcher(f live.Feed) *watcher {
-	return &watcher{f: f, open: map[Read]context.CancelFunc{}, changed: make(chan struct{}, 1)}
+	return &watcher{f: f, open: map[watched]context.CancelFunc{}, heard: make(chan heard)}
 }
 
 func (w *watcher) close() {
@@ -476,18 +481,64 @@ func (w *watcher) close() {
 	}
 }
 
-func (w *watcher) change() {
-	select {
-	case w.changed <- struct{}{}:
-	default:
+// matters reports whether the last run would read something else now.
+func (w *watcher) matters(h heard) bool {
+	if w.open[h.at] == nil {
+		return false // heard before it stopped being read
 	}
+	tests := w.tests[h.at]
+	return len(tests) == 0 || slices.ContainsFunc(tests, func(concerns func(*live.Entry) bool) bool { return concerns(h.entry) })
 }
 
-// heard forgets the changes so far: a run about to start reads them.
-func (w *watcher) heard() {
-	select {
-	case <-w.changed:
-	default:
+// wait returns when the query is to run again: what it read changed, or
+// clock rang; false when nobody follows it any more. A change that does not
+// matter to it is told as reached, together with those that follow it.
+func (w *watcher) wait(clock <-chan time.Time, pos live.Position, took time.Duration) bool {
+	done := w.f.Context().Done()
+	var passed <-chan time.Time
+	for !w.stale {
+		select {
+		case <-done:
+			return false
+		case <-clock:
+			w.drain()
+			return true
+		case <-passed:
+			w.f.Change(live.Reached, pos)
+			passed = nil
+		case h := <-w.heard:
+			if w.matters(h) {
+				w.stale = true
+				break
+			}
+			pos = pos.Merge(h.entry.Value.Position())
+			if passed == nil {
+				passed = time.After(patternDebounce)
+			}
+		}
+	}
+	w.stale = false
+	if w.debounce {
+		// A query slow to answer runs at most half the time, so many of them
+		// on a busy server fall behind rather than fill it
+		select {
+		case <-time.After(min(max(patternDebounce, took), maxDebounce)):
+		case <-done:
+			return false
+		}
+	}
+	w.drain()
+	return true
+}
+
+// drain forgets the changes so far: a run about to start reads them.
+func (w *watcher) drain() {
+	for {
+		select {
+		case <-w.heard:
+		default:
+			return
+		}
 	}
 }
 
@@ -495,12 +546,22 @@ func (w *watcher) heard() {
 // only earlier runs did.
 func (w *watcher) follow(reads []Read, pos live.Position) error {
 	tenant := w.f.Args().Principal.TenantID
-	now := map[Read]bool{}
+	now := map[watched]bool{}
+	always := map[watched]bool{}
+	w.tests = map[watched][]func(*live.Entry) bool{}
 	var patterns []string // the projectors of the patterns not yet followed
 	w.debounce = false
 	for _, r := range reads {
-		at := Read{Projector: r.Projector, Key: r.Key, Pattern: r.Pattern}
+		at := r.watched()
 		w.debounce = w.debounce || r.Pattern
+		// Read several times: a change matters when it does to any of them
+		switch {
+		case r.Concerns == nil:
+			always[at] = true
+			delete(w.tests, at)
+		case !always[at]:
+			w.tests[at] = append(w.tests[at], r.Concerns)
+		}
 		if now[at] {
 			continue
 		}
@@ -536,7 +597,11 @@ func (w *watcher) follow(reads []Read, pos live.Position) error {
 					seq = 0
 				}
 				if started || (r.Checked && seq != r.Seq) {
-					w.change()
+					select {
+					case w.heard <- heard{at, e}:
+					case <-ctx.Done():
+						return
+					}
 				}
 			}
 		}()
@@ -557,7 +622,7 @@ func (w *watcher) follow(reads []Read, pos live.Position) error {
 		}
 		for stream, seq := range folded {
 			if !pos.Reached(stream, seq) {
-				w.change()
+				w.stale = true
 			}
 		}
 	}

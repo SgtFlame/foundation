@@ -12,9 +12,9 @@ import (
 	"sync"
 
 	"github.com/expr-lang/expr"
-	"github.com/expr-lang/expr/vm"
 	"github.com/expr-lang/expr/ast"
 	"github.com/expr-lang/expr/parser"
+	"github.com/expr-lang/expr/vm"
 )
 
 // The template constructs beside primitives, slot and prefab.<id> (forge
@@ -61,7 +61,41 @@ var expressionRoots = []string{"props", "state", "queries", "app", "user", "slot
 // expressionReads are the top-level names an expression reads, each with
 // the first member it reads when that is a constant (state.editing →
 // "state" "editing"), for tracking.
+// They are remembered, as compiled expressions are: a page asks for the same
+// ones each time it is drawn. What it gives must not be changed.
 func expressionReads(src string) ([][2]string, error) {
+	return reads.of(src)
+}
+
+// reads are what the expressions seen so far read.
+var reads readsOf
+
+type readsOf struct {
+	mu sync.RWMutex
+	by map[string][][2]string
+}
+
+func (c *readsOf) of(src string) ([][2]string, error) {
+	c.mu.RLock()
+	out, ok := c.by[src]
+	c.mu.RUnlock()
+	if ok {
+		return out, nil
+	}
+	out, err := parseReads(src)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.by == nil || len(c.by) >= maxPrograms {
+		c.by = map[string][][2]string{}
+	}
+	c.by[src] = out
+	return out, nil
+}
+
+func parseReads(src string) ([][2]string, error) {
 	tree, err := parser.Parse(src)
 	if err != nil {
 		return nil, err

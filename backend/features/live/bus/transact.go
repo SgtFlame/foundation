@@ -382,8 +382,8 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 		if err != nil && project.IsConflict(err) {
 			// Someone committed since: decide again once projected
 			var keys []string
+			b.waitChanged(ctx, stream, tenant, evTargets, read, wait)
 			for _, t := range evTargets {
-				wait[t.Key()] = max(wait[t.Key()], read[t.Key()]+1, b.lastSeq(ctx, stream, tenant, t))
 				if k := b.lockKey(tenant, t); !slices.Contains(keys, k) {
 					keys = append(keys, k)
 				}

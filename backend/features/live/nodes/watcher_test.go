@@ -3,6 +3,7 @@ package livenodes
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -68,7 +69,10 @@ type feed struct {
 	live.Feed
 	ctx   context.Context
 	store *store
+	told  chan live.Position // of changes that did not matter
 }
+
+func (f feed) Change(_ live.Delta, pos live.Position) { f.told <- pos }
 
 func (f feed) Args() features.ServiceArgs { return features.ServiceArgs{Ctx: f.ctx} }
 func (f feed) Context() context.Context   { return f.ctx }
@@ -81,6 +85,7 @@ func TestWatcher(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s := &store{open: map[string]chan *live.Entry{}, folded: 10}
+	told := make(chan live.Position, 8)
 	w := newWatcher(feed{ctx: ctx, store: s})
 	follow := func(at uint64, reads ...Read) {
 		t.Helper()
@@ -90,19 +95,18 @@ func TestWatcher(t *testing.T) {
 	}
 	expect := func(what string, want bool) {
 		t.Helper()
-		wait := 50 * time.Millisecond
+		limit := 250 * time.Millisecond
 		if want {
-			wait = 5 * time.Second
+			limit = 5 * time.Second
 		}
-		select {
-		case <-w.changed:
-			if !want {
-				t.Fatalf("%s: ran again", what)
-			}
-		case <-time.After(wait):
-			if want {
-				t.Fatalf("%s: did not run again", what)
-			}
+		ctx, stop := context.WithTimeout(ctx, limit)
+		defer stop()
+		f := w.f
+		w.f = feed{ctx: ctx, store: s, told: told}
+		again := w.wait(nil, live.Position{}, 0)
+		w.f = f
+		if again != want {
+			t.Fatalf("%s: ran again %v, not %v", what, again, want)
 		}
 	}
 	messages, app := Read{Projector: "records.record", Key: "message.*", Pattern: true}, Read{Projector: "apps.install", Key: "appInstall.nexus"}
@@ -123,11 +127,34 @@ func TestWatcher(t *testing.T) {
 		t.Fatalf("watched anew: %v", s.opened)
 	}
 	// A change while it runs
-	w.heard()
 	s.change("appInstall.nexus", 51)
 	time.Sleep(20 * time.Millisecond)
 	follow(50, messages, app)
 	expect("a change during the run", true)
+
+	// A run tells which of a type's changes matter to it; read twice, one
+	// matters when it does to either
+	only := func(seqs ...uint64) Read {
+		r := messages
+		r.Concerns = func(e *live.Entry) bool { return slices.Contains(seqs, e.Value.Seq) }
+		return r
+	}
+	follow(52, only(60), only(61), app)
+	s.change("message.*", 59)
+	expect("a change that does not matter", false)
+	if pos := <-told; !pos.Reached("S", 59) {
+		t.Fatalf("told %v, not that 59 was reached", pos)
+	}
+	s.change("message.*", 61)
+	expect("a change that matters to one read", true)
+	// Judged by the run it came in, not by the one before
+	s.change("message.*", 62)
+	time.Sleep(20 * time.Millisecond)
+	follow(61, only(62), app)
+	expect("a change during the run that matters to it", true)
+	follow(62, only(1), messages, app)
+	s.change("message.*", 63)
+	expect("a read that every change matters to", true)
 
 	// A type read for the first time, changed between the read and the watch
 	follow(49, messages, app, Read{Projector: "records.record", Key: "space.*", Pattern: true})

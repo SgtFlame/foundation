@@ -89,4 +89,8 @@ func TestLargeValuesAreKept(t *testing.T) {
 	if s.size > keepValues || len(s.by) != s.recent.Len() || s.by["values/k39"] == nil || s.by["values/k0"] != nil {
 		t.Errorf("%d bytes in %d values", s.size, len(s.by))
 	}
+	s.close()
+	if _, v := read("k39"); v.N != 39 || len(s.by) != 0 {
+		t.Errorf("closed, it reads but keeps nothing: %+v, %d", v, len(s.by))
+	}
 }

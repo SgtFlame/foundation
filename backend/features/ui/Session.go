@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -138,6 +139,9 @@ type Session struct {
 	cancel    context.CancelFunc
 	args      features.ServiceArgs // the opener's, for subscribing again
 	o         Options
+	drawn     time.Time     // when the page was last brought up to date
+	cost      time.Duration // and what that took
+	later     bool          // a draw is waiting for its turn
 }
 
 // HandlerRunner runs handlers that are graphs (forge 002-Blueprints): a
@@ -522,7 +526,10 @@ func (s *Session) handlerFailed(args features.ServiceArgs, handler string, err e
 // flush sends what the pending changes patch, with actions, then runs the
 // prefab.logic runs they caused.
 func (s *Session) flush(actions []Action) {
+	start := time.Now()
 	s.send(actions)
+	s.drawn = time.Now()
+	s.cost = s.drawn.Sub(start)
 	s.settle()
 }
 
@@ -619,7 +626,12 @@ type querySink struct {
 	q    *heldQuery
 }
 
+// normalize is v as its JSON reads back, sharing nothing with it. What is
+// made of JSON's own types is copied rather than written and read.
 func normalize(v any) any {
+	if out, ok := plain(v); ok {
+		return out
+	}
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return nil
@@ -627,6 +639,45 @@ func normalize(v any) any {
 	var out any
 	_ = json.Unmarshal(raw, &out)
 	return out
+}
+
+// plain copies a value of JSON's own types; false when it holds others.
+func plain(v any) (any, bool) {
+	switch t := v.(type) {
+	case nil, bool, string:
+		return v, true
+	case float64:
+		return t, !math.IsNaN(t) && !math.IsInf(t, 0)
+	case int:
+		return float64(t), true
+	case []any:
+		if t == nil {
+			return nil, true
+		}
+		out := make([]any, len(t))
+		for i, e := range t {
+			c, ok := plain(e)
+			if !ok {
+				return nil, false
+			}
+			out[i] = c
+		}
+		return out, true
+	case map[string]any:
+		if t == nil {
+			return nil, true
+		}
+		out := make(map[string]any, len(t))
+		for k, e := range t {
+			c, ok := plain(e)
+			if !ok {
+				return nil, false
+			}
+			out[k] = c
+		}
+		return out, true
+	}
+	return nil, false
 }
 
 // current reports whether the sink's query is still the one held under
@@ -692,8 +743,39 @@ func (s *Session) queryChanged(name string, q *heldQuery) {
 		}
 	}
 	if s.opened && !s.closed {
-		s.flush(nil)
+		s.draw()
 	}
+}
+
+// maxPause is the longest a page rests between two draws nobody at it
+// asked for.
+const maxPause = time.Second
+
+// draw brings the page up to date with what changed under it: at once when
+// it has rested four times as long as its last draw took, else when it has,
+// with everything that changed until then. A page others keep changing thus
+// takes at most a fifth of a processor: one new message, which each of its
+// forty readers then marked as read, drew every one of their pages dozens
+// of times (forge 72f-2). What the person does on it is never kept waiting:
+// an event's flush sends all there is.
+func (s *Session) draw() {
+	if s.later {
+		return
+	}
+	rest := min(4*s.cost, maxPause) - time.Since(s.drawn)
+	if rest <= 0 {
+		s.flush(nil)
+		return
+	}
+	s.later = true
+	time.AfterFunc(rest, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.later = false
+		if !s.closed && len(s.changed)+len(s.runs) > 0 {
+			s.flush(nil)
+		}
+	})
 }
 
 // errNoHandler is a handler that is neither Go nor a graph.

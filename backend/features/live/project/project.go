@@ -123,6 +123,7 @@ func (p *Projections) Close() {
 		c.Stop()
 	}
 	p.cancel()
+	p.values.close()
 }
 
 // Stream makes sure the tenant's area stream exists. Events are kept

@@ -4,6 +4,10 @@ Built 2026-12-22 (`documentation/Live.md` › *Changed in forge 72f-2*). `Projec
 
 A process follows each projection with one NATS consumer, shared by everyone who watches it (`live/project/shared.go`), and a `Get`, or a watch opened, within two seconds of this process's own commit on its keys waits for it to be folded (`committed.go`), so a command and then a read shows the change.
 
+A page's session draws other people's changes together when it is busy (`ui.Session.draw`), and record queries that take long run again less often. They run again only for a record that concerns their answer (`data.Result.Concerns`): a new node that reads records in a query graph sets `livenodes.Read.Concerns` when it can tell, else every change of the type runs the graph again. After a conflict a command waits only for the targets that changed (`bus.waitChanged`).
+
+***On record changed* gives `values` and `by`**: what the change itself set and who made it. Its `record` is read when the run starts and may hold a later change's values, so a trigger that acts on what a change says (who was assigned) reads `values`, never `record`: `support-onAssigned` told a new assignee twice when a ticket was reassigned at once.
+
 Tests that read another process's change once, or a value a follower makes, must wait for the answer (`until`), as a subscriber would.
 
 **In a graph, *Get record* and *Query* read again each time something pulls them**, so a value meant as *before the change* must be kept with *Set variable* before the command is sent: `tasks.setPlanning` gave the new values as `previous` once reads after a command were always fresh. Tenants that have the Tasks app installed keep the old graph until it is upgraded there.

@@ -471,7 +471,9 @@ func TestOnlyTheInstanceThatChangedIsPatched(t *testing.T) {
 	st.do("record.update", ids[1], map[string]any{"entity": "task", "set": map[string]any{"title": "Bravo"}})
 	under(ss.patches(`"Bravo"`), "rows_"+ids[1])
 	st.note("props:Bravo")
-	// A state change renders only its instance
+	// A state change renders only its instance, once what others changed is
+	// drawn: a draw still waiting its turn would go along with it
+	time.Sleep(300 * time.Millisecond)
 	ss.s.Event(user(), ui.InstanceHandler("root/rows_"+ids[0], "onEdit"), []string{"rows_" + ids[0], "edit"}, nil)
 	under(ss.patches(`"Editing"`), "rows_"+ids[0])
 }

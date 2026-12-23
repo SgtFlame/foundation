@@ -31,7 +31,7 @@
       },
       "config": {
         "type": "json",
-        "expr": "let r = record ?? {};\nlet to = string(r.assignee ?? \"\");\nlet actor = string(r._updatedBy ?? \"\");\n{recipients: filter([to], # != \"\" \u0026\u0026 # != actor \u0026\u0026 (kind == \"created\" || \"assignee\" in keys(old ?? {}))),\n title: \"Ticket #\" + string(int(r.number ?? 0)) + \" was assigned to you\", body: string(r.requesterName ?? r.requesterEmail ?? \"\") + \": \" + string(r.subject ?? \"\"),\n link: \"workbench:supTicket/\" + string(id), key: \"support:\" + string(id) + \":\" + string(seq) + \":assigned\", subject: {entity: \"supTicket\", id: string(id)}}"
+        "expr": "let r = record ?? {};\nlet to = string(set?.assignee ?? \"\");\n{recipients: filter([to], # != \"\" \u0026\u0026 # != by),\n title: \"Ticket #\" + string(int(r.number ?? 0)) + \" was assigned to you\", body: string(r.requesterName ?? r.requesterEmail ?? \"\") + \": \" + string(r.subject ?? \"\"),\n link: \"workbench:supTicket/\" + string(id), key: \"support:\" + string(id) + \":\" + string(seq) + \":assigned\", subject: {entity: \"supTicket\", id: string(id)}}"
       }
     },
     {
@@ -164,21 +164,21 @@
     {
       "from": {
         "node": "event",
-        "pin": "old"
+        "pin": "values"
       },
       "to": {
         "node": "plan",
-        "pin": "old"
+        "pin": "set"
       }
     },
     {
       "from": {
         "node": "event",
-        "pin": "event"
+        "pin": "by"
       },
       "to": {
         "node": "plan",
-        "pin": "kind"
+        "pin": "by"
       }
     },
     {

@@ -405,3 +405,19 @@ func eventually(t *testing.T, check func() string) {
 		time.Sleep(25 * time.Millisecond)
 	}
 }
+
+// One that writes and then searches by an index finds what it wrote
+// (forge 72f-2).
+func TestAnIndexHoldsTheLastWrite(t *testing.T) {
+	f := setup(t)
+	f.define("item", [][]string{{"n"}})
+	f.settle()
+	for i := range 300 {
+		id := fmt.Sprint("i", i)
+		f.ok("record.create", id, map[string]any{"entity": "item", "values": map[string]any{"n": i}})
+		ids, plans := f.pages(data.Query{Entity: "item", Filter: &data.Filter{Field: "n", Value: json.RawMessage(fmt.Sprint(i))}})
+		if len(ids) != 1 || ids[0] != id || plans[0].Index == "" {
+			t.Fatalf("write %d: found %v by %+v", i, ids, plans)
+		}
+	}
+}

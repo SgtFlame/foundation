@@ -29,6 +29,7 @@ type values struct {
 	by     map[string]*list.Element
 	recent list.List // of *kept, the last read first
 	size   int
+	closed bool
 }
 
 type kept struct {
@@ -69,6 +70,9 @@ func (s *values) get(ctx context.Context, kv jetstream.KeyValue, key string) (v 
 	v = v.Memoized()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closed {
+		return v, entry.Revision(), true, nil
+	}
 	if el := s.by[at]; el != nil {
 		s.drop(el)
 	}
@@ -87,4 +91,13 @@ func (s *values) drop(el *list.Element) {
 	k := s.recent.Remove(el).(*kept)
 	delete(s.by, k.key)
 	s.size -= k.size
+}
+
+// close lets the kept values go: what still holds closed projections must
+// not hold these too.
+func (s *values) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.by, s.size, s.closed = nil, 0, true
+	s.recent.Init()
 }

@@ -311,8 +311,8 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 				id := strings.TrimPrefix(e.Key, TargetType+".")
 				key := "app." + id
 				pos = live.Position{e.Value.Stream: e.Value.Seq}
-				var in apps.Install
-				if e.Deleted || json.Unmarshal(e.Value.Value, &in) != nil {
+				in, err := live.Decode[apps.Install](e.Value)
+				if e.Deleted || err != nil {
 					delete(installed, id)
 					if started {
 						f.Change(live.Delta{Op: "remove", Key: key}, pos)

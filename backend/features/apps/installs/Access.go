@@ -67,6 +67,7 @@ type running struct {
 	ready chan struct{}
 	mu    sync.RWMutex
 	apps  map[string]apps.Install
+	seq   uint64 // the last event heard
 }
 
 var caches sync.Map // live.Store → *cache
@@ -98,9 +99,31 @@ func (c *cache) installed(tenant uint64) map[string]apps.Install {
 	case <-r.ready:
 	case <-time.After(2 * time.Second):
 	}
+	// An app installed here a moment ago counts at once: until its types are
+	// known to be its own, its people are refused them
+	if p, ok := c.store.(interface {
+		CatchUp(context.Context, uint64, string, string) (live.Projected, bool)
+	}); ok {
+		if v, ok := p.CatchUp(context.Background(), tenant, Projector, TargetType+".*"); ok {
+			r.await(v.Seq)
+		}
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.apps
+}
+
+// await waits until the watch heard event seq, at most 200 ms.
+func (r *running) await(seq uint64) {
+	for range 200 {
+		r.mu.RLock()
+		heard := r.seq >= seq
+		r.mu.RUnlock()
+		if heard {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // watch follows the tenant's installs for as long as the server runs.
@@ -132,7 +155,7 @@ func (r *running) watch(c *cache, tenant uint64) {
 		} else {
 			delete(next, e.Key[len(TargetType)+1:])
 		}
-		r.apps = next
+		r.apps, r.seq = next, max(r.seq, e.Value.Seq)
 		r.mu.Unlock()
 	}
 	once.Do(func() { close(r.ready) })

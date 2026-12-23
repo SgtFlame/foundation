@@ -62,6 +62,9 @@ type Result struct {
 	Next    string        `json:"next,omitempty"` // the cursor of the page after; empty on the last
 	Plan    Plan          `json:"plan"`
 	Pos     live.Position `json:"-"`
+	// Concerns tells of a record changed since whether the answer may have
+	// changed with it, for those who keep the answer current.
+	Concerns Concerns `json:"-"`
 }
 
 // Plan is how a query was answered.
@@ -595,6 +598,7 @@ func (p *planned) run(args features.ServiceArgs, d Deps) (Result, error) {
 	if err := p.expandAll(args, d, res.Records, rows); err != nil {
 		return Result{}, err
 	}
+	res.Concerns = p.concerns(res, rows)
 	return res, nil
 }
 

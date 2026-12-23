@@ -131,3 +131,20 @@ func (l *listener) reached(ctx context.Context, key string, seq uint64) {
 		}
 	}
 }
+
+// CatchUp waits until the projection holds this process's latest recent
+// commit on the keys matching pattern, and gives its value; ok is false
+// without one. It is for those who keep what they hear of a projection in
+// memory, such as an index: they wait until they heard this too.
+func (p *Projections) CatchUp(ctx context.Context, tenant uint64, projector, pattern string) (v live.Projected, ok bool) {
+	pr, err := p.resolve(ctx, tenant, projector)
+	if err != nil || pr.KeyOf != nil {
+		return v, false
+	}
+	key, last := p.recent.last(pr, tenant, pattern)
+	if key == "" {
+		return v, false
+	}
+	v, err = p.WaitFor(ctx, tenant, projector, key, last.seq, time.Until(last.at.Add(recentFor)))
+	return v, err == nil
+}

@@ -206,7 +206,12 @@ func TestConflictingBatchCommitsNothingThenWhole(t *testing.T) {
 		}
 	})
 	ok(t, send(b, "d1", "bank.deposit", "a", amount{10}))
+	started := time.Now()
 	res := ok(t, send(b, "t1", "bank.transfer", "a", map[string]any{"to": "b", "amount": 4}))
+	// Nobody changed a, so it is not waited for (forge 72f-2)
+	if took := time.Since(started); took > time.Second {
+		t.Errorf("deciding again took %v", took)
+	}
 	evs := events(t, srv)
 	var types []string
 	for _, e := range evs {
@@ -277,7 +282,9 @@ func TestSubscriberNeverSeesHalfATransfer(t *testing.T) {
 			_ = json.Unmarshal(e.Value.Value, &a)
 			if half == nil {
 				half = e
-				// The other side is stored already
+				// The other side is stored already, or a later transfer's
+				// (a read waits for what was just committed). A transfer's two
+				// events follow each other
 				other := "account.a"
 				if e.Key == other {
 					other = "account.b"
@@ -285,7 +292,7 @@ func TestSubscriberNeverSeesHalfATransfer(t *testing.T) {
 				v, _, err := p.Get(context.Background(), features.LocalTenantID, "bank.account", other)
 				var o account
 				_ = json.Unmarshal(v.Value, &o)
-				if err != nil || o.Last != a.Last {
+				if err != nil || o.Last != a.Last && v.Seq < e.Value.Seq {
 					seen <- fmt.Errorf("saw %s from %s while %s was from %s", e.Key, a.Last, other, o.Last)
 					return
 				}
