@@ -52,6 +52,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/logs/services/logsservice"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
@@ -175,6 +176,8 @@ type Env struct {
 	// Logs is where the deployment's logs are read (forge 72d-1); nil, or
 	// one that names nothing, where they are not stored.
 	Logs func() logging.Target
+	// LogReader searches the logs as whoever asks may (forge 72c-2).
+	LogReader func() logsservice.Service
 }
 
 // OAuthDeps is OAuth sign-in's deps, or empty ones.

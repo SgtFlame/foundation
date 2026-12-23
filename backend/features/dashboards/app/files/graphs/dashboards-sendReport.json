@@ -2605,6 +2605,16 @@
         "node": "sent",
         "pin": "status"
       }
+    },
+    {
+      "from": {
+        "node": "read",
+        "pin": "measures"
+      },
+      "to": {
+        "node": "render",
+        "pin": "measures"
+      }
     }
   ]
 }

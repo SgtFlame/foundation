@@ -1027,6 +1027,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		logsService := logsproxy.Use(loc, func() logsservice.Service {
 			return logsimpl.CreateService(logsimpl.WithVictoria(victoria), logsimpl.WithConfig(configService), logsimpl.WithDB(appDB))
 		})
+		wiringEnv.LogReader = func() logsservice.Service { return logsService }
 
 		fileEvents := volumeservice.NewFileEvents()
 		wiringEnv.FileEvents = &fileEvents

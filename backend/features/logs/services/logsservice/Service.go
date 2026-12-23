@@ -11,12 +11,14 @@ import (
 // Service is a thin wrapper over VictoriaLogs' HTTP API
 // (documentation/Logging.md › Reading): it scopes every query to the
 // principal's tenant unless they may read all logs, limits rows and time
-// ranges, and turns LogsQL parse errors into 400s with their position. Stats
-// and StatsRange come with the Dashboard (documentation/Usage.md).
+// ranges, and turns LogsQL parse errors into 400s with their position.
 type Service interface {
 	Status(args StatusArgs) StatusResponse
 	Query(args QueryArgs) QueryResponse
 	Hits(args HitsArgs) HitsResponse
+	// StatsRange reads a query ending in stats once per step of a range, for
+	// a chart (forge 72c-2).
+	StatsRange(args StatsRangeArgs) StatsRangeResponse
 	FieldNames(args FieldNamesArgs) FieldNamesResponse
 	FieldValues(args FieldValuesArgs) FieldValuesResponse
 	Streams(args StreamsArgs) StreamsResponse
@@ -149,6 +151,37 @@ type HitsSeries struct {
 	Timestamps []time.Time
 	Values     []int64
 	Total      int64
+}
+
+// StatsRangeArgs asks what a query ending in a stats pipe gives for each
+// Step of the range.
+type StatsRangeArgs struct {
+	features.ServiceArgs
+	Range
+	Query string
+	Step  time.Duration // a 60th of the range when 0, and never more than MaxStatsPoints of them
+}
+
+// MaxStatsPoints bounds a line of StatsRange, and MaxStatsSeries its lines.
+const (
+	MaxStatsPoints = 1000
+	MaxStatsSeries = 500
+)
+
+type StatsRangeResponse struct {
+	Common     features.ServiceResponse
+	QueryError *QueryError
+	Step       time.Duration
+	Series     []StatsSeries
+}
+
+// StatsSeries is one of the query's figures (Name, what the query calls it)
+// for one group: its fields and a point per step that had records, each
+// [Unix seconds the step begins, figure].
+type StatsSeries struct {
+	Name   string
+	Fields map[string]string
+	Points [][2]float64
 }
 
 type FieldNamesArgs struct {

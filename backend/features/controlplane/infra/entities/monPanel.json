@@ -1,0 +1,15 @@
+{
+  "id": "monPanel",
+  "owner": "app:infrastructure",
+  "name": "Kept chart",
+  "description": "One chart of a monitoring board: its question, asked again whenever the board is opened.",
+  "titleField": "title",
+  "fields": [
+    {"id": "board", "name": "Board", "type": "relation", "description": "The board it is on", "required": true, "relation": {"entity": "monBoard"}},
+    {"id": "title", "name": "Title", "type": "text", "description": "What it shows", "required": true},
+    {"id": "question", "name": "Question", "type": "json", "description": "{expr, logs, legend, unit, before, stacked}, as the Explorer asks it"},
+    {"id": "size", "name": "Width", "type": "enum", "description": "How much of the board's width it takes", "options": [{"id": "half", "name": "Half the width"}, {"id": "wide", "name": "The whole width"}], "default": "half"},
+    {"id": "rank", "name": "Position", "type": "rank", "description": "Its place on its board, set only by moving it", "scope": "board"}
+  ],
+  "indexes": [{"id": "byBoard", "fields": ["board", "rank"]}]
+}

@@ -54,9 +54,9 @@ export function lineColors(mode: string | undefined): readonly string[] {
   return lines[mode === 'dark' ? 'dark' : 'light']
 }
 
-export function lineColor(mode: string | undefined, i: number, count: number): string {
+export function lineColor(mode: string | undefined, i: number): string {
   const all = lineColors(mode)
-  return count <= all.length || i < all.length - 1 ? all[Math.min(i, all.length - 1)] : lookOf(mode).quiet
+  return all[i] ?? lookOf(mode).quiet
 }
 
 // The outline of a box whose top left and bottom right corners are cut,

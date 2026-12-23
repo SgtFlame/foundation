@@ -49,7 +49,7 @@ func (d *Demo) Times() []time.Time {
 	for t := now.Add(-8 * 24 * time.Hour); !t.After(now); {
 		out = append(out, t)
 		switch left := now.Sub(t); {
-		case left > 26*time.Hour:
+		case left > 50*time.Hour: // a day and the one before it closely
 			t = t.Add(5 * time.Minute)
 		case left > 3*time.Hour:
 			t = t.Add(time.Minute)

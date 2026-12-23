@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -13,6 +16,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/identity/guest"
+	"github.com/SgtFlame/foundation/backend/features/logs/services/logsservice"
 	"github.com/SgtFlame/foundation/backend/features/maintenance"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/alerts"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
@@ -33,18 +37,7 @@ func init() {
 				return natsmon.QueryDeps{Control: env.Control, Tenants: env.tenantNames}
 			})
 			var known namesRead
-			figures.Contribute(reg, func() figures.Deps {
-				if env == nil {
-					return figures.Deps{}
-				}
-				return figures.Deps{Store: env.Figures, Names: func(ctx context.Context) figures.Names { return known.read(ctx, env) }, Happened: env.happened,
-					Limits: func(ctx context.Context) map[string]float64 {
-						if env.RecordDeps().Projections == nil {
-							return nil
-						}
-						return alerts.Limits(ctx, env.RecordDeps())
-					}}
-			})
+			figures.Contribute(reg, func() figures.Deps { return env.figureDeps(&known) })
 			alerts.Contribute(reg, func() alerts.Deps {
 				if env == nil {
 					return alerts.Deps{}
@@ -54,6 +47,57 @@ func init() {
 			return nil
 		},
 	})
+}
+
+// figureDeps are what reads the deployment's figures, for the monitoring
+// queries and the dashboards' metric widgets alike.
+func (e *Env) figureDeps(known *namesRead) figures.Deps {
+	if e == nil {
+		return figures.Deps{}
+	}
+	return figures.Deps{Store: e.Figures, Names: func(ctx context.Context) figures.Names { return known.read(ctx, e) }, Happened: e.happened,
+		Limits: func(ctx context.Context) map[string]float64 {
+			if e.RecordDeps().Projections == nil {
+				return nil
+			}
+			return alerts.Limits(ctx, e.RecordDeps())
+		}, LogStats: e.logStats}
+}
+
+// logStats asks the logs as whoever asks may read them. Of several figures
+// in one query, each line is told apart by which it is.
+func (e *Env) logStats(args foundation.ServiceArgs, query string, w figures.Window) ([]figures.Series, error) {
+	if e.LogReader == nil {
+		return nil, &figures.Problem{Message: "Logs are not kept here."}
+	}
+	got := e.LogReader().StatsRange(logsservice.StatsRangeArgs{ServiceArgs: args, Range: logsservice.Range{Start: w.From, End: w.To}, Query: query, Step: w.Step})
+	if got.Common.Code != http.StatusOK {
+		p := &figures.Problem{Message: got.Common.Message}
+		if q := got.QueryError; q != nil {
+			p.Message = q.Message
+			if q.Offset >= 0 {
+				p.Position = &q.Offset
+			}
+		}
+		return nil, p
+	}
+	several := slices.ContainsFunc(got.Series, func(s logsservice.StatsSeries) bool { return s.Name != got.Series[0].Name })
+	out := make([]figures.Series, 0, len(got.Series))
+	for _, s := range got.Series {
+		one := figures.Series{Labels: s.Fields, Points: make([]figures.Point, len(s.Points))}
+		if several || len(s.Fields) == 0 {
+			one.Labels = maps.Clone(s.Fields)
+			if one.Labels == nil {
+				one.Labels = map[string]string{}
+			}
+			one.Labels["figure"] = s.Name
+		}
+		for i, q := range s.Points {
+			one.Points[i] = q
+		}
+		out = append(out, one)
+	}
+	return out, nil
 }
 
 func (e *Env) logStore() *figures.Store {

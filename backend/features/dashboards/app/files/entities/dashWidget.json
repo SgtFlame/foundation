@@ -58,6 +58,10 @@
         {
           "id": "table",
           "name": "Table"
+        },
+        {
+          "id": "metric",
+          "name": "Metric over time"
         }
       ]
     },
@@ -65,7 +69,7 @@
       "id": "spec",
       "name": "Query",
       "type": "json",
-      "description": "48's query spec: {entity, where?, filter?, groupBy?, bucket?: {unit, zone?}, measures: [{op: count|sum|avg|min|max, field?, as?}], dateField?, ownerField?}, read by records.aggregate as the viewer",
+      "description": "48's query spec: {entity, where?, filter?, groupBy?, bucket?: {unit, zone?}, measures: [{op: count|sum|avg|min|max, field?, as?}], dateField?, ownerField?}, read by records.aggregate as the viewer; or, for a metric widget, {figures: {expr or logs, legend?, unit?, before?, stacked?}}, what the deployment measured",
       "required": true
     },
     {

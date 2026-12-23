@@ -14,11 +14,11 @@ test('only down is red, and the light theme does not glow', () => {
 })
 
 test('lines keep their colours in order, and past the last are grey, never repeated', () => {
-  const seven = Array.from({ length: 7 }, (_, i) => lineColor('dark', i, 7))
+  const seven = Array.from({ length: 7 }, (_, i) => lineColor('dark', i))
   assert.equal(new Set(seven).size, 7)
-  assert.deepEqual(Array.from({ length: 6 }, (_, i) => lineColor('dark', i, 30)), seven.slice(0, 6))
-  assert.equal(lineColor('dark', 6, 30), lookOf('dark').quiet)
-  assert.equal(lineColor('dark', 29, 30), lookOf('dark').quiet)
+  assert.deepEqual(Array.from({ length: 7 }, (_, i) => lineColor('dark', i)), seven)
+  assert.equal(lineColor('dark', 7), lookOf('dark').quiet)
+  assert.equal(lineColor('dark', 29), lookOf('dark').quiet)
 })
 
 test('an outline is open for its title and closed without room for one', () => {

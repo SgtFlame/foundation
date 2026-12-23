@@ -5,6 +5,7 @@ import (
 	dashboardsmode "github.com/SgtFlame/foundation/backend/features/dashboards/mode"
 	dashboardsnodes "github.com/SgtFlame/foundation/backend/features/dashboards/nodes"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 )
 
@@ -16,13 +17,14 @@ func init() {
 	Register(Feature{
 		Name: "dashboards",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
+			var known namesRead
 			// Render chart (forge 48b-1a) draws PNGs in a child of this program
-			dashboardsnodes.Contribute(reg, func() recordsdata.Deps { return env.RecordDeps() }, func() chart.Renderer {
+			dashboardsnodes.Contribute(reg, func() recordsdata.Deps { return env.RecordDeps() }, dashboardsnodes.WithRender(func() chart.Renderer {
 				if exe := env.Executable(); exe != "" {
 					return chart.Child(exe)
 				}
 				return nil
-			})
+			}), dashboardsnodes.WithFigures(func() figures.Deps { return env.figureDeps(&known) })) // metric widgets (forge 72c-2)
 			// the 📊 Report Builder chat mode (forge 48b-2a)
 			dashboardsmode.Contribute(reg)
 			return nil

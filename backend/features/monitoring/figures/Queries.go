@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live"
 )
@@ -37,6 +38,10 @@ type Deps struct {
 	// Limits gives the built-in alert rules' limits by name, as they stand
 	// (forge 72d-1).
 	Limits func(ctx context.Context) map[string]float64
+	// LogStats reads a LogsQL query ending in stats over a window, as
+	// whoever asks may read logs (forge 72c-2); a query that cannot be read
+	// is a *Problem.
+	LogStats func(args features.ServiceArgs, query string, w Window) ([]Series, error)
 }
 
 // Names are what people call what a label holds.
@@ -52,7 +57,7 @@ func (n Names) Of(label, value string) string {
 		if s := n.Machines[value]; s != "" {
 			return s
 		}
-	case "tenant":
+	case "tenant", "tenant.id": // as metrics and as logs name it
 		if s := n.Tenants[value]; s != "" {
 			return s
 		}
@@ -95,12 +100,19 @@ type Mark struct {
 	Link  string `json:"link,omitempty"`
 }
 
-// Panel is one chart's question.
+// Panel is one chart's question: of the figures (Expr) or of the logs
+// (Logs, a LogsQL query ending in stats).
 type Panel struct {
 	Key    string `json:"key"`
 	Expr   string `json:"expr"`
+	Logs   string `json:"logs"`
 	Legend string `json:"legend"`
+	// Before also reads the same stretch a day or a week earlier.
+	Before string `json:"before"`
 }
+
+// befores are how much earlier a panel may be compared with.
+var befores = map[string]time.Duration{"1d": 24 * time.Hour, "1w": 7 * 24 * time.Hour}
 
 // RangeParams are monitoring.range's.
 type RangeParams struct {
@@ -118,8 +130,15 @@ type Line struct {
 
 // Drawn is a panel's answer.
 type Drawn struct {
-	Series  []Line   `json:"series"`
+	Series []Line `json:"series"`
+	// Before are the same lines (by key) a day or a week earlier, moved to
+	// the times they are compared with.
+	Before  []Line   `json:"before,omitempty"`
 	Problem *Problem `json:"problem,omitempty"`
+	// Expr and Legend are what was asked, with what the page is about in
+	// place, for opening it in the Explorer.
+	Expr   string `json:"expr,omitempty"`
+	Legend string `json:"legend,omitempty"`
 }
 
 // RangeResult is monitoring.range's.
@@ -148,10 +167,10 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: RangeQuery, Source: "monitoring"},
 		Title:      "Figures over time",
-		Description: "What the deployment measured over a window, for charts: panels [{key, expr, legend}], each a MetricsQL expression over the metrics that forge metrics list names, in which $every is the stretch to take a rate over, $range the whole window and any other $name a value of vars. " +
-			"legend names a line from its labels, such as {machine} {type}. Gives {from, to, step (Unix seconds), live, away, panels: {<key>: {series: [{key, label, points: [[time, value]]}], problem: {message, position}}}, marks: [{at, kind (start, run, alert), label, link}], limits: {<a built-in alert rule>: where it alerts}}, again as figures come in. " +
+		Description: "What the deployment measured over a window, for charts: panels [{key, expr, legend, logs, before}], each a MetricsQL expression over the metrics that monitoring.metrics names, in which $every is the stretch to take a rate over, $range the whole window and any other $name a value of vars. " +
+			"legend names a line from its labels, such as {machine} {type}. logs, in place of expr, is a LogsQL query ending in stats, read once per step as the caller may read logs. before (1d or 1w) gives the same stretch a day or a week earlier as well. Gives {from, to, step (Unix seconds), live, away, panels: {<key>: {series: [{key, label, points: [[time, value]]}], before: [the same lines earlier, moved to these times], problem: {message, position}, expr and legend: what was asked, vars in place}}, marks: [{at, kind (start, run, alert), label, link}], limits: {<a built-in alert rule>: where it alerts}}, again as figures come in. " +
 			"At most 24 panels, 500 lines each and 1,000 points a line. Root tenant only.",
-		Params:   json.RawMessage(`{"type":"object","properties":{"panels":{"type":"array","description":"The charts' questions","items":{"type":"object","properties":{"key":{"type":"string","description":"What the answer is found under"},"expr":{"type":"string","description":"A MetricsQL expression"},"legend":{"type":"string","description":"A line's name, with its labels as {label}; every label's value when left out"}},"required":["key","expr"]}},` + rng + `,` + vars + `},"required":["panels"]}`),
+		Params:   json.RawMessage(`{"type":"object","properties":{"panels":{"type":"array","description":"The charts' questions","items":{"type":"object","properties":{"key":{"type":"string","description":"What the answer is found under"},"expr":{"type":"string","description":"A MetricsQL expression"},"logs":{"type":"string","description":"In place of expr: a LogsQL query ending in stats, such as level:error | stats by (app) count() errors"},"legend":{"type":"string","description":"A line's name, with its labels as {label}; every label's value when left out"},"before":{"type":"string","enum":["","1d","1w"],"description":"Also the same stretch this much earlier"}},"required":["key"]}},` + rng + `,` + vars + `},"required":["panels"]}`),
 		Examples: []json.RawMessage{json.RawMessage(`{"panels":[{"key":"cpu","expr":"sum(rate(axiom_machine_cpu_seconds_total{type!=\"idle\",machine=~\"$machine\"}[$every])) by (machine)","legend":"{machine}"}],"range":"1d"}`)},
 		Action:   "infra.read", // on the principal's tenant, which the infra type pins to the root tenant
 		Run:      func(f live.Feed) error { return runRange(f, deps()) },
@@ -177,6 +196,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Action:   "infra.read",
 		Run:      func(f live.Feed) error { return runHealth(f, deps()) },
 	})
+	contributeCatalog(reg, deps)
 }
 
 // each sends what read gives, and again after every tick in which it
@@ -244,31 +264,59 @@ func runRange(f live.Feed, d Deps) error {
 		return away || w.Live && !w.To.Equal(at)
 	}, func(ctx context.Context, now time.Time) (any, error) {
 		w, _ := WindowOf(p.Range, now)
-		r := d.over(ctx, p, w)
+		args := f.Args()
+		args.Ctx = ctx
+		r := d.Over(ctx, args, p, w)
 		at, away = w.To, r.Away != ""
 		return r, nil
 	})
 }
 
-func (d Deps) over(ctx context.Context, p RangeParams, w Window) RangeResult {
+// Over reads panels over a window, once: what monitoring.range sends, for
+// whoever has checked that the reader may see figures.
+func (d Deps) Over(ctx context.Context, args features.ServiceArgs, p RangeParams, w Window) RangeResult {
 	r := RangeResult{From: w.From.Unix(), To: w.To.Unix(), Step: int64(w.Step.Seconds()), Live: w.Live, Panels: map[string]Drawn{}, Marks: []Mark{}, Limits: d.limits(ctx)}
 	for _, one := range p.Panels { // every panel is there, drawn or not
-		r.Panels[one.Key] = Drawn{Series: []Line{}}
+		r.Panels[one.Key] = Drawn{Series: []Line{}, Expr: Plain(one.Expr, p.Vars), Legend: one.Legend}
 	}
-	if !d.Store.Configured() {
+	if !d.Store.Configured() && (len(p.Panels) == 0 || slices.ContainsFunc(p.Panels, func(one Panel) bool { return one.Logs == "" })) {
 		r.Away = noStore
 		return r
 	}
 	names := d.names(ctx)
+	read := func(one Panel, w Window) ([]Series, error) {
+		if one.Logs == "" {
+			return d.Store.Range(ctx, Fill(one.Expr, w, p.Vars), w.From, w.To, w.Step)
+		}
+		if d.LogStats == nil {
+			return nil, &Problem{Message: "Logs are not kept here."}
+		}
+		return d.LogStats(args, one.Logs, w)
+	}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, one := range p.Panels {
 		wg.Go(func() {
-			got, err := d.Store.Range(ctx, Fill(one.Expr, w, p.Vars), w.From, w.To, w.Step)
+			got, err := read(one, w)
+			drawn := Drawn{Series: linesOf(got, one.Legend, names), Expr: Plain(one.Expr, p.Vars), Legend: one.Legend}
+			var wrong *Problem
+			back := befores[one.Before]
+			if one.Before != "" && back == 0 && err == nil {
+				err = &Problem{Message: fmt.Sprintf("before is 1d or 1w, not %q", one.Before)}
+			}
+			if back > 0 && err == nil {
+				var old []Series
+				old, err = read(one, Window{From: w.From.Add(-back), To: w.To.Add(-back), Step: w.Step})
+				for _, s := range old {
+					later := Series{Labels: s.Labels, Points: make([]Point, len(s.Points))}
+					for i, q := range s.Points { // what was read is shared: move a copy
+						later.Points[i] = Point{q[0] + back.Seconds(), q[1]}
+					}
+					drawn.Before = append(drawn.Before, linesOf([]Series{later}, one.Legend, names)...)
+				}
+			}
 			mu.Lock()
 			defer mu.Unlock()
-			drawn := Drawn{Series: linesOf(got, one.Legend, names)}
-			var wrong *Problem
 			switch {
 			case errors.As(err, &wrong):
 				drawn.Problem = wrong
@@ -288,7 +336,7 @@ func (d Deps) over(ctx context.Context, p RangeParams, w Window) RangeResult {
 	return r
 }
 
-var place = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_]*)\}`)
+var place = regexp.MustCompile(`\{([A-Za-z_][A-Za-z0-9_.]*)\}`)
 
 // linesOf names series from their labels and puts them in the order of
 // their names, so a line keeps its colour as others come and go.
@@ -336,8 +384,11 @@ func short(v float64) float64 {
 // marks are the servers' starts, infrastructure runs and urgent alerts of a window.
 func (d Deps) marks(ctx context.Context, w Window) []Mark {
 	out := []Mark{}
-	got, _ := d.Store.Range(ctx, `max(axiom_process_start_seconds) by (instance)`, w.From, w.To, w.Step)
-	releases, _ := d.Store.Range(ctx, `max(axiom_process_info) by (instance, version)`, w.From, w.To, w.Step)
+	var got, releases []Series
+	if d.Store.Configured() {
+		got, _ = d.Store.Range(ctx, `max(axiom_process_start_seconds) by (instance)`, w.From, w.To, w.Step)
+		releases, _ = d.Store.Range(ctx, `max(axiom_process_info) by (instance, version)`, w.From, w.To, w.Step)
+	}
 	for _, s := range got {
 		seen := int64(0)
 		for _, p := range s.Points {

@@ -7,6 +7,9 @@ import NotificationsPausedIcon from '@mui/icons-material/NotificationsPaused'
 import PreviewIcon from '@mui/icons-material/Preview'
 import RestoreIcon from '@mui/icons-material/Restore'
 import ShowChartIcon from '@mui/icons-material/ShowChart'
+// The Explorer (forge 72c-2)
+import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd'
+import FilterListIcon from '@mui/icons-material/FilterList'
 import CircleIcon from '@mui/icons-material/Circle'
 import LinkOffIcon from '@mui/icons-material/LinkOff'
 // A post in the CRM (forge 68n-2)
@@ -419,6 +422,8 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   memory: MemoryIcon,
   monitor_heart: MonitorHeartIcon,
   query_stats: QueryStatsIcon,
+  bookmark_add: BookmarkAddIcon,
+  filter_list: FilterListIcon,
   speed: SpeedIcon,
   storage: StorageIcon,
   zoom_out: ZoomOutIcon,

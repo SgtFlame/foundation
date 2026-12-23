@@ -90,6 +90,8 @@ func Refusal(action string) string {
 		return "You may not see this here"
 	case "record.create", "record.update", "record.delete":
 		return "You may not do that here"
+	case "logs.read":
+		return "You may not read the logs here"
 	}
 	return fmt.Sprintf("You may not %s here", action)
 }

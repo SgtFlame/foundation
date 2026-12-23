@@ -47,6 +47,10 @@ func (p *Proxy) Hits(args logsservice.HitsArgs) logsservice.HitsResponse {
 	return services.Call[logsservice.HitsResponse](p.C, Service, "Hits", args)
 }
 
+func (p *Proxy) StatsRange(args logsservice.StatsRangeArgs) logsservice.StatsRangeResponse {
+	return services.Call[logsservice.StatsRangeResponse](p.C, Service, "StatsRange", args)
+}
+
 func (p *Proxy) FieldNames(args logsservice.FieldNamesArgs) logsservice.FieldNamesResponse {
 	return services.Call[logsservice.FieldNamesResponse](p.C, Service, "FieldNames", args)
 }

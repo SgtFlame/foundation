@@ -36,6 +36,8 @@ func fakeVictoria(t *testing.T) (*httptest.Server, *[]url.Values, *[]string) {
 				return
 			}
 			_, _ = io.WriteString(w, `{"_time":"2026-10-23T08:00:00Z","_msg":"older"}`+"\n"+`{"_time":"2026-10-23T09:00:00Z","_msg":"newer"}`+"\n"+`{"_time":"2026-10-23T07:00:00Z","_msg":"oldest"}`+"\n")
+		case "/select/logsql/stats_query_range":
+			_, _ = io.WriteString(w, `{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"__name__":"errors","app":"mail"},"values":[[1766400000,"3"],[1766400060,"NaN"],[1766400120,"4.5"]]},{"metric":{"__name__":"who","app":"mail"},"values":[[1766400000,"[\"a\"]"]]}]}}`)
 		case "/select/logsql/field_values":
 			_, _ = io.WriteString(w, `{"values":[{"value":"error","hits":3}]}`)
 		}
@@ -87,6 +89,43 @@ func TestQueryParseError(t *testing.T) {
 	}
 	if qe := resp.QueryError; qe == nil || qe.Offset != len("level:error | sortt") || qe.Message != `unexpected pipe name "sortt"` {
 		t.Errorf("query error %+v", resp.QueryError)
+	}
+}
+
+func TestStatsRange(t *testing.T) {
+	srv, calls, _ := fakeVictoria(t)
+	s, _ := newTestService(t, srv.URL)
+	at := time.Unix(1766400000, 0)
+	hour := logsservice.Range{Start: at, End: at.Add(time.Hour)}
+
+	resp := s.StatsRange(logsservice.StatsRangeArgs{ServiceArgs: args(), Range: hour, Query: "level:error | stats by (app) count() errors", Step: time.Minute})
+	if resp.Common.Code != http.StatusOK || len(resp.Series) != 1 { // what is no number is no line
+		t.Fatalf("%d, %+v", resp.Common.Code, resp.Series)
+	}
+	one := resp.Series[0]
+	if one.Name != "errors" || len(one.Fields) != 1 || one.Fields["app"] != "mail" || len(one.Points) != 60 || one.Points[2] != [2]float64{1766400120, 4.5} || one.Points[59] != [2]float64{1766403540, 0} {
+		t.Errorf("series %+v", one)
+	}
+	if got := (*calls)[0].Get("step"); got != "60s" {
+		t.Errorf("step %q", got)
+	}
+	if resp := s.StatsRange(logsservice.StatsRangeArgs{ServiceArgs: args(), Range: hour, Query: "* | stats count() x", Step: time.Second}); resp.Common.ErrorCode != "bad_step" {
+		t.Errorf("3600 points: %d %q", resp.Common.Code, resp.Common.ErrorCode)
+	}
+}
+
+func TestCounts(t *testing.T) {
+	for query, want := range map[string]bool{
+		"level:error | stats by (app) count() errors":      true,
+		"* | stats count() a, count_uniq(user.id) b":       true,
+		"* | stats by (_msg) count() if (level:error) bad": false, // drawn with its gaps, which is only less pretty
+		"* | stats avg(ms) ms":                             false,
+		"* | stats count() a, max(ms) b":                   false,
+		"count()":                                          false,
+	} {
+		if got := counts(query); got != want {
+			t.Errorf("%s: %v", query, got)
+		}
 	}
 }
 
