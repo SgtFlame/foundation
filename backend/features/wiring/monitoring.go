@@ -22,7 +22,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/natsmon"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/steps"
+	"github.com/SgtFlame/foundation/backend/features/monitoring/vitals"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
+	"github.com/SgtFlame/foundation/backend/features/ui"
 )
 
 // Monitoring (forge 72b-1, 72c-1): the monitoring.* queries. serve starts
@@ -46,6 +48,7 @@ func init() {
 				}
 				return steps.Deps{Logs: env.LogReader, Names: func(ctx context.Context) figures.Names { return known.read(ctx, env) }}
 			})
+			vitals.Contribute(reg, vitals.Deps{App: ui.Opened})
 			alerts.Contribute(reg, func() alerts.Deps {
 				if env == nil {
 					return alerts.Deps{}

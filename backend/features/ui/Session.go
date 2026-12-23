@@ -58,6 +58,15 @@ type ErrorFrame struct {
 	ErrorCode string `json:"errorCode,omitempty"`
 }
 
+// DoneFrame ← an event was handled, and what it changed at once is sent
+// (forge 72e-2): a browser timing the click stops waiting for a change
+// soon after.
+type DoneFrame struct {
+	Type    string `json:"type"` // ui.done
+	Session string `json:"session"`
+	Trace   string `json:"trace"` // the event's
+}
+
 // SentFrame tells the browser that a handler of its session sent a command
 // that was accepted (forge 170k-2): a guide waiting for that command sees
 // it here, since the page's handlers, not the browser, send it. Args are
@@ -210,6 +219,7 @@ func Open(args features.ServiceArgs, id string, page Page, params json.RawMessag
 	pages.Done(start, args.Principal.TenantID, "ok", page.App)
 	step.End("ok")
 	openPages.Add(1, page.App)
+	opened.Store(page.appID(), true)
 	screens.Inc(cmp.Or(o.Client.Normal().FormFactor, "unknown"))
 	return s, nil
 }
@@ -409,6 +419,10 @@ func (s *Session) Event(args features.ServiceArgs, handler string, path []string
 	if s.closed {
 		return
 	}
+	trace := logging.TraceFrom(args.Context())
+	if trace != "" {
+		defer func() { s.o.Send(DoneFrame{Type: "ui.done", Session: s.id, Trace: trace}) }()
+	}
 	if s.stale(handler) {
 		return
 	}
@@ -416,7 +430,6 @@ func (s *Session) Event(args features.ServiceArgs, handler string, path []string
 		s.sendTree(true)
 		return
 	}
-	trace := logging.TraceFrom(args.Context())
 	if args.Ctx = s.ctx; trace != "" { // the event's, not the page's
 		args.Ctx = logging.WithContext(s.ctx, logging.FromContext(s.ctx).Trace(trace))
 	}

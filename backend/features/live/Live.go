@@ -421,6 +421,7 @@ func (p Position) Reached(stream string, seq uint64) bool { return p[stream] >= 
 type CallRun struct {
 	features.ServiceArgs // Ctx is cancelled by the client's cancel frame
 	Args                 json.RawMessage
+	Connection           string // the live connection it came over
 	// Emit sends one event of the call's stream.
 	Emit func(event string, data any)
 }

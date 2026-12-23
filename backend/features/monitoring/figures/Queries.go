@@ -64,6 +64,10 @@ func (n Names) Of(label, value string) string {
 		if value == "0" {
 			return "No one tenant"
 		}
+	case "app": // what is in no app (forge 72e-2)
+		if s := shells[value]; s != "" {
+			return s
+		}
 	case "type", "outcome", "operation", "state":
 		if s := words[value]; s != "" {
 			return s
@@ -83,7 +87,10 @@ var words = map[string]string{
 	"io": "Disks", "cpu": "Processors",
 	"cpu_some": "For a processor", "io_some": "For the disks", "io_full": "All of them for the disks",
 	"memory_some": "For memory", "memory_full": "All of them for memory", "ok": "Went well", "error": "Failed",
+	"start": "Starting", "roundtrip": "To the server and back", "return": "Back after a break", "blocked": "Blocked pages", "break": "Lost connections",
 }
+
+var shells = map[string]string{"workbench": "The workbench", "guest": "The guest client"}
 
 func (d Deps) names(ctx context.Context) Names {
 	if d.Names == nil {

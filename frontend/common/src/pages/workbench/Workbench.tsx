@@ -9,6 +9,7 @@ import { onOpenTrace } from '../../editors/trace/openTrace.ts'
 import { fromSearch } from '../../editors/logs/view.ts'
 import { live } from '../../live/index.ts'
 import { log } from '../../logging/Logger.ts'
+import { usable } from '../../logging/vitals.ts'
 import WorkbenchContextProvider from '../../workbench/context/WorkbenchContextProvider.tsx'
 import { workbenchContext } from '../../workbench/context/WorkbenchContextStore.ts'
 import { startActivityFocus } from '../../workbench/context/activityFocus.ts'
@@ -285,6 +286,10 @@ function Workbench() {
   }, [registry])
   // The focused tab's subject, for the person's recent activity (forge 15c)
   useEffect(() => startActivityFocus(), [])
+  // The person's layout is there: the workbench can be used (forge 72e-2)
+  useEffect(() => {
+    if (loaded) usable()
+  }, [loaded])
   // An app uninstalled, or an editor kind an upgrade removed: its tabs close
   useEffect(
     () =>

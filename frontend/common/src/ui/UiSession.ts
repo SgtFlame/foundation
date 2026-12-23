@@ -8,6 +8,7 @@
 import { live, newId } from '../live/LiveConnection.ts'
 import { newTraceId } from '../services/http/trace.ts'
 import { log } from '../logging/index.ts'
+import { ClickWatch } from '../logging/vitals.ts'
 import { formFactor as windowFormFactor, onFormFactor } from './formFactor.ts'
 import type { FormFactor } from './formFactorRule.ts'
 import { applyPatch, type UiAction, type UiNode, type UiOn, type UiPatch, type UiSubject } from './types.ts'
@@ -68,6 +69,8 @@ export class UiSession {
   // Events sent while the connection was down or before the session was
   // open, sent once it has (re)opened
   private queued: Record<string, unknown>[] = []
+  // How long a click waits for the change it makes (forge 72e-2)
+  private readonly clicks: ClickWatch
   // The form factor the page is drawn for (forge 87a-1): the window's,
   // unless the session was opened for one (a phone preview)
   private formFactor: FormFactor
@@ -80,6 +83,7 @@ export class UiSession {
     this.id = id
     this.page = page
     this.params = params
+    this.clicks = new ClickWatch(page.split('/')[0])
     this.tenant = opts.tenant
     this.formFactor = opts.formFactor ?? windowFormFactor()
     if (!opts.formFactor) {
@@ -104,6 +108,7 @@ export class UiSession {
           status: 'open',
           error: undefined,
         })
+        this.clicks.drew()
         const queued = this.queued
         this.queued = []
         for (const frame of queued) live.send({ ...frame, type: 'ui.event', rev: this.state.rev })
@@ -115,6 +120,7 @@ export class UiSession {
         // A page whose heading follows its data sends a new title and subject
         const heading = f.title || f.subject ? { title: (f.title as string) || this.state.title, subject: (f.subject as UiSubject) ?? this.state.subject } : {}
         this.set({ ...this.state, ...heading, tree, rev: Number(f.rev) })
+        this.clicks.drew()
         const actions = f.actions as UiAction[] | undefined
         if (actions?.length) this.onActions?.(actions)
       }),
@@ -127,6 +133,10 @@ export class UiSession {
           return
         }
         this.set({ ...this.state, error, status: this.state.tree ? this.state.status : 'closed' })
+        this.clicks.drew()
+      }),
+      live.on('ui.done', (f) => {
+        if (f.session === this.id) this.clicks.done(f.trace)
       }),
       live.onReopen(() => this.open()),
     )
@@ -186,7 +196,10 @@ export class UiSession {
       else if (v === 'event') payload[k] = data
       else payload[k] = v
     }
-    const frame = { type: 'ui.event', session: this.id, handler: on.handler, path, payload, rev: this.state.rev, trace: newTraceId() }
+    const trace = newTraceId()
+    const frame = { type: 'ui.event', session: this.id, handler: on.handler, path, payload, rev: this.state.rev, trace }
+    // a list asking for more rows is not what was clicked
+    if (!on.handler.startsWith('window:')) this.clicks.made(trace)
     // Before its tree has come the server may not know the session: a deep
     // link's route would be lost (forge 72d-1)
     if (!this.state.tree || !live.send(frame)) this.queued.push(frame)
