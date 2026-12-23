@@ -691,7 +691,47 @@ People who may (`space.manageFeedback`, moderators and owners) make a Tasks task
 - **Kept in step** by the follower `nexus_feedback` of each tenant's `taskItem` events, shared by every process, waiting while work is held after a restore. The status is the task's status's category; an archived, dismissed or deleted task is `closed`. Each reading carries the task's version, so an older one arriving late changes nothing.
 - **Telling the author**: the trigger `onFeedbackDone` notifies once, *Done: <subject>*, keyed `nexus:<message>:feedback:done` in the space's scope. A task opened again and finished again tells nobody twice; `closed` tells nobody; an author from a bridge has no account.
 - **Guests** see the status and are offered nothing, moderators among them too: they have no tenant of their own to put work in.
-- **Another kind of work** (a CRM note, a support ticket) is another `itemEntity` on the same `nexusFeedback`, with its own follower, never a second field on the message.
+- **Another kind of work** (a support ticket) is another `itemEntity` on the same `nexusFeedback`, with its own follower, never a second field on the message.
 - **Not covered**: renaming a status's category or a project's key reaches the posts only when the task next changes.
 
 Tested by `TestFeedbackTask`, `TestFeedbackAccess`, `TestFeedbackStatus` (two processes), `TestFeedbackRetry` and `TestFeedbackBoard`.
+
+## Changed in forge 68n-2: a post in the CRM
+
+The same people log a message, post or topic as a note on its author's contact in their own tenant's CRM, when their role there may add contacts and activities. **Where**: `features/nexus/feedback/crm.go`, `src/feedback/CrmPanel.tsx`.
+
+| Live call (`{tenant?, message, …}`) | Does |
+|---|---|
+| `nexus.feedback.crmLook` | The author's name and email, the contacts with that email whatever its case, each with its company and open deals and whether the caller may log on it, the post's first 500 characters, and the note when there is one. `crm: false` when the caller's tenant has no CRM |
+| `nexus.feedback.addToCrm {contact?, deal?, note?, name?}` | Logs the note as the caller, on the contact given or the one with the author's email, and makes that contact when there is none |
+
+- **The email is read only past both checks**: `space.manageFeedback` in the post's space, then `record.read` and `record.create` on contacts and `record.create` on activities in the caller's own tenant. It is the email of the author's account (`identity.UserEmail`), or of the person an outside author's account is linked to; an author with neither is `no_email`.
+- **The note** is a `crmActivity` of type *note*, done, at the post's time: the post's subject, its first words as plain text in a quote, the caller's words, and the post's link as `source`. Its id is `fb<post's tenant>-<message>`, so one post is one note however often it is pressed; a deleted note may be made again.
+- **An unknown author** becomes a contact only with the note, only on a press, owned by the caller, with the source *Feedback in <space>* and **no consent to marketing**. Its id is made from the author's account, so two presses at once make one contact.
+- **Whose contact**: a colleague's contact the caller may not change is shown as theirs and refused, and no second contact is made beside it. Several with one address: the caller chooses (`several_contacts`).
+- **The space learns nothing**: no `nexusFeedback` is written and the message is not changed, since a record in the space's tenant would tell its other moderators whose CRM the author is in. *In CRM* is read from the note itself, in the reader's own tenant.
+- **Guests** are refused, moderators among them too.
+
+Tested by `TestFeedbackCRM` and `TestFeedbackCRMAccess`.
+
+## Changed in forge 68n-3: a triage agent
+
+A space's **triage agent** reads each new forum topic once and proposes a task for it, saying which earlier reports it repeats. It makes nothing: a person accepts, in the panel of 68n-1 filled in, or dismisses. **Where**: `features/nexus/feedback/triage.go`, `src/feedback/TriagePart.tsx`, the graphs `nexus-onFeedbackTopic`, `nexus-triageRun` and `nexus-feedbackTriage`.
+
+| Live call (`{tenant?, message, …}`) | Does |
+|---|---|
+| `nexus.feedback.look` | Also gives `triage` (`{on, tags, instructions, mayChange}`) and `proposal` |
+| `nexus.feedback.check` | Has the agent read the message again, one older than the agent too, and waits for its answer, a minute at most (`still_checking`) |
+| `nexus.feedback.dismiss` | Dismisses the proposal |
+| `nexus.feedback.setTriage {on, tags?, instructions?}` | Turns the agent on or off and sets what it reads and should know. Needs `space.manageRoles`, which the space's owner holds |
+| `nexus.feedback.makeTask {…, summary?, also?}` | `summary` becomes the task's description, `also` links up to three other posts to the same task |
+
+- **The agent** is one `nexusAgent` per space with `triageSpace`, made the first time it is turned on. It is in no channel, holds no role, answers no mention and is offered no tools. Only the app writes one: an agent with `triageSpace` cannot be made, changed or deleted by a person's own command.
+- **What starts it**: a forum topic made with one of its tags (*bug* and *idea* unless set; `bugs` and `ideas` count too), or given one later, in a channel everyone of the space is in. Topics agents write, and those that are a task already, are left alone. The job is keyed by the topic, so a topic is read once whatever is delivered twice.
+- **What it is given**: the post; the titles, kinds and statuses of the space's own feedback board (`nexusFeedbackItem`, up to 400, done tasks too); up to 20 earlier posts that look like it, from channels everyone of the space is in, or its own channel. Nothing of anybody's Tasks or CRM: a stranger's post is part of its prompt, and it can give away only what it was given.
+- **What it may say**: `nexus-feedbackTriage`, an editable prompt, gives a title, a kind, a priority, a summary, and at most three duplicates by a ref (`T1`, `P2`). The graph around it drops refs it was not given, and looks the rest up itself, so names and statuses are never the model's. A post that became a task is named by that task.
+- **`nexusTriage`** (id the message's) keeps it: `checking`, `proposed`, `accepted` or `dismissed`. It is read only by those whose role in the space holds `space.manageFeedback`, by its row rule. Making or linking a task from the post accepts it.
+- **In the panel** a duplicate that is an open task of the reader's own is linked by one press, a done one is said to be done, one in another member's Tasks is only named, and a topic that is the same and has no task is linked to the new task too, unless unticked.
+- **A model that fails** is tried again by the job; without a model key the job ends dead in *Jobs* and the topic has no proposal. Each reading is one model call, counted in Usage as `nexus-triage`.
+
+Tested by `TestFeedbackTriage` and `TestFeedbackTriageAccess`; the prompt by forge's `TestFeedbackTriagePrompt`.

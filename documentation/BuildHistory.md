@@ -2396,3 +2396,17 @@ Built 2026-12-22 (`documentation/Monitoring.md` › *Built in forge 72d-1*). `fe
 ### Forge 60b: lists that open on a click, and teams' people as a relation (2026-12-22)
 
 `mui.virtualList` with nothing to select opens a row on a click, and `oneLine` text in such a row no longer takes it ([ServerUI.md](../ServerUI.md) › *Changed in forge 60b*). `supTeam.members` is a relation to users ([Support.md](../Support.md)). A new primitive drawn in rows that has a press of its own asks `useInPressedRow()` whether it may.
+
+### Forge 68n-2: a post in the CRM
+
+Built 2026-12-22 (`documentation/Nexus.md` › *Changed in forge 68n-2*). `features/nexus/feedback/crm.go`: the live calls `nexus.feedback.crmLook` and `addToCrm`, which log a post as a note on its author's contact in the caller's own tenant, found by the email of the author's account, and make the contact on a press when there is none. The primitive `feedback.crm` and its panel in the workbench. Nothing is written in the space's tenant. Forge holds the pages.
+
+### Forge 60c: a ticket's messages outside (2026-12-22)
+
+The `support` app keeps each message that came in or went out as a `supDelivery` ([Support.md](../Support.md) › *Changed in forge 60c*), made in the ticket's own commit under a key from outside, so nothing is taken in twice. A later channel (a chat bridge, the portal) sends `support.ticket.receive` and `support.delivery.set` as its own app and never writes tickets itself. *Reply text* (`text.reply`) takes the quoted history off a plain text message, and `record.fieldValue` shows a list of files as links.
+
+### Forge 68n-3: a triage agent for feedback
+
+Built 2026-12-22 (`documentation/Nexus.md` › *Changed in forge 68n-3*). `features/nexus/feedback/triage.go`: the live calls `nexus.feedback.check`, `dismiss` and `setTriage`; `makeTask` takes a summary and other posts. The entity type `nexusTriage`, the commands `triage.*`, the trigger `onFeedbackTopic`, the job `nexus-triageRun` and the editable prompt `nexus-feedbackTriage`. The primitive `feedback.triage` and the panel's parts. An agent kept by the app with a field of its own (`triageSpace`) is guarded by its access rules, so people cannot take it over. Forge holds the pages.
+
+A press of *Add to CRM* at the same moment as another could make the author's contact twice, or be told that several contacts had the address, when the first contact appeared between two looks (found by the 68n-2 test under load, fixed with 68n-3): the contact's own id, made from the author's account, now settles it.

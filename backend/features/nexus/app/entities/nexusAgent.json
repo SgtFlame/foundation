@@ -17,11 +17,14 @@
     {"id": "listens", "name": "Listens", "type": "bool", "default": false, "description": "It reads every message people write in its channels, not only those that mention it (forge 26j-3e): after a quiet moment it reads the latest messages and posts only when its instructions give it something to do, such as a scribe keeping a board in step with the channel"},
     {"id": "listenSeconds", "name": "Listen wait", "type": "number", "description": "How many seconds a listening agent waits after a message before it reads the channel, so a burst of messages is one run; 60 when empty"},
     {"id": "person", "name": "Person", "type": "text", "description": "Whose personal agent it is: their user id, the only one a person may set (forge 26j-3b); a Nexus administrator may make one for a guest, who cannot (forge 26j-4b)"},
-    {"id": "autonomy", "name": "Autonomy", "type": "enum", "options": [{"id": "post", "name": "Posts its replies"}, {"id": "propose", "name": "Proposes its replies"}], "default": "post", "description": "Whether its reply is posted at once, or proposed in the thread for a member of the channel to approve or dismiss first (forge 26j-2)"}
+    {"id": "autonomy", "name": "Autonomy", "type": "enum", "options": [{"id": "post", "name": "Posts its replies"}, {"id": "propose", "name": "Proposes its replies"}], "default": "post", "description": "Whether its reply is posted at once, or proposed in the thread for a member of the channel to approve or dismiss first (forge 26j-2)"},
+    {"id": "triageSpace", "name": "Triages", "type": "text", "description": "The space whose new topics it reads (forge 68n-3): it proposes a task for each and says what it repeats. Set only by the app, for the space's owner; it is in no channel, holds no role and answers no mention"},
+    {"id": "triageTags", "name": "Topics it reads", "type": "tags", "description": "With Triages: the tags of the topics it reads, bug and idea unless its space says others"}
   ],
+  "indexes": [{"id": "by_triage", "fields": ["triageSpace"]}],
   "access": {
-    "create": "principal.kind != 'user' || !(record.personal ?? false) || string(record.person ?? '') == principal.user || principal.owner || principal.hasRole('admin', 'tenant')",
-    "update": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user && (!(record.personal ?? false) || string(record.person ?? '') == principal.user))",
-    "delete": "principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user)"
+    "create": "(principal.kind != 'user' || !(record.personal ?? false) || string(record.person ?? '') == principal.user || principal.owner || principal.hasRole('admin', 'tenant')) && (principal.kind != 'user' || string(record.triageSpace ?? '') == '')",
+    "update": "(principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user && (!(record.personal ?? false) || string(record.person ?? '') == principal.user))) && (principal.kind != 'user' || string(record.triageSpace ?? '') == '')",
+    "delete": "(principal.kind == 'app' || (principal.kind == 'user' && string(record._createdBy ?? '') == principal.user)) && (principal.kind != 'user' || string(record.triageSpace ?? '') == '')"
   }
 }

@@ -7,6 +7,7 @@
     "supTicket",
     "supEntry",
     "supTeam",
+    "supDelivery",
     "crmContact",
     "crmCompany"
   ],
@@ -16,7 +17,7 @@
       "graph": "cmd-support-ticket-open",
       "action": "entity:supTicket.create",
       "title": "Open a ticket",
-      "description": "Opens a ticket at the target id with the customer's first message: args {body, subject?, name?, email?, contact?, company?, channel?, priority?, assignee?, team?, tags?, follows?, source?}. It needs who asked: a name, an email address or a CRM contact, whose name and address fill what is not given. Without a subject it takes the message's first line. It is new, or open when it has an assignee."
+      "description": "Opens a ticket at the target id with the customer's first message: args {body, subject?, name?, email?, contact?, company?, channel?, priority?, assignee?, team?, tags?, follows?, source?, files?, delivery?}. It needs who asked: a name, an email address or a CRM contact, whose name and address fill what is not given. Without a subject it takes the message's first line. It is new, or open when it has an assignee."
     },
     {
       "type": "ticket.update",
@@ -30,14 +31,14 @@
       "graph": "cmd-support-ticket-reply",
       "action": "entity:supTicket.update",
       "title": "Reply on a ticket",
-      "description": "Writes the team's reply to the customer on the target ticket, as the person sending it: args {body, status?, seen?, force?}. The ticket then waits on the customer (status pending) unless another status is given (open, hold or solved), and the person takes a ticket nobody has. Given seen, how many messages the writer had read, it is refused with newer_message when another has come since, so nobody answers twice; force sends it anyway. People only: an agent leaves a note."
+      "description": "Writes the team's reply to the customer on the target ticket, as the person sending it: args {body, status?, seen?, force?}. The ticket then waits on the customer (status pending) unless another status is given (open, hold or solved), and the person takes a ticket nobody has. Given seen, how many messages the writer had read, it is refused with newer_message when another has come since, so nobody answers twice; force sends it anyway. People only: an agent leaves a note. An app may record a reply a person sent elsewhere: by (their user id) or author (a name), and delivery."
     },
     {
       "type": "ticket.receive",
       "graph": "cmd-support-ticket-receive",
       "action": "entity:supTicket.update",
       "title": "Add a customer's message",
-      "description": "Adds what the customer wrote next to the target ticket: args {body, name?, email?}, the ticket's requester when neither is given. A ticket waiting on the customer, on hold or solved opens again. A closed one refuses it with ticket_closed: open a new ticket that follows it."
+      "description": "Adds what the customer wrote next to the target ticket: args {body, name?, email?, files?, delivery?}, the ticket's requester when neither is given. A ticket waiting on the customer, on hold or solved opens again. A closed one refuses it with ticket_closed: open a new ticket that follows it."
     },
     {
       "type": "ticket.note",
@@ -45,6 +46,20 @@
       "action": "entity:supTicket.read",
       "title": "Leave an internal note",
       "description": "Leaves a note on the target ticket that only the team sees, never the customer: args {body, mentions?}, mentions the user ids of the people it names, who are told. Whoever may read a ticket may leave one."
+    },
+    {
+      "type": "delivery.set",
+      "graph": "cmd-support-delivery-set",
+      "action": "entity:supDelivery.update",
+      "title": "Say how a reply is getting on",
+      "description": "For the app that carries a ticket's replies outside, and no one else: keeps the state of the reply the target out-<entry> names: args {ticket (the first time), status (sending, sent or failed), error?, channel?, thread?, ref?, address?, to?, cc?}. A reply that was sent stays sent."
+    },
+    {
+      "type": "delivery.retry",
+      "graph": "cmd-support-delivery-retry",
+      "action": "entity:supDelivery.update",
+      "title": "Send a reply again",
+      "description": "Has a ticket's reply that could not be sent (the target delivery, out-<entry>) sent again, for a person who answers tickets. One that is on its way or was sent is refused."
     }
   ],
   "roles": [
@@ -59,6 +74,9 @@
         "entity:supTicket.update",
         "entity:supEntry.read",
         "entity:supEntry.create",
+        "entity:supDelivery.read",
+        "entity:supDelivery.create",
+        "entity:supDelivery.update",
         "entity:supTeam.*",
         "entity:crmContact.read",
         "entity:crmCompany.read"
@@ -74,6 +92,9 @@
         "entity:supTicket.update",
         "entity:supEntry.read",
         "entity:supEntry.create",
+        "entity:supDelivery.read",
+        "entity:supDelivery.create",
+        "entity:supDelivery.update",
         "entity:supTeam.read",
         "entity:crmContact.read",
         "entity:crmCompany.read"
@@ -88,6 +109,7 @@
         "entity:supTicket.read",
         "entity:supEntry.read",
         "entity:supEntry.create",
+        "entity:supDelivery.read",
         "entity:supTeam.read",
         "entity:crmContact.read",
         "entity:crmCompany.read"
@@ -101,6 +123,8 @@
       "actions": [
         "entity:supTicket.read",
         "entity:supTicket.update",
+        "entity:supEntry.read",
+        "entity:supDelivery.read",
         "entity:crmContact.read",
         "entity:crmContact.create",
         "entity:crmCompany.read"
@@ -118,13 +142,19 @@
       "id": "onAssigned",
       "graph": "support-onAssigned",
       "title": "A ticket was assigned",
-      "description": "Notifies, as the app, the person a ticket is newly assigned to, once per assignment (key support:<ticket>:<change>:assigned), never the person who assigned it themselves."
+      "description": "Notifies, as the app, the person a ticket is newly assigned to, once per assignment (key support:<ticket>:<change>:assigned), never the person who assigned it themselves, nor one who took it by replying, also when an app carried their reply in."
     },
     {
       "id": "onEntry",
       "graph": "support-onEntry",
       "title": "A message or note was added",
       "description": "Notifies, as the app, about a ticket's new entry: the people an internal note mentions, never its author, and the ticket's assignee when the customer writes again. Only people who may read the ticket are told, once each per entry (key support:<entry>)."
+    },
+    {
+      "id": "onDelivery",
+      "graph": "support-onDelivery",
+      "title": "A reply could not be sent",
+      "description": "Notifies, as the app, the person whose reply on a ticket could not be sent, once per try (key support:<delivery>:<tries>:failed)."
     },
     {
       "id": "onClose",

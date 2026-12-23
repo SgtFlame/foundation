@@ -11,10 +11,12 @@ import {
 import LinkOffIcon from '@mui/icons-material/LinkOff'
 import type { EditorRegistry } from '../pages/workbench/EditorRegistry.ts'
 import { useFormFactor } from '../ui/formFactor.ts'
+import { CrmPanel } from './CrmPanel.tsx'
+import { Duplicates, TriageFoot } from './TriagePart.tsx'
 import { openWorkbenchLink } from '../workbench/links.ts'
 import {
   Feedback, holdFeedbackPanel, openFeedback, statusColors, statusLabels, useFeedbackPost,
-  type FeedbackKind, type FeedbackPost, type FeedbackStatus, type FeedbackView,
+  type FeedbackKind, type FeedbackPost, type FeedbackProposal, type FeedbackStatus, type FeedbackView,
 } from './feedback.ts'
 
 const NEW_BOARD = '#new' // no project's id
@@ -24,7 +26,9 @@ const priorities = ['none', 'low', 'medium', 'high', 'urgent']
 export default function FeedbackPanel({ registry }: { registry: EditorRegistry }) {
   useEffect(() => holdFeedbackPanel(), [])
   const post = useFeedbackPost()
-  return post ? <Panel key={`${post.tenant ?? ''}/${post.message}`} post={post} registry={registry} /> : null
+  if (!post) return null
+  const key = `${post.tenant ?? ''}/${post.message}`
+  return post.into === 'crm' ? <CrmPanel key={key} post={post} registry={registry} /> : <Panel key={key} post={post} registry={registry} />
 }
 
 function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistry }) {
@@ -38,7 +42,19 @@ function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistr
   const [project, setProject] = useState('')
   const [asBoard, setAsBoard] = useState(false)
   const [words, setWords] = useState('')
+  const [summary, setSummary] = useState('')
+  const [also, setAlso] = useState<string[]>([])
+  const [checked, setChecked] = useState(false)
   const filled = useRef(false)
+
+  // What the triage agent proposes fills the form (forge 68n-3)
+  const fill = useCallback((p: FeedbackProposal) => {
+    if (p.title) setTitle(p.title)
+    if (p.kind) setKind(p.kind)
+    if (p.priority) setPriority(p.priority)
+    setSummary(p.summary)
+    setAlso(p.duplicates.filter((d) => d.where === 'topic' && d.same).map((d) => d.id))
+  }, [])
 
   const look = useCallback(async (search: string, signal?: AbortSignal) => {
     const v = await Feedback.look(post, search, signal)
@@ -48,7 +64,8 @@ function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistr
     setTitle(v.title)
     setKind(v.kind)
     setProject(v.board?.mayAdd ? v.board.project : v.board ? '' : NEW_BOARD)
-  }, [post])
+    if (v.proposal?.state === 'proposed') fill(v.proposal)
+  }, [post, fill])
 
   // What is typed to find a task is searched once it rests
   useEffect(() => {
@@ -83,13 +100,26 @@ function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistr
     } else if (asBoard && to !== view?.board?.project) {
       await Feedback.board(post, to)
     }
-    await Feedback.makeTask(post, { project: to, title, kind, priority })
+    await Feedback.makeTask(post, { project: to, title, kind, priority, summary, also })
+  })
+  const check = () => run('check', async () => {
+    const p = await Feedback.check(post)
+    fill(p)
+    setChecked(p.duplicates.length === 0)
   })
   const open = (item: string) => {
     void openWorkbenchLink(registry, `workbench:taskItem/${item}`)
     close()
   }
 
+  const openPost = (channel: string, message: string) => {
+    void openWorkbenchLink(registry, `workbench:nexusChannel/${channel}?message=${message}${post.tenant ? `&tenant=${post.tenant}` : ''}`)
+    close()
+  }
+
+  // Look-alikes the agent named already are listed above, with why
+  const named = view?.proposal?.state === 'proposed' ? view.proposal.duplicates.filter((d) => d.where === 'task' && d.mine).map((d) => d.id) : []
+  const alike = (view?.similar ?? []).filter((t) => words || !named.includes(t.id))
   const mine = view?.links.some((l) => l.mine) ?? false
   const others = view?.projects.filter((p) => p.id !== view.board?.project) ?? []
   const mayChoose = project !== '' && project !== NEW_BOARD && project !== view?.board?.project && (!view?.board || view.board.mayChange)
@@ -115,6 +145,10 @@ function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistr
             </Row>
           ))}
           {view && !view.tasks && <Alert severity="info">Install Tasks in your own workspace to make tasks from posts.</Alert>}
+          {view?.proposal && ['proposed', 'accepted'].includes(view.proposal.state) && (
+            <Duplicates proposal={view.proposal} linked={view.links.filter((l) => l.mine).map((l) => l.item)} also={also} setAlso={setAlso} busy={!!busy}
+              onLink={(task) => void run('link', () => Feedback.linkTask(post, task))} onOpenTask={open} onOpenPost={(d) => openPost(d.channel ?? '', d.id)} />
+          )}
           {view?.tasks && !mine && (
             <>
               <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} size="small" fullWidth />
@@ -126,6 +160,9 @@ function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistr
                   {priorities.map((p) => <MenuItem key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</MenuItem>)}
                 </TextField>
               </Stack>
+              {(summary || view.proposal?.summary) && (
+                <TextField label="Description" value={summary} onChange={(e) => setSummary(e.target.value)} size="small" fullWidth multiline />
+              )}
               {view.board && !view.board.mayAdd && (
                 <Alert severity="info">You may not add tasks to {view.board.name}. Ask its admin to add you, or choose another project.</Alert>
               )}
@@ -145,13 +182,17 @@ function Panel({ post, registry }: { post: FeedbackPost; registry: EditorRegistr
             <>
               <Divider />
               <TextField label={view?.links.length ? 'Link to another task' : 'Link to a task instead'} placeholder="Search your tasks" value={words} onChange={(e) => setWords(e.target.value)} size="small" fullWidth />
-              {view.similar.length === 0 && <Typography variant="body2" color="text.secondary">{words ? 'No task found.' : 'No task looks like this post.'}</Typography>}
-              {view.similar.map((t) => (
+              {alike.length === 0 && !(named.length && !words) && <Typography variant="body2" color="text.secondary">{words ? 'No task found.' : 'No task looks like this post.'}</Typography>}
+              {alike.map((t) => (
                 <Row key={t.id} refText={t.ref} title={t.title} status={t.status} note={t.reports > 0 ? `${t.reports} ${t.reports === 1 ? 'report' : 'reports'}` : ''} onOpen={() => open(t.id)}>
                   <Button size="small" disabled={!!busy} aria-label={`Link ${t.ref}`} onClick={() => void run('link', () => Feedback.linkTask(post, t.id))}>Link</Button>
                 </Row>
               ))}
             </>
+          )}
+          {view && (
+            <TriageFoot key={JSON.stringify(view.triage)} triage={view.triage} spaceName={view.spaceName} checked={checked} busy={busy} onCheck={() => void check()}
+              onSave={(t) => void run('triage', () => Feedback.setTriage(post, t))} />
           )}
         </Stack>
       </DialogContent>

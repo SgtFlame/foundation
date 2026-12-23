@@ -219,7 +219,7 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
             <Suspense fallback={<CircularProgress size={24} sx={{ m: 2 }} />}>
               {/* a tab of another tenant's page (a global space's) reads that tenant in its renderers' own queries too */}
               <LiveTenant.Provider value={object.tenant}>
-                <UiRenderer session={session} tree={state.tree} />
+                <UiRenderer key={session.id} session={session} tree={state.tree} />
               </LiveTenant.Provider>
             </Suspense>
           ) : state.status === 'opening' ? (

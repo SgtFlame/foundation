@@ -9,6 +9,8 @@ import RestoreIcon from '@mui/icons-material/Restore'
 import ShowChartIcon from '@mui/icons-material/ShowChart'
 import CircleIcon from '@mui/icons-material/Circle'
 import LinkOffIcon from '@mui/icons-material/LinkOff'
+// A post in the CRM (forge 68n-2)
+import ContactsIcon from '@mui/icons-material/Contacts'
 // Messaging's communities and badges (forge 68j), and blocking a guest (68c)
 import BackupIcon from '@mui/icons-material/Backup'
 import BlockIcon from '@mui/icons-material/Block'
@@ -245,6 +247,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   mail: MailIcon,
   more_vert: MoreVertIcon,
   person: PersonIcon,
+  contacts: ContactsIcon,
   play_arrow: PlayArrowIcon,
   remove: RemoveIcon,
   search: SearchIcon,
