@@ -2434,3 +2434,7 @@ A press of *Add to CRM* at the same moment as another could make the author's co
 ### Forge 72c-2: the Explorer
 
 Built 2026-12-23 (`documentation/Monitoring.md` › *Built in forge 72c-2*). The queries `monitoring.metrics` and `monitoring.labels`; `monitoring.range` with `logs` and `before`; `logsservice.StatsRange` and the Log Explorer's chart (`Logging.md`); the primitive `figures.question`; the types `monBoard` and `monPanel` in the `infrastructure` app; dashboard widgets of kind `metric` (`Dashboards.md` › *Changed in forge 72c-2*). *Infrastructure operator* and *administrator* read the root tenant's logs. Forge holds the pages.
+
+### Forge 72e-1: slow requests, step by step
+
+Built 2026-12-23 (`documentation/Monitoring.md` › *Built in forge 72e-1*). `metrics.Begin|Step|Note` with a keeper that writes the parts of slow, failed and sampled requests to VictoriaLogs; the trace and step carried over services, events and jobs; the `monitoring` settings; the live queries `monitoring.trace` and `monitoring.slowest`; the *Request* editor (`workbench:trace/<trace>`), opened from the Log Explorer and DevTools. Forge holds the Server page's list.
