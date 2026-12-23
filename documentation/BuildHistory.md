@@ -2430,3 +2430,7 @@ The `support` app keeps each message that came in or went out as a `supDelivery`
 Built 2026-12-22 (`documentation/Nexus.md` › *Changed in forge 68n-3*). `features/nexus/feedback/triage.go`: the live calls `nexus.feedback.check`, `dismiss` and `setTriage`; `makeTask` takes a summary and other posts. The entity type `nexusTriage`, the commands `triage.*`, the trigger `onFeedbackTopic`, the job `nexus-triageRun` and the editable prompt `nexus-feedbackTriage`. The primitive `feedback.triage` and the panel's parts. An agent kept by the app with a field of its own (`triageSpace`) is guarded by its access rules, so people cannot take it over. Forge holds the pages.
 
 A press of *Add to CRM* at the same moment as another could make the author's contact twice, or be told that several contacts had the address, when the first contact appeared between two looks (found by the 68n-2 test under load, fixed with 68n-3): the contact's own id, made from the author's account, now settles it.
+
+### Forge 72c-2: the Explorer
+
+Built 2026-12-23 (`documentation/Monitoring.md` › *Built in forge 72c-2*). The queries `monitoring.metrics` and `monitoring.labels`; `monitoring.range` with `logs` and `before`; `logsservice.StatsRange` and the Log Explorer's chart (`Logging.md`); the primitive `figures.question`; the types `monBoard` and `monPanel` in the `infrastructure` app; dashboard widgets of kind `metric` (`Dashboards.md` › *Changed in forge 72c-2*). *Infrastructure operator* and *administrator* read the root tenant's logs. Forge holds the pages.
