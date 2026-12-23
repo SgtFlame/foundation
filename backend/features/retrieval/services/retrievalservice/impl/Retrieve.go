@@ -91,12 +91,14 @@ func (s *service) Retrieve(args retrievalservice.RetrieveArgs) retrievalservice.
 			var vec, kw []retrieval.Segment
 			var err error
 			start := time.Now()
+			ctx, step := metrics.Step(ctx, metrics.KindSearch, src.ID)
 			defer func() {
 				outcome := "ok"
 				if err != nil {
 					outcome = "failed"
 				}
 				searches.Done(start, args.Principal.TenantID, outcome, src.ID)
+				step.End(outcome)
 			}()
 			if vector != nil && src.VectorSearch != nil {
 				if vec, err = src.VectorSearch(ctx, vector, k, filter); err != nil {

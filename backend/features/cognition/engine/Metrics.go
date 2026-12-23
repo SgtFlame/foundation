@@ -12,7 +12,7 @@ import (
 // another one calls is a run of its own, inside its caller's time.
 var graphRuns = metrics.Operation("axiom_blueprint", "Runs of blueprints, by the kind of graph (type)", "type")
 
-func measure(ctx context.Context, start time.Time, tenant uint64, kind string, err error) {
+func measure(ctx context.Context, start time.Time, tenant uint64, kind string, err error) string {
 	outcome := "ok"
 	switch {
 	case err == nil:
@@ -24,4 +24,5 @@ func measure(ctx context.Context, start time.Time, tenant uint64, kind string, e
 		outcome = "failed"
 	}
 	graphRuns.Done(start, tenant, outcome, kind)
+	return outcome
 }

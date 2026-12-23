@@ -14,6 +14,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/project"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/SgtFlame/foundation/backend/features/tools"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -49,10 +50,14 @@ func overlayKey(projector, key string) string { return projector + "|" + key }
 // result says what each op would do, or which refused.
 func (b *Bus) Transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 	start := time.Now()
+	ctx, step := metrics.Begin(r.Context(), metrics.KindCommand, "transaction")
+	r.Ctx = ctx
 	res := b.transact(r, ops, dryRun)
-	if !dryRun {
-		measure(start, r, "transaction", res.Result)
+	if dryRun {
+		step.End("ok")
+		return res
 	}
+	step.End(measure(start, r, "transaction", res.Result))
 	return res
 }
 
@@ -367,6 +372,7 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 				m.Data = raw
 				m.Header.Set(jetstream.MsgIDHeader, fmt.Sprintf("%s#%d", r.ID, len(msgs)))
 				m.Header.Set(jetstream.ExpectedStreamHeader, streamName)
+				traced(ctx, m)
 				if !checked[t.Key()] {
 					checked[t.Key()] = true
 					seq, ok := read[t.Key()]
@@ -385,7 +391,9 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 		if err != nil {
 			return TransactResult{Result: Result{Common: *r.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot reach the tenant's account"))}}
 		}
+		committing := time.Now()
 		ack, err := project.PublishBatch(ctx, js.Conn(), msgs)
+		metrics.Note(ctx, metrics.KindCommit, "transaction", committing, commitOutcome(project.IsConflict(err), err))
 		if err != nil && project.IsConflict(err) {
 			// Someone committed since: decide again once projected
 			var keys []string

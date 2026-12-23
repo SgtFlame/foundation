@@ -117,6 +117,9 @@ func (s *service) call(args features.ServiceArgs, client *http.Client, path stri
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	resp, err := target.Do(client, req)
+	if args.Context().Err() != nil { // whoever asked has gone, which is nobody's error
+		return nil, &failure{resp: args.Fail(499, log.Code("canceled").New("the question was given up"))}
+	}
 	if err != nil {
 		err = log.Code("logs_unavailable").Public("Log storage cannot be reached").With("path", path).Wrap(err)
 		return nil, &failure{resp: args.Fail(http.StatusServiceUnavailable, err)}

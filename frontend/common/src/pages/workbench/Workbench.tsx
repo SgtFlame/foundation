@@ -5,6 +5,7 @@ import 'flexlayout-react/style/dark.css'
 import { useEffect, useRef, useState } from 'react'
 import { logsOn } from '../../editors/logs/LogsObject.ts'
 import { onOpenLogs } from '../../editors/logs/openLogs.ts'
+import { onOpenTrace } from '../../editors/trace/openTrace.ts'
 import { fromSearch } from '../../editors/logs/view.ts'
 import { live } from '../../live/index.ts'
 import { log } from '../../logging/Logger.ts'
@@ -279,7 +280,8 @@ function Workbench() {
   // Deep links (/workbench?logs=…, ?app=…, ?open=…) and the Log Explorer's requests from other views
   useEffect(() => {
     openLinks(registry)
-    return onOpenLogs((view) => registry.edit(logsOn(view)))
+    const stops = [onOpenLogs((view) => registry.edit(logsOn(view))), onOpenTrace((trace) => registry.edit(trace))]
+    return () => stops.forEach((stop) => stop())
   }, [registry])
   // The focused tab's subject, for the person's recent activity (forge 15c)
   useEffect(() => startActivityFocus(), [])

@@ -20,7 +20,7 @@ var (
 // measure counts an answered request. One that stays open by design (the
 // live connection, a stream of events) is counted without its time, which
 // says nothing about how fast Axiom is.
-func measure(c *gin.Context, start time.Time, tenant uint64) {
+func measure(c *gin.Context, start time.Time, tenant uint64, step *metrics.Timing) {
 	route := "other"
 	if p := c.FullPath(); p != "" {
 		route = c.Request.Method + " " + p
@@ -33,9 +33,11 @@ func measure(c *gin.Context, start time.Time, tenant uint64) {
 	requestBytes.Add(float64(max(c.Writer.Size(), 0)), route)
 	if c.IsWebsocket() || strings.HasPrefix(c.Writer.Header().Get("Content-Type"), "text/event-stream") {
 		openRequests.Inc(route, outcome)
+		step.Drop()
 		return
 	}
 	requests.Done(start, tenant, outcome, route)
+	step.End(outcome)
 }
 
 var openRequests = metrics.Counter("axiom_stream_total", "Requests that stayed open by design and have ended, such as live connections, by how they ended.", "route", "outcome")

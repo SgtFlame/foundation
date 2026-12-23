@@ -167,6 +167,7 @@ func (d *Dispatcher) Call(args features.ServiceArgs, c Call) (result json.RawMes
 		}
 		connectorCalls.Inc(typ, op.ID, outcome)
 		connectorSeconds.Since(start, typ)
+		metrics.Note(ctx, metrics.KindConnector, typ+" "+op.ID, start, outcome)
 	}()
 	reply, err := d.NC.RequestMsgWithContext(ctx, msg)
 	switch {

@@ -206,6 +206,11 @@ func KeyToken(key string) string {
 type work struct {
 	ID   string `json:"id,omitempty"`
 	Tick *tick  `json:"tick,omitempty"`
+	// Trace and Step are the request that enqueued it (forge 72e-1), when
+	// it runs at once: work put off is a request of its own, or a job that
+	// schedules the next one would be one request for years.
+	Trace string `json:"trace,omitempty"`
+	Step  string `json:"step,omitempty"`
 }
 
 type tick struct {

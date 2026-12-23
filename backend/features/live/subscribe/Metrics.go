@@ -26,6 +26,7 @@ type measured struct {
 	tenant uint64
 	start  time.Time
 	first  sync.Once
+	step   *metrics.Timing
 }
 
 func measuring(args *OpenArgs) *measured {
@@ -33,6 +34,8 @@ func measuring(args *OpenArgs) *measured {
 	if strings.HasPrefix(m.name, "draft.") {
 		m.name = "draft"
 	}
+	ctx, step := metrics.Begin(args.Context(), metrics.KindQuery, m.name)
+	args.Ctx, m.step = ctx, step
 	args.Sink = m
 	return m
 }
@@ -52,11 +55,15 @@ func (m *measured) refused(resp features.ServiceResponse) {
 			outcome = "rejected"
 		}
 		queries.Done(m.start, m.tenant, outcome, m.name)
+		m.step.End(outcome)
 	})
 }
 
 func (m *measured) Snapshot(data any, pos live.Position) {
-	m.first.Do(func() { queries.Done(m.start, m.tenant, "ok", m.name) })
+	m.first.Do(func() {
+		queries.Done(m.start, m.tenant, "ok", m.name)
+		m.step.End("ok")
+	})
 	m.Sink.Snapshot(data, pos)
 }
 

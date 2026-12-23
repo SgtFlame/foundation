@@ -17,7 +17,7 @@ var (
 
 // measuring counts a job as running until what it returns is given how its
 // run ended.
-func measuring(tenant uint64, j Job) func(outcome string) {
+func measuring(tenant uint64, j Job) func(outcome string) string {
 	start := time.Now()
 	queue := j.Queue
 	if strings.HasPrefix(queue, "placed-") {
@@ -33,12 +33,13 @@ func measuring(tenant uint64, j Job) func(outcome string) {
 		}
 	}
 	running.Add(1, queue)
-	return func(outcome string) {
+	return func(outcome string) string {
 		running.Add(-1, queue)
 		if outcome == OutcomeDone {
 			outcome = "ok"
 		}
 		runs.Done(start, tenant, outcome, queue)
 		appRuns.Inc(j.App, outcome)
+		return outcome
 	}
 }

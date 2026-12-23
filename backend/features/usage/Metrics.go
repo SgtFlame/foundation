@@ -1,6 +1,7 @@
 package usage
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -18,7 +19,7 @@ var (
 	tenants   = metrics.Counter("axiom_model_tenant_cost_usd_total", "What calls to AI models cost, in dollars, by tenant.", "tenant")
 )
 
-func measure(rec Record) {
+func measure(ctx context.Context, rec Record) {
 	outcome := "ok"
 	switch rec.Status {
 	case http.StatusOK, 0:
@@ -29,7 +30,9 @@ func measure(rec Record) {
 	default:
 		outcome = "failed"
 	}
-	calls.Took(time.Duration(rec.LatencyMs)*time.Millisecond, rec.TenantID, outcome, rec.ModelName)
+	took := time.Duration(rec.LatencyMs) * time.Millisecond
+	calls.Took(took, rec.TenantID, outcome, rec.ModelName)
+	metrics.Note(ctx, metrics.KindModel, rec.ModelName, time.Now().Add(-took), outcome)
 	for _, t := range []struct {
 		kind string
 		n    int

@@ -415,6 +415,15 @@ func run(tool Tool, call Call) (res Result, err error) {
 			res, err = Result{}, errors.New("the tool failed unexpectedly")
 		}
 	}()
+	ctx, step := metrics.Step(call.Context(), metrics.KindTool, tool.ID)
+	defer func() {
+		if err != nil {
+			step.End("failed")
+		} else {
+			step.End("ok")
+		}
+	}()
+	call.Ctx = ctx
 	return tool.Run(call)
 }
 

@@ -58,6 +58,24 @@ func measure(gdb *gorm.DB, name string) error {
 	return gdb.Use(measuring{})
 }
 
+// stepName says a query as a step of a slow request.
+func stepName(operation, table string) string {
+	if table == "other" {
+		table = "another table"
+	}
+	switch operation {
+	case "create":
+		return "write to " + table
+	case "update":
+		return "change " + table
+	case "delete":
+		return "delete from " + table
+	case "query", "row":
+		return "read " + table
+	}
+	return operation + " on " + table
+}
+
 // measuring is the GORM plugin.
 type measuring struct{}
 
@@ -73,7 +91,8 @@ func (measuring) Initialize(gdb *gorm.DB) error {
 			if !ok || tx.DryRun {
 				return
 			}
-			took := time.Since(v.(time.Time)).Seconds()
+			began := v.(time.Time)
+			took := time.Since(began).Seconds()
 			name := tx.Statement.Table
 			if e := tx.Statement.TableExpr; e != nil {
 				name = e.SQL // "orders AS o", where Table is only "o"
@@ -84,6 +103,7 @@ func (measuring) Initialize(gdb *gorm.DB) error {
 				outcome = "failed"
 			}
 			statements.Inc(table, operation, outcome)
+			metrics.Note(tx.Statement.Context, metrics.KindDatabase, stepName(operation, table), began, outcome)
 			statementLen.Observe(took, operation)
 			tableTime.Add(took, table)
 			if n := tx.Statement.RowsAffected; n > 0 {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/gin-gonic/gin"
 )
 
@@ -77,11 +78,17 @@ func Middleware(opts ...MiddlewareOption) gin.HandlerFunc {
 			b = b.Tenant(strconv.FormatUint(p.TenantID, 10))
 		}
 		ctx := logging.WithContext(c.Request.Context(), b)
+		// The live connection is a request that lasts: what comes over it is
+		// noted by itself
+		var step *metrics.Timing
+		if route := c.FullPath(); route != "" && !c.IsWebsocket() {
+			ctx, step = metrics.Begin(ctx, metrics.KindRequest, c.Request.Method+" "+route)
+		}
 		c.Request = c.Request.WithContext(ctx)
 
 		c.Next()
 
-		measure(c, start, p.TenantID)
+		measure(c, start, p.TenantID, step)
 		route := c.FullPath()
 		if route == "" {
 			route = c.Request.URL.Path

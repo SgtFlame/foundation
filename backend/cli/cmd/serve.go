@@ -44,6 +44,7 @@ import (
 	liveproxy "github.com/SgtFlame/foundation/backend/features/live/services/liveservice/proxy"
 	"github.com/SgtFlame/foundation/backend/features/logs/services/logsservice"
 	logsproxy "github.com/SgtFlame/foundation/backend/features/logs/services/logsservice/proxy"
+	"github.com/SgtFlame/foundation/backend/features/monitoring/steps"
 	"github.com/SgtFlame/foundation/backend/features/notifications"
 	"github.com/SgtFlame/foundation/backend/features/records/services/entityservice"
 	entityproxy "github.com/SgtFlame/foundation/backend/features/records/services/entityservice/proxy"
@@ -1002,6 +1003,11 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 
 		// Logs are stored where the logging settings say (or the flag, which
 		// wins), and follow them when they change
+		stepKeeper, err := steps.New(victoria, nats.Conn())
+		if err != nil {
+			return err
+		}
+		defer stepKeeper.Close()
 		applyLogging := func() {
 			settings, err := config.Read[logssettings.Logging](configService, features.BackgroundArgs(ctx), logssettings.ID)
 			if err != nil {
@@ -1014,10 +1020,17 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			}
 			victoria.SetLevel(settings.Stored())
 			victoria.SetTarget(target)
+			// Slow requests are kept step by step where logs are (forge 72e-1)
+			slow, err := config.Read[steps.Settings](configService, features.BackgroundArgs(ctx), steps.SettingsID)
+			if err != nil {
+				log.Error(ctx, err, "cannot read which requests to keep")
+				return
+			}
+			stepKeeper.Set(slow)
 		}
 		applyLogging()
 		configChanges.Subscribe(func(c config.Changed) {
-			if c.Section == logssettings.ID {
+			if c.Section == logssettings.ID || c.Section == steps.SettingsID {
 				go applyLogging()
 			}
 		})

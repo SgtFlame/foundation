@@ -17,6 +17,7 @@ import JsonView from '../../../components/json/JsonView.tsx'
 import LogRow, { details } from '../../../components/logs/LogRow.tsx'
 import { openLogs } from '../../../editors/logs/openLogs.ts'
 import { logLevels, logStore, type LogLevel } from '../../../logging/index.ts'
+import StepsButton from '../StepsButton.tsx'
 import { useStore } from '../useStore.ts'
 
 const levelLabels: Record<LogLevel, string> = {
@@ -118,6 +119,7 @@ function LogViewer() {
                   >
                     Show in Log Explorer
                   </Button>
+                  <StepsButton trace={record.trace} at={record.time.getTime()} />
                 </>
               ) : undefined
             }

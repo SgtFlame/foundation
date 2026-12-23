@@ -16,6 +16,8 @@ import (
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
+	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 )
 
 // ready is how long opening a page waits for its queries' first snapshots.
@@ -197,12 +199,16 @@ type Gesture struct {
 // its queries and sends the first tree.
 func Open(args features.ServiceArgs, id string, page Page, params json.RawMessage, rec *Record, o Options) (*Session, *features.ServiceResponse) {
 	start := time.Now()
+	ctx, step := metrics.Begin(args.Context(), metrics.KindPage, page.ID)
+	args.Ctx = ctx
 	s, fail := open(args, id, page, params, rec, o)
 	if fail != nil {
 		pages.Done(start, args.Principal.TenantID, "failed", page.App)
+		step.End("failed")
 		return nil, fail
 	}
 	pages.Done(start, args.Principal.TenantID, "ok", page.App)
+	step.End("ok")
 	openPages.Add(1, page.App)
 	screens.Inc(cmp.Or(o.Client.Normal().FormFactor, "unknown"))
 	return s, nil
@@ -296,6 +302,7 @@ func open(args features.ServiceArgs, id string, page Page, params json.RawMessag
 		began := time.Now()
 		s.tree = s.renderRoot()
 		renders.Since(began, page.App)
+		metrics.Note(ctx, metrics.KindDraw, "page", began, "ok")
 		fresh := s.fresh
 		s.fresh = nil
 		if len(fresh) == 0 || round == 8 {
@@ -409,12 +416,17 @@ func (s *Session) Event(args features.ServiceArgs, handler string, path []string
 		s.sendTree(true)
 		return
 	}
-	args.Ctx = s.ctx
+	trace := logging.TraceFrom(args.Context())
+	if args.Ctx = s.ctx; trace != "" { // the event's, not the page's
+		args.Ctx = logging.WithContext(s.ctx, logging.FromContext(s.ctx).Trace(trace))
+	}
 	if statePath, ok := strings.CutPrefix(handler, windowHandler); ok {
 		s.windowEvent(statePath, payload)
 		return
 	}
 	start := time.Now()
+	ctx, step := metrics.Begin(args.Ctx, metrics.KindEvent, s.page.ID)
+	args.Ctx = ctx
 	s.failed = false
 	defer func() {
 		outcome := "ok"
@@ -422,6 +434,7 @@ func (s *Session) Event(args features.ServiceArgs, handler string, path []string
 			outcome = "failed"
 		}
 		events.Done(start, args.Principal.TenantID, outcome, s.page.App)
+		step.End(outcome)
 	}()
 	// One gesture is one request: the event's commands are sent under it,
 	// and a person's activity groups them with the event (forge 15c)

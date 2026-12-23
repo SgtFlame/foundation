@@ -33,6 +33,13 @@ func TraceFrom(ctx context.Context) string {
 	return FromContext(ctx).trace
 }
 
+// Who is whose request ctx belongs to, by the ids its records carry; empty
+// where there is none.
+func Who(ctx context.Context) (tenant, user string) {
+	b := FromContext(ctx)
+	return b.tenant, b.user
+}
+
 // NewTraceID returns 32 random hex digits, the same form as the browser's.
 func NewTraceID() string {
 	var b [16]byte

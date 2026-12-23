@@ -82,7 +82,7 @@ func (r *Recorder) record(ctx context.Context, rec Record, tokens aisettings.Tok
 		return
 	}
 	r.price(ctx, &rec, tokens)
-	measure(rec)
+	measure(ctx, rec)
 	if capture != nil {
 		if rec.ID == 0 {
 			rec.ID = features.NewTSID()

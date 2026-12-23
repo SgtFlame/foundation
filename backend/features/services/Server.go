@@ -13,6 +13,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nuid"
 )
@@ -213,7 +214,7 @@ func (s *Server) handle(m *nats.Msg) {
 			b = b.User(strconv.FormatUint(p.UserID, 10))
 		}
 	}
-	ctx = logging.WithContext(ctx, b)
+	ctx = metrics.From(logging.WithContext(ctx, b), h.Trace, h.Step)
 	if s.routes != nil && s.at == "" && s.routes.Suffix(s.service, p.TenantID) != s.suffix {
 		s.reply(ctx, m, op, start, failure{Failed(http.StatusServiceUnavailable, CodeMoved, "The service moved; the call is sent again.")})
 		return
@@ -238,6 +239,8 @@ func (s *Server) handle(m *nats.Msg) {
 		s.reply(ctx, m, op, start, failure{Failed(http.StatusNotImplemented, CodeUnknownOp, fmt.Sprintf("The %s service has no operation %s.", s.service, op))})
 		return
 	}
+	ctx, step := metrics.Begin(ctx, metrics.KindService, s.service+"."+op)
+	defer step.Drop() // a stream, which stays open by design
 	resp, err := handler(features.ServiceArgs{Ctx: ctx, Principal: p, Meta: h.Meta}, m.Data)
 	if err != nil {
 		s.reply(ctx, m, op, start, failure{Failed(http.StatusBadRequest, CodeBadRequest, "The call's arguments cannot be read.")})
@@ -255,10 +258,12 @@ func (s *Server) handle(m *nats.Msg) {
 	if ctx.Err() != nil {
 		// The caller gave up (its deadline passed or it canceled): it
 		// already answered itself, so no reply races its own.
+		step.End("timeout")
 		log.With("service", s.service, "op", op, "durationMs", time.Since(start).Milliseconds(), "side", "server").
 			Debug(ctx, "svc.call %s.%s ended after its caller gave up", s.service, op)
 		return
 	}
+	step.End(outcome(int(CommonOf(resp).Code)))
 	s.reply(ctx, m, op, start, resp)
 }
 

@@ -11,6 +11,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/settings"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 )
 
 // run is one run's state.
@@ -221,6 +222,9 @@ func (r *run) call(id string, in cognition.Values) (string, error) {
 	t := r.res.Types[id]
 	start := time.Now()
 	ctx := r.ctx
+	outer := r.args.Ctx
+	stepped, step := metrics.Step(outer, metrics.KindNode, t.ID)
+	r.args.Ctx = stepped
 	var out cognition.Values
 	var pin string
 	var err error
@@ -232,6 +236,12 @@ func (r *run) call(id string, in cognition.Values) (string, error) {
 	}
 	if err == nil && r.args.Context().Err() != nil {
 		err = log.Code("run_time_limit").Errorf("the run took longer than its time limit")
+	}
+	r.args.Ctx = outer
+	if err != nil {
+		step.End("failed")
+	} else {
+		step.End("ok")
 	}
 	r.traceIn(ctx, id, in, out, pin, start, err)
 	if err != nil {

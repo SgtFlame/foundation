@@ -20,6 +20,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -407,7 +408,8 @@ func (r *Runner) onEvent(t *tenant, app, trigger, graph, node, queue string, own
 	id := fmt.Sprintf("%s-%s-%d", app, trigger, e.Seq)
 	req := Request{ID: id, Graph: graph, Event: node, Trigger: trigger, App: app, Inputs: inputs, Queue: queue,
 		As: features.AppPrincipal(t.id, app).Ref(), Request: e.RequestID}
-	res := r.send(t.id, "job.enqueue", id, "enqueue-"+id, e.RequestID, req)
+	ctx := metrics.From(r.ctx, msg.Headers().Get(live.HeaderTrace), msg.Headers().Get(live.HeaderStep))
+	res := r.sendIn(ctx, t.id, "job.enqueue", id, "enqueue-"+id, e.RequestID, req)
 	if res.Common.Code >= 300 {
 		log.With("appId", app, "trigger", trigger).Error(r.ctx, log.Errorf("%s %+v", res.Common.Message, res.Problems), "jobs: cannot enqueue the trigger's job; trying again")
 		_ = msg.NakWithDelay(time.Second)
@@ -539,7 +541,7 @@ func (r *Runner) followOutbox(t *tenant, area live.Area) error {
 func (r *Runner) enqueueOutbox(tenant uint64, e live.Event) error {
 	for _, j := range e.Jobs {
 		req := Request{ID: j.ID, Graph: j.Graph, Inputs: j.Inputs, Queue: j.Queue, Key: j.Key, RunAt: j.RunAt, App: j.App, As: j.As, Request: e.RequestID, WallSeconds: j.WallSeconds}
-		res := r.send(tenant, "job.enqueue", j.ID, "enqueue-"+j.ID, e.RequestID, req)
+		res := r.sendIn(metrics.From(r.ctx, e.Trace, e.Step), tenant, "job.enqueue", j.ID, "enqueue-"+j.ID, e.RequestID, req)
 		switch {
 		case res.Common.Code >= 500:
 			return fmt.Errorf("cannot enqueue job %s: %s", j.ID, res.Common.Message)

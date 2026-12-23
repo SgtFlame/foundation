@@ -26,6 +26,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/db"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/metrics"
 )
 
 var log = logging.In("cognition")
@@ -312,12 +313,13 @@ func (e *Engine) Run(args RunArgs) (Result, error) {
 
 	ctx, cancel := context.WithTimeout(cognition.WithScope(dataclass.Ensure(args.Context())), wall)
 	defer cancel()
+	ctx, step := metrics.Step(ctx, metrics.KindBlueprint, g.ID)
 	r.args.Ctx = ctx
 	start := time.Now()
 	err := r.from(event)
 	r.finish(err)
 	if !args.Stub {
-		measure(ctx, start, args.Principal.TenantID, g.Kind, err)
+		step.End(measure(ctx, start, args.Principal.TenantID, g.Kind, err))
 	}
 
 	kept := func(res Result) Result {
