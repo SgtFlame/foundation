@@ -726,3 +726,6 @@ A `mui.virtualList` or `mui.virtualGrid` whose `selection` is `none` sends `open
 ## Changed in forge 60c: a list of files
 
 `record.fieldValue` shows a list field of files (`{type: "list", items: {type: "file"}}`), given `entity` and `record`, as a link per file. It was shown as JSON, on a mail message's attachments too.
+
+## Changed in forge 72f-1: citations in Markdown
+`mui.markdown` takes `citations`, a reply's segments: each `[n]` is a chip with the source's title that opens it, as in chat. `chat.sources` opens a segment's `location.link` too (`renderers/doc/sources.ts` reads both).

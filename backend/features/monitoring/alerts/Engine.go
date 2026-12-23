@@ -54,6 +54,8 @@ type Deps struct {
 	Mail func(ctx context.Context, m Message) error
 	// Address is where the deployment is reached, for links in mails.
 	Address string
+	// Explain has urgent alerts explained by themselves (nil: none are).
+	Explain *Explainer
 }
 
 // Engine looks at the rules, tells people and keeps the alerts.
@@ -124,6 +126,8 @@ type alert struct {
 	RemindedAt  *time.Time        `json:"remindedAt"`
 	EndToldAt   *time.Time        `json:"endToldAt"`
 	MailProblem string            `json:"mailProblem"`
+
+	ExplainAskedAt *time.Time `json:"explainAskedAt"`
 }
 
 // thing is one of what a rule watches, with its figures.
@@ -281,7 +285,7 @@ func (e *Engine) Look(ctx context.Context, now time.Time) error {
 			errs = append(errs, e.end(ctx, a, to, "off"))
 		}
 	}
-	errs = append(errs, e.tell(ctx, rules, now), e.sweep(ctx, now))
+	errs = append(errs, e.tell(ctx, rules, now), e.explain(ctx, now), e.sweep(ctx, now))
 	return errors.Join(errs...)
 }
 

@@ -2,6 +2,7 @@ package configservice
 
 import (
 	"encoding/json"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/config"
@@ -29,6 +30,32 @@ type Service interface {
 	// sends it.
 	//svc:idempotent
 	Resolve(args ResolveArgs) ResolveResponse
+	// History lists what was changed of the settings everybody shares in a
+	// stretch of time: which, by whom and when, never to what (forge
+	// 72f-1). For Go callers only, with infra.read.
+	//svc:idempotent
+	History(args HistoryArgs) HistoryResponse
+}
+
+// HistoryArgs is the stretch; a zero To is now.
+type HistoryArgs struct {
+	features.ServiceArgs
+	From, To time.Time
+}
+
+type HistoryResponse struct {
+	Common  features.ServiceResponse
+	Changes []Change // the latest first
+}
+
+// Change is one save of a section.
+type Change struct {
+	At      time.Time
+	Scope   string // app or tenant:<id>
+	Section string
+	Title   string
+	Paths   []string // what differs, dotted
+	By      uint64
 }
 
 type ResolveArgs struct {

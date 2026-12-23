@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	aisettings "github.com/SgtFlame/foundation/backend/features/ai/settings"
@@ -257,5 +258,28 @@ func TestServerSecretSitsUnderScopes(t *testing.T) {
 	set(t, s, aisettings.ProvidersID, `{"gemini": {"apiKey": "AIza-secret-key-1234"}}`, 0)
 	if got, _ := config.Read[aisettings.Providers](s, local, aisettings.ProvidersID); got.Gemini.APIKey != "AIza-secret-key-1234" {
 		t.Errorf("stored key should win: %q", got.Gemini.APIKey)
+	}
+}
+
+// What was changed is told by place, never by value, and a person's own
+// settings are left out (forge 72f-1).
+func TestHistory(t *testing.T) {
+	s, _ := newTestService(t)
+	set(t, s, aisettings.ProvidersID, `{"gemini": {"apiKey": "AIza-secret-key-1234"}}`, 0)
+	set(t, s, aisettings.ProvidersID, `{"gemini": {"apiKey": "AIza-secret-key-5678"}}`, 1)
+	if r := s.Set(configservice.SetArgs{ServiceArgs: local, Section: aisettings.ProvidersID, Scope: configservice.ScopeUser, Patch: json.RawMessage(`{"gemini": {"apiKey": "AIza-own"}}`)}); r.Common.Code != http.StatusOK {
+		t.Fatalf("set: %+v", r)
+	}
+	got := s.History(configservice.HistoryArgs{ServiceArgs: local, From: time.Now().Add(-time.Hour)})
+	if got.Common.Code != http.StatusOK || len(got.Changes) != 2 {
+		t.Fatalf("history = %+v", got)
+	}
+	for _, c := range got.Changes {
+		if c.Section != aisettings.ProvidersID || c.Scope != "app" || c.By != 1 || c.Title == c.Section || fmt.Sprint(c.Paths) != "[gemini.apiKey]" {
+			t.Errorf("change = %+v", c)
+		}
+	}
+	if got := s.History(configservice.HistoryArgs{ServiceArgs: local, From: time.Now().Add(time.Hour), To: time.Now().Add(2 * time.Hour)}); len(got.Changes) != 0 {
+		t.Errorf("later = %+v", got.Changes)
 	}
 }

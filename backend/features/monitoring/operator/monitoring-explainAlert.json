@@ -1,0 +1,449 @@
+{
+  "id": "monitoring-explainAlert",
+  "name": "Explain an alert",
+  "description": "The job that explains an alert (forge 72f-1), asked for with Explain on its page or by itself for urgent ones where that is on: calls monitoring-explainer and writes what it says, with its sources, beside the alert, never into a person's note. When it fails it says why there instead.",
+  "kind": "server.action",
+  "version": 1,
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "alert",
+            "type": "string",
+            "description": "The alert's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "level",
+      "type": "data.setting",
+      "title": "The level",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "section": "monitoring.explain",
+        "path": "level",
+        "type": "string"
+      }
+    },
+    {
+      "id": "run",
+      "type": "flow.callGraph",
+      "title": "Look into it",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "graph": "monitoring-explainer",
+        "catch": true,
+        "inputs": [
+          {
+            "id": "alert",
+            "name": "alert",
+            "type": "string",
+            "description": "The alert's id"
+          },
+          {
+            "id": "level",
+            "name": "level",
+            "type": "string",
+            "description": "The chat level that explains it"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "reply",
+            "name": "reply",
+            "type": "string",
+            "optional": true
+          },
+          {
+            "id": "sources",
+            "name": "sources",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "calls",
+            "name": "calls",
+            "type": "json",
+            "optional": true
+          },
+          {
+            "id": "usage",
+            "name": "usage",
+            "type": "json",
+            "optional": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "now",
+      "type": "data.now",
+      "position": {
+        "x": 340,
+        "y": 400
+      }
+    },
+    {
+      "id": "said",
+      "type": "data.expression",
+      "title": "What it found",
+      "position": {
+        "x": 680,
+        "y": 200
+      },
+      "config": {
+        "type": "json",
+        "expr": "{entity: \"monAlert\", set: trim(reply ?? \"\") == \"\" ? {explainProblem: \"The assistant gave no answer.\", explainedAt: at} : {explained: len(reply) > 8000 ? reply[:8000] : reply, explainSources: sources ?? [], explainedAt: at, explainProblem: nil}}"
+      }
+    },
+    {
+      "id": "write",
+      "type": "live.sendCommand",
+      "title": "Write it beside the alert",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "failedArgs",
+      "type": "data.expression",
+      "title": "Why not",
+      "position": {
+        "x": 680,
+        "y": 500
+      },
+      "config": {
+        "type": "json",
+        "expr": "let why = string(error ?? \"\");\n{entity: \"monAlert\", set: {explainProblem: len(why) > 400 ? why[:400] : why, explainedAt: at}}"
+      }
+    },
+    {
+      "id": "writeFailed",
+      "type": "live.sendCommand",
+      "title": "Say why not",
+      "position": {
+        "x": 1020,
+        "y": 400
+      },
+      "config": {
+        "command": "record.update"
+      }
+    },
+    {
+      "id": "explained",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"explained\""
+      }
+    },
+    {
+      "id": "notExplained",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 600
+      },
+      "config": {
+        "type": "string",
+        "expr": "\"failed\""
+      }
+    },
+    {
+      "id": "done",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "doneFailed",
+      "type": "flow.return",
+      "position": {
+        "x": 1360,
+        "y": 400
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "status",
+            "name": "status",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fail",
+      "type": "jobs.fail",
+      "title": "It could not be written",
+      "position": {
+        "x": 1360,
+        "y": 200
+      }
+    },
+    {
+      "id": "failToo",
+      "type": "jobs.fail",
+      "title": "Nor could why not",
+      "position": {
+        "x": 1360,
+        "y": 600
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "run",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "alert"
+      },
+      "to": {
+        "node": "run",
+        "pin": "alert"
+      }
+    },
+    {
+      "from": {
+        "node": "level",
+        "pin": "value"
+      },
+      "to": {
+        "node": "run",
+        "pin": "level"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "then"
+      },
+      "to": {
+        "node": "write",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "reply"
+      },
+      "to": {
+        "node": "said",
+        "pin": "reply"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "sources"
+      },
+      "to": {
+        "node": "said",
+        "pin": "sources"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "said",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "said",
+        "pin": "value"
+      },
+      "to": {
+        "node": "write",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "alert"
+      },
+      "to": {
+        "node": "write",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "done",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "explained",
+        "pin": "value"
+      },
+      "to": {
+        "node": "done",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "write",
+        "pin": "message"
+      },
+      "to": {
+        "node": "fail",
+        "pin": "message"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "failed"
+      },
+      "to": {
+        "node": "writeFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "run",
+        "pin": "error"
+      },
+      "to": {
+        "node": "failedArgs",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "now",
+        "pin": "time"
+      },
+      "to": {
+        "node": "failedArgs",
+        "pin": "at"
+      }
+    },
+    {
+      "from": {
+        "node": "failedArgs",
+        "pin": "value"
+      },
+      "to": {
+        "node": "writeFailed",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "alert"
+      },
+      "to": {
+        "node": "writeFailed",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "writeFailed",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "doneFailed",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "notExplained",
+        "pin": "value"
+      },
+      "to": {
+        "node": "doneFailed",
+        "pin": "status"
+      }
+    },
+    {
+      "from": {
+        "node": "writeFailed",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "failToo",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "writeFailed",
+        "pin": "message"
+      },
+      "to": {
+        "node": "failToo",
+        "pin": "message"
+      }
+    }
+  ]
+}

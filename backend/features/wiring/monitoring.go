@@ -1,6 +1,7 @@
 package wiring
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -13,14 +14,19 @@ import (
 
 	foundation "github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
+	"github.com/SgtFlame/foundation/backend/features/config"
+	"github.com/SgtFlame/foundation/backend/features/config/services/configservice"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/identity/guest"
+	"github.com/SgtFlame/foundation/backend/features/jobs"
+	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/logs/services/logsservice"
 	"github.com/SgtFlame/foundation/backend/features/maintenance"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/alerts"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/natsmon"
+	"github.com/SgtFlame/foundation/backend/features/monitoring/operator"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/steps"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/vitals"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
@@ -55,9 +61,75 @@ func init() {
 				}
 				return alerts.Deps{Figures: env.Figures, Logs: env.logStore, Names: func(ctx context.Context) figures.Names { return known.read(ctx, env) }}
 			})
+			operator.Contribute(reg, func() operator.Deps { return env.operatorDeps(&known) })
 			return nil
 		},
 	})
+}
+
+// operatorDeps are what the operator's tools read (forge 72f-1).
+func (e *Env) operatorDeps(known *namesRead) operator.Deps {
+	if e == nil {
+		return operator.Deps{}
+	}
+	names := func(ctx context.Context) figures.Names { return known.read(ctx, e) }
+	d := operator.Deps{
+		Figures: e.figureDeps(known), NATS: natsmon.QueryDeps{Control: e.Control, Tenants: e.tenantNames},
+		Steps: steps.Deps{Logs: e.LogReader, Names: names}, Logs: e.LogReader, Records: e.infraRecords,
+		Zone: e.zoneOf, Person: e.nameOf,
+	}
+	if s, ok := e.Config.(configservice.Service); ok {
+		d.History = s.History
+	}
+	return d
+}
+
+// zoneOf is the time zone in a person's profile in the root tenant.
+func (e *Env) zoneOf(ctx context.Context, user uint64) string {
+	id, _ := json.Marshal(strconv.FormatUint(user, 10))
+	for _, raw := range e.infraRecords(ctx, recordsdata.Query{Entity: "peopleProfile", Fields: []string{"zone"}, Limit: 1, Filter: &recordsdata.Filter{Field: "_id", Op: "eq", Value: id}}) {
+		var p struct {
+			Zone string `json:"zone"`
+		}
+		if into(raw, &p) {
+			return p.Zone
+		}
+	}
+	return ""
+}
+
+func (e *Env) nameOf(ctx context.Context, user uint64) string {
+	var u identity.User
+	if e.Identity == nil || e.Identity.DB.WithContext(ctx).First(&u, user).Error != nil {
+		return ""
+	}
+	return cmp.Or(u.DisplayName, u.Username)
+}
+
+// explainer has urgent alerts explained by themselves where the setting is
+// on: by the deployment itself, with no person's rights.
+func (e *Env) explainer() *alerts.Explainer {
+	args := func(ctx context.Context) foundation.ServiceArgs {
+		return foundation.ServiceArgs{Ctx: ctx, Principal: foundation.ServicePrincipal(foundation.RootTenantID)}
+	}
+	return &alerts.Explainer{
+		On: func(ctx context.Context) bool {
+			if e.Config == nil {
+				return false
+			}
+			s, err := config.Read[operator.Settings](e.Config, args(ctx), operator.SettingsID)
+			return err == nil && s.Urgent
+		},
+		Ask: func(ctx context.Context, alert string) error {
+			a, id := args(ctx), "mon-explain-"+alert
+			raw, _ := json.Marshal(jobs.Request{ID: id, Graph: operator.ExplainGraph, As: a.Principal.Ref(), WallSeconds: 900,
+				Inputs: json.RawMessage(`{"alert":` + strconv.Quote(alert) + `}`)})
+			if res := e.RecordDeps().Bus.Execute(bus.Request{ServiceArgs: a, ID: "enqueue-" + id, Type: "job.enqueue", Target: id, Args: raw}); res.Common.Code >= 300 {
+				return errors.New(res.Common.Message)
+			}
+			return nil
+		},
+	}
 }
 
 // figureDeps are what reads the deployment's figures, for the monitoring
@@ -132,6 +204,7 @@ func StartAlerts(ctx context.Context, env *Env, process string) {
 		Held:       func() bool { return env.Work.Held() },
 		Pause:      env.alertsPause,
 		Recipients: operators,
+		Explain:    env.explainer(),
 		Address:    formsBase(ctx, env, foundation.RootTenantID),
 		Mail: func(ctx context.Context, m alerts.Message) error {
 			err := sendDeploymentMail(ctx, env, guest.Message{ID: m.ID, To: m.To, Subject: m.Subject, Body: m.Body})

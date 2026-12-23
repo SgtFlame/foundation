@@ -214,3 +214,6 @@ Forge 05c ([Apps.md › Built in slice 33](Apps.md#built-in-slice-33)): sections
 
 ## Since slice 44
 `chat.modes` (forge 06i, [ChatCompletion.md › Built in slice 44](ChatCompletion.md#built-in-slice-44)): the modes the composer offers, `{modes: [{id, label, icon, graphRef, default, focus: {kinds, subjects}}]}`, its defaults built from the `chat.mode` contributions. Graphs read any section with the *Setting* node and templates' `setting`.
+
+## Changed in forge 72f-1
+`configservice.History {from, to}` lists what was changed in the settings between two times, newest first: when, by whom, at which scope and which paths, never a value. It covers the deployment's and the tenants' settings, never a person's own, and needs `infra.read`. The Operator's `monitoring.changes` reads it ([Monitoring.md](Monitoring.md)). The section `monitoring.explain` (app scope) says whether urgent alerts are explained by themselves, and at which chat level.

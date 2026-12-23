@@ -31,7 +31,12 @@
     {"id": "reminders", "name": "Reminders", "type": "number", "description": "Reported: how many times people were told again", "default": 0},
     {"id": "remindedAt", "name": "Told again", "type": "dateTime", "description": "Reported: when they last were"},
     {"id": "endToldAt", "name": "End told", "type": "dateTime", "description": "Reported: when people were told it is over"},
-    {"id": "mailProblem", "name": "Mail problem", "type": "text", "description": "Reported: why a mail about it could not be sent"}
+    {"id": "mailProblem", "name": "Mail problem", "type": "text", "description": "Reported: why a mail about it could not be sent"},
+    {"id": "explained", "name": "Explanation", "type": "longText", "description": "Reported: what the assistant found when it was asked to explain the alert (forge 72f-1); a person's own words are in the note"},
+    {"id": "explainSources", "name": "Explanation's sources", "type": "json", "description": "Reported: what the explanation cites as [n], a list of {number, title, snippet, location: {link}}"},
+    {"id": "explainedAt", "name": "Explained", "type": "dateTime", "description": "Reported: when the explanation, or why there is none, was written"},
+    {"id": "explainAskedAt", "name": "Explanation asked", "type": "dateTime", "description": "When an explanation was last asked for, by a person or by itself"},
+    {"id": "explainProblem", "name": "Explanation problem", "type": "text", "description": "Reported: why there is no explanation"}
   ],
   "indexes": [{"id": "by_state", "fields": ["state"]}]
 }
