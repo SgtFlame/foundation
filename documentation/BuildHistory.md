@@ -2503,6 +2503,10 @@ Administration › Tenants › Members says when every account is already a memb
 
 `infracli.MailSenderCommand` (`cli infra mail-sender`: sets the fields of `identity.mail` it is given, and sends a test that is tried again while a provider's new password does not work yet) and the live call `identity.mail.test` (`wiring/mailtest.go`) ([MultiTenant.md](../MultiTenant.md)). The script that uses it, `mail-setup.sh`, is Forge's.
 
+### Forge 099-040: one go-to-market plan, updated (2026-12-24)
+
+`gtm.plan.update` and `gtm.plan.delete` with the tools `gtm.updatePlan` and `gtm.deletePlan`; `gtm.draftPlan` refuses a second plan unless `separate` ([GTM.md](../GTM.md) › *Changed in forge 099-040*). A new record type that names a plan, or its campaigns, channels or segments, joins both `plan.delete` and `plan.discard`.
+
 - **Forge 15j** (2026-12-24): a chat round is told the person's display name, what to call them and a tone, by the new `chat.you` settings (`ChatCompletion.md` › *Changed in forge 15j*).
 - **Forge 15k and 15l** (2026-12-24): a chat message carried every tool on the server. Tools may be `Deferred`, found by the model with `tools.find`; the *Tools* node's *Always sent* sets which are not (`Tools.md` › *Changed in forge 15k*). `POST /conversation/round/debug` and the Debug round tab show what one round's model calls were sent, for holders of `conversation.debug` (`ChatCompletion.md` › *Changed in forge 15l*); usage records keep what an input was made of, and another person's capture needs `usage.viewAll` (`Usage.md` › *Changed in forge 15l*).
 
