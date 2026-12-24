@@ -31,7 +31,7 @@ Built in slice 44 ([ChatCompletion.md › Built in slice 44](../ChatCompletion.m
 - **Chronicle chip corrections**: ✕ on a chip records a correction (`RoundSegment`), and the next round excludes that entry.
 - **Advanced sampling overrides**: Temperature, Top-P and sampling Top-K behind "Advanced" in the RAG Search popover, defaulting from the level.
 - **The Volumes side view**: the volume browser as a `workbench.sideView`, beside Chronicles (Volumes is an editor today).
-- **Conversation history**: renaming and deleting conversations, and jumping to an earlier conversation (so the Dashboard's costliest conversations can link to Chat).
+- **Conversation history**: deleting conversations, and the Dashboard's costliest conversations linking to Chat (`openChat`, since forge 15m).
 
 ## TODO
 ### Open questions
@@ -51,7 +51,7 @@ Built in slice 44 ([ChatCompletion.md › Built in slice 44](../ChatCompletion.m
 ### Not built yet
 - The Markdown Editor's Chat tab, and editing the document with the AI (above).
 - Agents as modes (above).
-- Editing a user bubble; Chronicle chip corrections; the Advanced sampling overrides; renaming and deleting conversations.
+- Editing a user bubble; Chronicle chip corrections; the Advanced sampling overrides; deleting conversations.
 - The Volumes side view, and the command palette for `workbench.command` ([Contributors.md](Contributors.md)).
 - Storing the memory update's `followed` line with its round, so it survives a reload ([Chronicle.md](Chronicle.md)).
 - Refreshing the session from the `fetch` streaming clients on a 401 ([MultiTenant.md](MultiTenant.md)).

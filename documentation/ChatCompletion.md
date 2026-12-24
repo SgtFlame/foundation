@@ -21,7 +21,7 @@ What is built, slice by slice: slice 4 built Chat, thin (conversations and round
   - `Round`: `db.Tenanted`, `db.Owned`, `ConversationID`, `Text`, `Reply`, `Level`, `model`, `Status`, `FinishReason`, `Error`, `Workbench` (the snapshot), the four token counts, `CostMicros`, `Currency` and `LatencyMs`.
 - **Privacy**: conversations are private to their owner. Every query filters on `owner_id`, so another user's conversation is 404 `conversation_not_found`. Sharing waits for RBAC. The authz actions are `conversation.read` and `conversation.write`.
 - **`conversationservice`** under `/api/v1/conversation`
-  - `POST list` (`before`, `limit`; newest first, with `more`).
+  - `POST list` (`before`, `limit`; the latest round first since forge 15m, with `more`).
   - `POST rounds` (oldest first).
   - `POST send`.
   - `GET context-providers`.
@@ -238,3 +238,13 @@ Forge's part 15h ([forge 015h-ModeBuilder.md](../../forge/documentation/plans/ar
 - **`conversationimpl.WithDisplayName`** reads the name, wired in both `serve.go` to `identity.DisplayName`, which, unlike `UserName`, never falls back to the username.
 - A `CallHost` (Run mode) adds nothing: it talks to no person.
 - Tests: `conversation/settings/you_test.go`, `conversationservice/impl/person_test.go`.
+
+## Changed in forge 15m
+**A person's chats have names they choose, a history, and branches** (2026-12-24, [forge 015m-ChatHistory.md](../../forge/documentation/plans/archive/015m-ChatHistory.md)):
+- **`Rename`** (`POST /conversation/rename {conversationId, title}`, at most 120 characters; `empty_title`, `title_too_long`, `conversation_not_found`) keeps the name for good: `Conversation.Renamed` makes the host's `SetTitle` leave it alone, so no mode graph replaces a person's name.
+- **`Branch`** (`POST /conversation/branch {roundId, workspace?}`) makes a conversation from the rounds up to and including one, as copies with ids of their own and the times they had, with their segments and tool calls. 🚫 is copied, so an ignored round stays out of the history sent to the model; 👍 and 👎 are not, since the vote was cast once, nor are *Always allow here* answers. `Conversation.BranchOf` and `BranchRound` keep where it came from (`branched {conversationId, roundId, title}` in the DTO), and its name is the source's with *(branch)*, *(branch 2)* and so on. A round still streaming is refused with 409 `round_running`.
+- **`List`** gives the conversation with the **latest round** first, no longer the newest one, so the Chat tab opens on the chat used last. `before` pages in that order. `allWorkspaces` lists every workspace's, and `search` those whose name, messages or replies hold a text, whatever its case, with a piece of the first message that does in `match` (without its Markdown).
+- **`conversation.changes`** (a live query over `conversation.Changes`, an `events.Bus` carried between processes) says which of the caller's own conversations changed, never what is in them; a browser lists them again.
+- **In the browser**: the *Chat history* side view (`editors/chat/HistoryView.tsx`, id `chats`), also opened by the button in the composer's row and `/history`; `openChat(registry, id)` and `startChat(registry)` (`editors/chat/requests.ts`) show a conversation in the Chat tab, as `workbench:chat/<id>` links do; `/rename <name>` and `/branch`; *Rename* and *Branched from …* on a conversation's divider, *Branch from here* under a reply. A conversation opened this way is alone in the scroll: the history is the way to the others.
+- **`openSideView` works on a phone**: `PhoneShell` opens its drawer at the view, so RAG Search's link to Context does too.
+- Tests: `conversationservice/impl/History_test.go`, `conversationhandlers/changes_test.go`, `components/chat/chatHistory.test.ts`; the walk is forge's `walks/15m.cjs`.
