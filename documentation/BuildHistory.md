@@ -2475,3 +2475,8 @@ What Claude Code needed to write lessons and guides on production: `liveclient.N
 ### Forge 77b-4: help in a tenant (2026-12-24)
 
 An account let into a tenant for a while to find a defect's cause, which leaves by itself (`MultiTenant.md`), the *Support* role and grants that do not make a member (`RBAC.md`), and everyone's jobs without what they handled (`Jobs.md`), each under *Changed in forge 77b-4*.
+
+
+### Forge 77c-1: an applied change read with its commands (2026-12-24)
+
+`change.read` gives who applied a change its commands and the ids of what they touched, so a program can keep it outside Axiom (`Live.md` › *Changed in forge 77c-1*).
