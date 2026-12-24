@@ -2484,3 +2484,7 @@ An account let into a tenant for a while to find a defect's cause, which leaves 
 ### Forge 77c-1: an applied change read with its commands (2026-12-24)
 
 `change.read` gives who applied a change its commands and the ids of what they touched, so a program can keep it outside Axiom (`Live.md` › *Changed in forge 77c-1*).
+
+### Forge 099-036 and 099-037: presence after a NATS restart, quiet journals (2026-12-24)
+
+`live/presence` makes its bucket again when NATS has restarted and lost it, and open `live.presence` queries follow the new one ([Live.md](../Live.md)); a bucket in memory storage must never be held as if it stayed. A watch of a missing bucket fails with the older `nats.ErrStreamNotFound`, not `jetstream`'s. The host daemon reads each network of LXD once (`lxd.Client.NetworkNames`, `Network`), since LXD logs an Open vSwitch error each time it is asked about a WireGuard interface.
