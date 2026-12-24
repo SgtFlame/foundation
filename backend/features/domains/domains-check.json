@@ -1,0 +1,18 @@
+{
+  "id": "domains-check",
+  "name": "Check a domain",
+  "description": "The job that looks after a domain (forge 23k-2), as the Infrastructure tenant's service: brings its zone's records in step, looks whether the world uses the zone, and asks for the next check.",
+  "kind": "server.action",
+  "version": 1,
+  "nodes": [
+    {"id": "call", "type": "event.call", "position": {"x": 0, "y": 0}, "config": {"outputs": [{"id": "domain", "type": "string", "description": "The infraDomain record's id"}]}},
+    {"id": "check", "type": "domains.check", "position": {"x": 340, "y": 0}},
+    {"id": "done", "type": "flow.return", "position": {"x": 680, "y": 0}, "config": {"outputs": [{"id": "state", "name": "state", "type": "string", "description": "The domain's state now"}]}}
+  ],
+  "edges": [
+    {"from": {"node": "call", "pin": "then"}, "to": {"node": "check", "pin": "then"}},
+    {"from": {"node": "call", "pin": "domain"}, "to": {"node": "check", "pin": "domain"}},
+    {"from": {"node": "check", "pin": "then"}, "to": {"node": "done", "pin": "then"}},
+    {"from": {"node": "check", "pin": "state"}, "to": {"node": "done", "pin": "state"}}
+  ]
+}

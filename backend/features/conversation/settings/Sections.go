@@ -138,6 +138,7 @@ func Contribute(reg *extensions.Registry) {
 		Defaults:    json.RawMessage(chatDefaults),
 		Version:     1,
 	})
+	contributeYou(reg)
 	var modes Modes
 	for _, m := range conversation.Modes.All(reg) {
 		modes.Modes = append(modes.Modes, Mode{ID: m.ID, Label: m.Label, Icon: m.Icon, GraphRef: m.GraphRef, Default: m.Default, Focus: m.Focus, Purpose: m.Purpose, MakesModes: m.MakesModes, Needs: m.Needs})
