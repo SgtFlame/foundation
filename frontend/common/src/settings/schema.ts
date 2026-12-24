@@ -139,3 +139,77 @@ export function allowsScope(schema: Schema, path: string, sectionScopes: readonl
   }
   return scopes.includes(scope)
 }
+
+// The part of schema with the settings that take values at scope and that
+// may be set there: plain ones, secrets or both. A list is one setting, so
+// its items are kept whole. Undefined when nothing is left.
+export function changeable(schema: Schema, scopes: readonly Scope[] | null, scope: Scope, may: { plain: boolean; secrets: boolean }): Schema | undefined {
+  const own = schema.scopes?.length ? schema.scopes : (scopes ?? [])
+  if (schema.type !== 'object') {
+    return own.includes(scope) && (schema.type === 'secret' ? may.secrets : may.plain) ? schema : undefined
+  }
+  const properties: Record<string, Schema> = {}
+  for (const [k, child] of Object.entries(schema.properties ?? {})) {
+    const kept = changeable(child, own, scope, may)
+    if (kept) properties[k] = kept
+  }
+  return Object.keys(properties).length > 0 ? { ...schema, properties } : undefined
+}
+
+// The property that names a list's items
+export function keyOf(list: Schema | undefined): string {
+  return list?.key ?? 'id'
+}
+
+// What a list item is called: its title, else its key
+export function itemName(item: unknown, keyName: string): string {
+  const title = getAt(item, 'title') ?? getAt(item, 'label')
+  if (typeof title === 'string' && title !== '') return title
+  const key = getAt(item, keyName)
+  return key === undefined || key === null ? '' : String(key)
+}
+
+// Where the item with this key is in a list; -1 when it is not there
+export function indexOfItem(items: readonly unknown[], keyName: string, key: string): number {
+  return items.findIndex((item) => String(getAt(item, keyName)) === key)
+}
+
+// The changes mine made to base, made to theirs instead: what a form holds
+// after the section was saved elsewhere. Undefined when both changed the
+// same setting, or the same item of a list, differently.
+export function rebase(schema: Schema, base: Value, mine: Value, theirs: Value): Value | undefined {
+  let out = theirs
+  for (const leaf of leaves(schema)) {
+    const [b, m, t] = [base, mine, theirs].map((v) => getAt(v, leaf.path))
+    if (deepEqual(m, b) || deepEqual(m, t)) continue
+    let next = m
+    if (!deepEqual(t, b)) {
+      if (leaf.schema.items?.type !== 'object' || ![b, m, t].every(Array.isArray)) return undefined
+      next = rebaseList(keyOf(leaf.schema), b as unknown[], m as unknown[], t as unknown[])
+      if (next === undefined) return undefined
+    }
+    out = setAt(out, leaf.path, next)
+  }
+  return out
+}
+
+// rebase for a list of keyed items: my order and removals, with their
+// changes to the items I left alone and the items they added at the end
+function rebaseList(keyName: string, base: unknown[], mine: unknown[], theirs: unknown[]): unknown[] | undefined {
+  const find = (items: unknown[], item: unknown) => items[indexOfItem(items, keyName, String(getAt(item, keyName)))]
+  const out: unknown[] = []
+  for (const m of mine) {
+    const b = find(base, m)
+    const t = find(theirs, m)
+    if (deepEqual(m, b)) {
+      if (t !== undefined) out.push(t) // else they removed it
+    } else if (deepEqual(t, b) || deepEqual(t, m)) out.push(m)
+    else return undefined
+  }
+  for (const b of base) {
+    // an item I removed and they changed
+    const t = find(theirs, b)
+    if (find(mine, b) === undefined && t !== undefined && !deepEqual(t, b)) return undefined
+  }
+  return [...out, ...theirs.filter((t) => find(base, t) === undefined && find(mine, t) === undefined)]
+}

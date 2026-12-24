@@ -2,31 +2,31 @@
 // dirty tracking, Save and Discard, server errors shown at their paths, and
 // a conflict when the section was saved elsewhere meanwhile.
 
-import { useState } from 'react'
-import { Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from '@mui/material'
+import { useEffect, useState } from 'react'
+import { Alert, Box, Button, Chip, CircularProgress, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import { SettingsObject } from '../../editors/settings/SettingsObject.ts'
 import { log } from '../../logging/index.ts'
 import { Config, ServiceError, type FieldError, type Scope, type View } from '../../services/Config.ts'
 import { configStore, useConfig } from '../../settings/configStore.ts'
 import type { ConfigurationContribution } from '../../settings/points.ts'
-import { getAt, leaves, patchFrom, setAt, type Schema, type Value } from '../../settings/schema.ts'
+import { getAt, leaves, patchFrom, rebase, setAt, type Schema, type Value } from '../../settings/schema.ts'
 import { SchemaField, type FieldContext } from './SchemaField.tsx'
 
 const settingsLog = log.In('settings')
 
-// readOnly shows the section at the scope without letting its plain
-// settings change: the user lacks config.write there (RBAC question 1).
-// secretsReadOnly does the same for its secrets, which have their own
-// permission (Secrets question 7), so an Application Administrator can set
-// the app's keys and nothing else.
-// hasSecrets tells whether a schema has a secret field
-function hasSecrets(schema: Schema): boolean {
-  if (schema.type === 'secret') return true
-  return Object.values(schema.properties ?? {}).some(hasSecrets) || (!!schema.items && hasSecrets(schema.items))
-}
-
-function SectionPanel({ section, scope, readOnly = false, secretsReadOnly = readOnly }: { section: ConfigurationContribution; scope: Scope; readOnly?: boolean; secretsReadOnly?: boolean }) {
+// shown is the part of the section's schema to draw: what the user may change
+// at the scope. open opens an editor tab: a list's item from its pencil, and
+// the section from its own. page draws the section as that tab.
+function SectionPanel({ section, shown, scope, open, page, onDirty }: {
+  section: ConfigurationContribution
+  shown: Schema
+  scope: Scope
+  open: (object: SettingsObject) => void
+  page?: boolean
+  onDirty?: (dirty: boolean) => void
+}) {
   const schema = section.schema as Schema
-  const locked = readOnly && (secretsReadOnly || !hasSecrets(schema))
   const entry = useConfig(section.id, scope)
   // The view editing started from: its value is what the patch is computed
   // against and its revision what the server checks
@@ -37,6 +37,21 @@ function SectionPanel({ section, scope, readOnly = false, secretsReadOnly = read
   const [conflict, setConflict] = useState(false)
   const [failure, setFailure] = useState<string>()
   const [saving, setSaving] = useState(false)
+
+  // Saved elsewhere while editing here (an item of its list in a tab of its
+  // own, another person): the changes made here move onto what was saved,
+  // unless both changed the same thing
+  const view = entry.view
+  if (view && base && view.revision !== base.revision) {
+    const moved = rebase(schema, base.value ?? {}, draft ?? base.value ?? {}, view.value ?? {})
+    if (moved) {
+      setBase(view)
+      setDraft(moved)
+      setConflict(false)
+    }
+  }
+  const dirtyNow = !!view && Object.keys(patchFrom(schema, (base ?? view).value ?? {}, draft ?? (base ?? view).value ?? {}, resets)).length > 0
+  useEffect(() => onDirty?.(dirtyNow), [onDirty, dirtyNow])
 
   if (!section.server) {
     return (
@@ -55,7 +70,7 @@ function SectionPanel({ section, scope, readOnly = false, secretsReadOnly = read
   const original = start.value ?? {}
   const value = draft ?? original
   const patch = patchFrom(schema, original, value, resets)
-  const dirty = Object.keys(patch).length > 0
+  const dirty = dirtyNow
   const changedElsewhere = base !== undefined && entry.view.revision !== base.revision
 
   const edit = (next: Value) => {
@@ -86,6 +101,7 @@ function SectionPanel({ section, scope, readOnly = false, secretsReadOnly = read
     } catch (err) {
       if (err instanceof ServiceError && err.status === 409) {
         setConflict(true)
+        void configStore.refresh(section.id, scope)
       } else {
         settingsLog.fromError(err).With('section', section.id).warn('cannot save %s', section.title)
         setFailure(err instanceof Error ? err.message : String(err))
@@ -111,8 +127,6 @@ function SectionPanel({ section, scope, readOnly = false, secretsReadOnly = read
     rootSchema: schema,
     sectionScopes: section.scopes,
     scope,
-    readOnly,
-    secretsReadOnly,
     original,
     draft: value,
     sources: start.sources ?? {},
@@ -127,25 +141,36 @@ function SectionPanel({ section, scope, readOnly = false, secretsReadOnly = read
     },
     errors: Object.fromEntries(errors.map((e) => [e.path, e.message])),
     onChange: (path, v) => edit(setAt(value, path, v)),
+    openItem: (list, item) => open(new SettingsObject(section, scope, list, item)),
+    page,
   }
   const Editor = section.Editor
 
   return (
     <Panel
       section={section}
+      sticky={page}
       actions={
-        locked ? (
-          <Chip size="small" label="Read-only" title={`You may not change ${section.title} at the ${scope} scope`} />
-        ) : (
-          <Stack direction="row" spacing={1}>
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            {page && (errors.length > 0 || failure) && (
+              <Typography variant="body2" role="alert" sx={{ color: 'error.main' }}>
+                Not saved
+              </Typography>
+            )}
             <Button size="small" disabled={!dirty || saving} onClick={discard}>
               Discard
             </Button>
             <Button size="small" variant="contained" disabled={!dirty || saving} onClick={() => void save()}>
               Save
             </Button>
+            {!page && (
+              <Tooltip title="Edit in a tab">
+                <IconButton size="small" onClick={() => open(new SettingsObject(section, scope))} aria-label={`Edit ${section.title}`}>
+                  <EditOutlinedIcon fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            )}
           </Stack>
-        )
       }
     >
       {(conflict || changedElsewhere) && (
@@ -185,16 +210,17 @@ function SectionPanel({ section, scope, readOnly = false, secretsReadOnly = read
       {Editor ? (
         <Editor value={value} onChange={(v) => edit(v as Value)} schema={schema} errors={ctx.errors} />
       ) : (
-        <SchemaField schema={schema} path="" value={value} ctx={ctx} />
+        <SchemaField schema={shown} path="" value={value} ctx={ctx} />
       )}
     </Panel>
   )
 }
 
-function Panel({ section, actions, children }: { section: ConfigurationContribution; actions?: React.ReactNode; children: React.ReactNode }) {
+// sticky keeps the title and Save in sight while a long form scrolls
+function Panel({ section, sticky, actions, children }: { section: ConfigurationContribution; sticky?: boolean; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Paper variant="outlined" sx={{ p: 1.5, mb: 2 }}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 0.5, ...(sticky && { position: 'sticky', top: 0, zIndex: 2, bgcolor: 'background.paper', py: 0.5 }) }}>
         <Typography variant="subtitle1" sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
           {section.title}
         </Typography>
