@@ -2538,3 +2538,7 @@ A tab in the background is `display: none`, where a virtual list and its rows me
 ### Forge 23h-1 to 23h-3: receiving mail, and phones and mail programs (2026-12-24)
 
 `mailservice` receives (`receive.go`, `front.go`: the MX need, device passwords, unknown addresses, lockouts, storage limits, clearing out), `mailstore` gains `Prepare`, `Size`, `Clear`, `Sweep` and `pop3store`, `features/mailfront` (`axiomd mail`, `axiomd-mail.service`) is the server that faces the internet, and `mailfront/wire` the sessions between them on `ctl.mail.>`. `wiring.StartMail`, `Env.MailStore`, `MailFront`, `MailIMAP` and `MailSubmit` join them; Forge gives the last two ([MailService.md](../MailService.md)).
+
+### Forge 23h-4 and 23h-5: device passwords on a page, and the mail server on a machine (2026-12-24)
+
+The `mail.devices` component makes and removes a mailbox's device passwords without one passing through a page's state, a graph or DevTools: `live.call` takes `secret`, as `live.command` does, for a call whose answer holds one. `cli infra mail-server` sets the mail server's public name and address (`mail.service`), and `monitoring/figures/Health.go` has the mail container as the *Mail server* service ([MailService.md](../MailService.md)).
