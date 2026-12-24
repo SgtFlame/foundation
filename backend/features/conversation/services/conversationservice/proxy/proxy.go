@@ -78,6 +78,14 @@ func (p *Proxy) SetWorkspaces(args conversationservice.SetWorkspacesArgs) conver
 	return services.Call[conversationservice.SetWorkspacesResponse](p.C, Service, "SetWorkspaces", args)
 }
 
+func (p *Proxy) Rename(args conversationservice.RenameArgs) conversationservice.RenameResponse {
+	return services.Call[conversationservice.RenameResponse](p.C, Service, "Rename", args, services.Idempotent())
+}
+
+func (p *Proxy) Branch(args conversationservice.BranchArgs) conversationservice.BranchResponse {
+	return services.Call[conversationservice.BranchResponse](p.C, Service, "Branch", args)
+}
+
 func (p *Proxy) SaveToolCall(args conversationservice.SaveToolCallArgs) conversationservice.SaveToolCallResponse {
 	return services.Call[conversationservice.SaveToolCallResponse](p.C, Service, "SaveToolCall", args, services.Idempotent())
 }

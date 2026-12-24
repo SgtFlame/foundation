@@ -247,3 +247,6 @@ Each workspace has its own favorites and its own state of the main menu (forge `
 - Neither is a tool, an op or activity. *Duplicate* copies both.
 - **In the browser**: `favorites/useFavorites.ts` and `workspace/menuStore.ts` (`useMenuState()`). A window set to *Don't save this window* keeps its menu to itself, but shares the favorites. The last menu is kept in `localStorage` only so a reload draws it at once. The side view open in the menu's place is the browser's alone, and a switch closes it.
 - Tested by `TestFavorites`, `TestMenu` and forge's walk `walks/089.json`.
+
+## Changed in forge 15m
+A workspace's chats are listed by their latest round, so a switch opens the chat used last there, not the newest. The *Chat history* side view lists the tab's workspace's chats, or every workspace's with *All workspaces*; a chat of another workspace opened from it stays where it belongs, and a branch belongs to the tab's workspace ([ChatCompletion.md](ChatCompletion.md#changed-in-forge-15m)).

@@ -84,6 +84,14 @@ func WithWorkspaceList(list conversation.WorkspaceList) Option {
 	}
 }
 
+// WithChanges sets the bus that carries which conversations changed to
+// their owner's browsers (forge 15m: the conversation.changes query).
+func WithChanges(changes *conversation.Changes) Option {
+	return func(s *service) {
+		s.changes = changes
+	}
+}
+
 // WithCalls makes Answer reach a round waiting in another process (forge
 // 21c): each waiting call is also served on its services.WaitSubject with
 // opts (how the server trusts its callers), and an answer for a call not

@@ -104,11 +104,18 @@ func (h *host) Say(text string) error {
 }
 
 func (h *host) SetTitle(title string) {
-	h.r.conversation.Title = title
 	persist := context.WithoutCancel(h.args.Context())
-	if err := h.s.db.WithContext(persist).Model(&h.r.conversation).Update("title", title).Error; err != nil {
-		log.With("conversationId", h.r.conversation.ID).Error(persist, err, "cannot store the title of conversation %d", h.r.conversation.ID)
+	// A name the person gave stays, one given while this round ran too
+	// (forge 15m)
+	res := h.s.db.WithContext(persist).Model(&conversation.Conversation{}).Where("id = ? AND renamed = ?", h.r.conversation.ID, false).Update("title", title)
+	switch {
+	case res.Error != nil:
+		log.With("conversationId", h.r.conversation.ID).Error(persist, res.Error, "cannot store the title of conversation %d", h.r.conversation.ID)
+	case res.RowsAffected == 0:
+		return
 	}
+	h.r.conversation.Title = title
+	h.s.changed(h.args.ServiceArgs, h.r.conversation.ID)
 	titled := h.r.conversation
 	h.emit(conversationservice.SendEvent{Kind: conversationservice.EventTitle, Conversation: &titled})
 }

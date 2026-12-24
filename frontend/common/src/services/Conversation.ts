@@ -15,13 +15,22 @@ export { ServiceError } from './http/client.ts'
 export interface Conversation {
   id: string
   created: string // RFC 3339
-  title?: string // generated after the first round
+  title?: string // generated after the first round, or the person's own (forge 15m)
   mode?: string // the chat.modes id its rounds run in (forge 06i)
   lastRoundAt: string
   contextSettings?: Record<string, unknown> // by chat.contextSettings id
   // Forge 16d: the workspace it belongs to, and the others it is shown in
   workspace?: string
   shownIn?: string[]
+  branched?: Branched // what it was branched from (forge 15m)
+  match?: string // of a search: a piece of the message or reply that holds the text
+}
+
+// Where a branch comes from (forge 15m)
+export interface Branched {
+  conversationId: string
+  roundId: string // the round it was branched after
+  title?: string // the conversation's name now
 }
 
 // Where a cited segment opens: a Chronicle entry, a Volume file's lines,
@@ -207,14 +216,16 @@ export interface Followed {
 }
 
 export interface ListRequest {
-  before?: string // only conversations older than this one
+  before?: string // only conversations after this one in the list
   limit?: number // 5 by default, at most 50
   ids?: string[] // only these conversations
   workspace?: string // one of the caller's workspaces (forge 16d); empty is Default unless ids are given
+  allWorkspaces?: boolean // every workspace's (forge 15m)
+  search?: string // only those whose name, messages or replies hold this text (forge 15m)
 }
 
 export interface ListResponse extends ResponseStatus {
-  conversations?: Conversation[] // newest first
+  conversations?: Conversation[] // the latest round first
   more?: boolean
 }
 
@@ -277,6 +288,28 @@ export interface WorkspacesRequest {
 }
 
 export interface WorkspacesResponse extends ResponseStatus {
+  conversation?: Conversation
+}
+
+// Names a conversation for good (forge 15m)
+export interface RenameRequest {
+  conversationId: string
+  title: string // at most maxTitle characters
+}
+
+export const maxTitle = 120
+
+export interface RenameResponse extends ResponseStatus {
+  conversation?: Conversation
+}
+
+// Starts a conversation holding another's rounds up to one (forge 15m)
+export interface BranchRequest {
+  roundId: string // the last round the branch keeps
+  workspace?: string // the workspace the branch belongs to; Default when omitted
+}
+
+export interface BranchResponse extends ResponseStatus {
   conversation?: Conversation
 }
 
@@ -372,6 +405,18 @@ export const Conversations = {
 
   async setWorkspaces(request: WorkspacesRequest): Promise<WorkspacesResponse> {
     const response = await http.post<WorkspacesResponse>('/conversation/workspaces', request)
+    return response.data
+  },
+
+  // 400 empty_title or title_too_long, 404 for another's conversation
+  async rename(request: RenameRequest): Promise<RenameResponse> {
+    const response = await http.post<RenameResponse>('/conversation/rename', request)
+    return response.data
+  },
+
+  // 404 round_not_found, 409 round_running while its reply streams
+  async branch(request: BranchRequest): Promise<BranchResponse> {
+    const response = await http.post<BranchResponse>('/conversation/branch', request)
     return response.data
   },
 

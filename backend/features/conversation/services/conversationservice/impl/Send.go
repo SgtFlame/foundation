@@ -188,6 +188,7 @@ func (s *service) start(args conversationservice.SendArgs) (*round, *features.Se
 	if err != nil {
 		return nil, args.Fail(http.StatusInternalServerError, log.Wrap(err))
 	}
+	s.changed(args.ServiceArgs, r.conversation.ID)
 	return r, nil
 }
 
@@ -314,6 +315,7 @@ func (s *service) complete(args conversationservice.SendArgs, done *conversation
 	if err := s.db.WithContext(persist).Save(done).Error; err != nil {
 		log.With("roundId", done.ID).Error(persist, err, "cannot store the reply of round %d", done.ID)
 	}
+	s.changed(args.ServiceArgs, done.ConversationID)
 	finished := *done
 	emit(conversationservice.SendEvent{Kind: conversationservice.EventDone, Round: &finished})
 	s.end(args, finished)

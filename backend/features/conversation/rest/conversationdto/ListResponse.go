@@ -7,7 +7,7 @@ import (
 
 type ListResponse struct {
 	rest.Status
-	Conversations []Conversation `json:"conversations,omitempty"` // newest first
+	Conversations []Conversation `json:"conversations,omitempty"` // the latest round first
 	More          bool           `json:"more,omitempty"`
 }
 
@@ -16,7 +16,9 @@ type ListResponse struct {
 func ListResponseFrom(resp conversationservice.ListResponse) ListResponse {
 	out := ListResponse{Status: rest.StatusFrom(resp.Common), More: resp.More}
 	for _, c := range resp.Conversations {
-		out.Conversations = append(out.Conversations, ConversationFrom(c).WithPlaces(resp.Places[c.ID]))
+		dto := ConversationFrom(c).WithPlaces(resp.Places[c.ID]).WithSource(c, resp.Sources)
+		dto.Match = resp.Matches[c.ID]
+		out.Conversations = append(out.Conversations, dto)
 	}
 	return out
 }

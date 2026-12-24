@@ -1,11 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Box, Checkbox, Chip, CircularProgress, Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material'
+import { Box, Checkbox, Chip, CircularProgress, Divider, IconButton, ListItemIcon, ListItemText, Link, Menu, MenuItem, Stack, Tooltip, Typography } from '@mui/material'
 import CloseIcon from '@mui/icons-material/Close'
+import CallSplitIcon from '@mui/icons-material/CallSplit'
+import EditIcon from '@mui/icons-material/Edit'
 import MoreVertIcon from '@mui/icons-material/MoreVert'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { ChatMode } from '../../services/Conversation.ts'
 import type { ChatLevel } from './levels.ts'
+import { untitled } from './chatHistory.ts'
+import RenameField from './RenameField.tsx'
 import RoundView, { type RoundActions } from './RoundView.tsx'
 import type { ChatRound, ChatThread, WorkspacesChange } from './useChatStream.ts'
 import { dayKey } from '../../time/format.ts'
@@ -123,25 +127,65 @@ function PlacesMenu({ thread, places, title }: { thread: ChatThread; places: Cha
   )
 }
 
-function ConversationDivider({ thread, current, onEnd, places }: { thread: ChatThread; current: boolean; onEnd: () => void; places?: ChatPlaces }) {
+// What can be done with a conversation itself (forge 15m)
+export interface ConversationActions {
+  onRename?: (id: string, title: string) => void
+  onOpenConversation?: (id: string) => void // the one a branch comes from
+}
+
+function ConversationDivider({ thread, current, onEnd, places, onRename, onOpenConversation }: { thread: ChatThread; current: boolean; onEnd: () => void; places?: ChatPlaces } & ConversationActions) {
+  const [renaming, setRenaming] = useState(false)
   const c = thread.conversation
-  const title = c?.title || (c ? 'Untitled conversation' : 'New conversation')
+  const title = c?.title || (c ? untitled : 'New chat')
+  const branched = c?.branched
   // A conversation of another workspace, shown here (or moved away)
   const from = places && c?.workspace && places.current && c.workspace !== places.current ? places.workspaces.find((w) => w.id === c.workspace)?.name : undefined
   return (
     <Divider sx={{ px: 2, pt: 2, pb: 1 }}>
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
-        <Chip size="small" label={title} variant={current ? 'filled' : 'outlined'} />
+      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center', width: 'max-content', maxWidth: 'min(720px, 80vw)' }}>
+        {renaming && c ? (
+          <RenameField
+            title={c.title ?? ''}
+            onDone={(name) => {
+              setRenaming(false)
+              if (name) onRename?.(c.id, name)
+            }}
+          />
+        ) : (
+          <Chip size="small" label={title} variant={current ? 'filled' : 'outlined'} sx={{ maxWidth: 'min(420px, 70vw)' }} />
+        )}
+        {c && onRename && !renaming && (
+          <Tooltip title="Rename this chat">
+            <IconButton size="small" aria-label={`Rename ${title}`} onClick={() => setRenaming(true)}>
+              <EditIcon fontSize="inherit" />
+            </IconButton>
+          </Tooltip>
+        )}
         {c && <TimeStamp value={c.created} format="auto" prefix="started " />}
         {from && (
           <Typography variant="caption" color="text.secondary">
             From your {from} workspace
           </Typography>
         )}
+        {branched && (
+          <Link
+            component="button"
+            variant="caption"
+            color="text.secondary"
+            onClick={() => onOpenConversation?.(branched.conversationId)}
+            sx={{ display: 'inline-flex', alignItems: 'center', maxWidth: 260, minWidth: 0 }}
+            title="Open the chat this one was branched from"
+          >
+            <CallSplitIcon sx={{ fontSize: 14, mr: 0.25 }} />
+            <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              Branched from {branched.title || untitled}
+            </Box>
+          </Link>
+        )}
         {places && <PlacesMenu thread={thread} places={places} title={title} />}
         {current && thread.rounds.some((r) => !r.note) && (
-          <Tooltip title="End this conversation; the next message starts a new one (/new)">
-            <IconButton size="small" onClick={onEnd} aria-label="New conversation">
+          <Tooltip title="End this chat; the next message starts a new one (/new)">
+            <IconButton size="small" onClick={onEnd} aria-label="New chat">
               <CloseIcon fontSize="inherit" />
             </IconButton>
           </Tooltip>
@@ -167,12 +211,15 @@ function ChatTranscript({
   onFeedback,
   onAnswerTool,
   onUndoSwitch,
+  onBranch,
+  onRename,
+  onOpenConversation,
   clientTools,
   onOpenLink,
   onDebug,
   tail,
   places,
-}: RoundActions & {
+}: RoundActions & ConversationActions & {
   threads: readonly ChatThread[]
   more: boolean
   loading: boolean
@@ -268,10 +315,10 @@ function ChatTranscript({
                     )}
                   </Stack>
                 )}
-                {row.kind === 'divider' && <ConversationDivider thread={row.thread} current={row.current} onEnd={onNewConversation} places={places} />}
+                {row.kind === 'divider' && <ConversationDivider thread={row.thread} current={row.current} onEnd={onNewConversation} places={places} onRename={onRename} onOpenConversation={onOpenConversation} />}
                 {row.kind === 'tail' && tail}
                 {row.kind === 'day' && <Box sx={{ px: 2 }}><DayDivider value={row.time} /></Box>}
-                {row.kind === 'round' && <RoundView round={row.round} levels={levels} modes={modes} switched={row.switched} onOpenSegment={onOpenSegment} onFeedback={onFeedback} onAnswerTool={onAnswerTool} onUndoSwitch={onUndoSwitch} clientTools={clientTools} onOpenLink={onOpenLink} onDebug={onDebug} />}
+                {row.kind === 'round' && <RoundView round={row.round} levels={levels} modes={modes} switched={row.switched} onOpenSegment={onOpenSegment} onFeedback={onFeedback} onAnswerTool={onAnswerTool} onUndoSwitch={onUndoSwitch} onBranch={onBranch} clientTools={clientTools} onOpenLink={onOpenLink} onDebug={onDebug} />}
               </Box>
             )
           })}

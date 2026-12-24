@@ -36,6 +36,7 @@ func (s *service) SetMode(args conversationservice.SetModeArgs) conversationserv
 			return conversationservice.SetModeResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
 		}
 		c.Mode = mode.ID
+		s.changed(args.ServiceArgs, c.ID)
 	}
 	return conversationservice.SetModeResponse{Common: features.OK(), Conversation: c}
 }

@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Chip, CircularProgress, Divider, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material'
 import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined'
+import CallSplitIcon from '@mui/icons-material/CallSplit'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import { roundStopped, type ChatMode, type RoundFeedback, type RoundSegment } from '../../services/Conversation.ts'
 import MarkdownText from '../markdown/MarkdownText.tsx'
@@ -50,6 +51,7 @@ export interface RoundActions {
   onOpenLink?: (href: string) => boolean // a click on a reply's link; true when followed (workbench: links)
   onDebug?: (round: ChatRound) => void // opens what the round did; given only to who may (forge 15l)
   onUndoSwitch?: (round: ChatRound) => void // runs a round the pre-mode switched again in the mode it left (forge 15f)
+  onBranch?: (round: ChatRound) => void // starts a chat holding everything up to this round (forge 15m)
 }
 
 
@@ -66,6 +68,7 @@ function RoundView({
   onFeedback,
   onAnswerTool,
   onUndoSwitch,
+  onBranch,
   clientTools,
   onOpenLink,
   onDebug,
@@ -92,7 +95,7 @@ function RoundView({
   const judgeable = !streaming && !failed && !!round.reply && !round.id.startsWith('local-')
   return (
     <Stack
-      sx={{ px: 2, py: 1, opacity: ignored ? 0.5 : 1, '&:hover .round-footer, &:hover .round-feedback': { opacity: 1 } }}
+      sx={{ px: 2, py: 1, opacity: ignored ? 0.5 : 1, '&:hover .round-footer, &:hover .round-feedback': { opacity: 1 }, '@media (hover: none)': { '& .round-feedback': { opacity: 1 } } }}
       spacing={1}
       title={ignored ? 'Ignored: this exchange is left out of the rest of the conversation' : undefined}
     >
@@ -196,17 +199,26 @@ function RoundView({
       )}
       {!streaming && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          {round.reply && (
+          {(round.reply || (onBranch && !round.id.startsWith('local-'))) && (
             <Stack
               direction="row"
               className="round-feedback"
               sx={{ alignItems: 'center', opacity: round.feedback ? 1 : 0, transition: 'opacity 120ms', '&:focus-within': { opacity: 1 } }}
             >
-              <Tooltip title="Copy the reply">
-                <IconButton size="small" aria-label="Copy the reply" onClick={() => void navigator.clipboard?.writeText(round.reply)} sx={{ opacity: 0.6 }}>
-                  <ContentCopyIcon sx={{ fontSize: 16 }} />
-                </IconButton>
-              </Tooltip>
+              {round.reply && (
+                <Tooltip title="Copy the reply">
+                  <IconButton size="small" aria-label="Copy the reply" onClick={() => void navigator.clipboard?.writeText(round.reply)} sx={{ opacity: 0.6 }}>
+                    <ContentCopyIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
+              {onBranch && !round.id.startsWith('local-') && (
+                <Tooltip title="Branch from here: a new chat with everything up to this reply">
+                  <IconButton size="small" aria-label="Branch from here" onClick={() => onBranch(round)} sx={{ opacity: 0.6 }}>
+                    <CallSplitIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
               {judgeable && onFeedback && <FeedbackButtons value={round.feedback} onChange={(f) => onFeedback(round, f)} />}
             </Stack>
           )}

@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 export interface ChatFocus {
   owner: string // the chat's tab id
   key: string // the conversation's key: its id, or a local key until it is stored
+  conversationId?: string // once it is stored
   title?: string // the conversation's title, when it has one
   chosen: readonly string[] // entry ids chosen for its last round
   changed: readonly string[] // entry ids its last memory update updated or proposed
@@ -36,5 +37,7 @@ export function useChatFocus(): ChatFocus | undefined {
   return useSyncExternalStore(subscribe, () => focus)
 }
 
-// The Context side view's id, for openSideView
+// The Chat history side view's id (forge 15m), and the Context side view's,
+// for openSideView
+export const historyViewId = 'chats'
 export const contextViewId = 'context'

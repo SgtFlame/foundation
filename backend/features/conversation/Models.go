@@ -26,6 +26,12 @@ type Conversation struct {
 	// one its first message was sent from, or the one it was moved to. An
 	// empty or no longer existing id is their Default's (OwnWorkspace).
 	WorkspaceID string `gorm:"index;not null;default:''"`
+	// Renamed says the person named it (forge 15m), so no mode graph names
+	// it again; BranchOf and BranchRound are the conversation and round it
+	// was branched from, 0 for one that was not
+	Renamed     bool   `gorm:"not null;default:false"`
+	BranchOf    uint64 `gorm:"index;not null;default:0"`
+	BranchRound uint64 `gorm:"not null;default:0"`
 }
 
 // ConversationWorkspace shows a conversation in another of its owner's
