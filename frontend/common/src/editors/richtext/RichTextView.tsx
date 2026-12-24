@@ -76,6 +76,7 @@ import type { KeeperInfo } from './keepers.ts'
 import { CommentsPanel, pendingFrom, type PendingComment, type Person } from './CommentsPanel.tsx'
 import { SuggestionsPanel } from './SuggestionsPanel.tsx'
 import { ChipMenu } from './ChipMenu.tsx'
+import { EmojiShortcodes, EmojiTyping } from './emojiTyping.tsx'
 import type { ChipChoice } from './chips.ts'
 import { session as browserSession } from '../../session/session.ts'
 import RateReviewOutlinedIcon from '@mui/icons-material/RateReviewOutlined'
@@ -164,6 +165,7 @@ export function RichTextView(p: RichTextViewProps) {
   const editor = useEditor({
     extensions: [
       ...baseExtensions(),
+      EmojiShortcodes,
       FindHighlight,
       Suggesting.configure({
         active: () => suggestingRef.current,
@@ -287,7 +289,7 @@ export function RichTextView(p: RichTextViewProps) {
   // The editor sits in the same place in the tree whatever the mode and
   // lock: TipTap's EditorContent moved in the tree keeps its node views in
   // a store no longer drawn, so chips and bound blocks render empty
-  const withChips = (content: ReactNode) => (editor ? <ChipMenu editor={editor} people={chipPeople} records={chipRecords} disabled={locked}>{content}</ChipMenu> : content)
+  const withChips = (content: ReactNode) => (editor ? <ChipMenu editor={editor} people={chipPeople} records={chipRecords} disabled={locked}><EmojiTyping editor={editor} disabled={locked}>{content}</EmojiTyping></ChipMenu> : content)
   const mayComment = !!p.comments && (commentAccess === 'write' || commentAccess === 'comment')
   const review = editor && (
     <>

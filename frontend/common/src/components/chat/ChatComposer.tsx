@@ -1,7 +1,10 @@
-import { useState, type ReactNode, type Ref } from 'react'
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { IconButton, List, ListItemButton, ListItemText, Paper, Stack, TextField, Tooltip } from '@mui/material'
 import SendIcon from '@mui/icons-material/Send'
 import StopIcon from '@mui/icons-material/Stop'
+import { expandShortcodes, warmEmoji } from '../../emoji/emoji.ts'
+import { EmojiMenu } from '../../emoji/EmojiMenu.tsx'
+import { useShortcodes } from '../../emoji/useShortcodes.ts'
 import type { ChatCommandContribution } from '../../editors/chat/points.ts'
 
 // The message box: Enter sends and Shift+Enter adds a line; "/" lists the
@@ -25,6 +28,10 @@ function ChatComposer({
   inputRef?: Ref<HTMLTextAreaElement> // the message box, to give it focus back (after the /mode list)
 }) {
   const [text, setText] = useState('')
+  const box = useRef<HTMLTextAreaElement>(null)
+  // The box is the caller's to focus and ours to put the caret in
+  useImperativeHandle(inputRef, () => box.current as HTMLTextAreaElement)
+  const emoji = useShortcodes({ text, setText, input: box })
   const command = /^\/(\S*)(?:\s+([\s\S]*))?$/.exec(text)
   const matching = command && !text.includes('\n') ? commands.filter((c) => c.id.startsWith(command[1])) : []
   const exact = command ? commands.find((c) => c.id === command[1]) : undefined
@@ -40,7 +47,8 @@ function ChatComposer({
       return
     }
     if (pending) return
-    onSend(trimmed)
+    onSend(expandShortcodes(trimmed))
+    emoji.close()
     setText('')
   }
 
@@ -57,6 +65,11 @@ function ChatComposer({
           </List>
         </Paper>
       )}
+      {emoji.items.length > 0 && (
+        <Paper elevation={4} sx={{ position: 'absolute', bottom: '100%', left: 8, mb: 0.5, minWidth: 260, maxHeight: 280, overflow: 'auto', zIndex: 1 }}>
+          <EmojiMenu items={emoji.items} active={emoji.active} onChoose={emoji.choose} />
+        </Paper>
+      )}
       {tools && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           {tools}
@@ -71,14 +84,23 @@ function ChatComposer({
           size="small"
           placeholder="Message the assistant. / for commands"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            if (!emoji.typed(e.target.value, e.target.selectionStart ?? e.target.value.length)) setText(e.target.value)
+          }}
+          onSelect={(e) => {
+            const el = e.target as HTMLTextAreaElement
+            emoji.moved(el.value, el.selectionStart ?? el.value.length)
+          }}
+          onFocus={warmEmoji}
+          onBlur={emoji.close}
           onKeyDown={(e) => {
+            if (emoji.key(e)) return
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
               submit()
             }
           }}
-          inputRef={inputRef}
+          inputRef={box}
           slotProps={{ htmlInput: { 'aria-label': 'Message' } }}
         />
         {pending ? (

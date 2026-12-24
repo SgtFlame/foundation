@@ -13,6 +13,7 @@ import EditIcon from '@mui/icons-material/Edit'
 import FlightTakeoffIcon from '@mui/icons-material/FlightTakeoff'
 import { custom, dnd, lastsLabels, away as awayArgs, awayProblem, type Lasts } from './status.ts'
 import { sendPeople, useAvailability, useMe, useMembers, useMyProfile, type Profile } from './usePeople.ts'
+import { EmojiField } from '../emoji/EmojiPicker.tsx'
 import { StatusDot } from './StatusDot.tsx'
 import { useViewerZone } from '../time/zone.ts'
 import { dayKey } from '../time/format.ts'
@@ -115,7 +116,7 @@ export function StatusDialog({ profile, zone, onClose }: { profile: Profile | nu
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
           <Stack direction="row" spacing={1}>
-            <TextField label="Emoji" value={emoji} onChange={(e) => setEmoji(e.target.value)} sx={{ width: 90 }} slotProps={{ htmlInput: { maxLength: 8 } }} />
+            <EmojiField value={emoji} onChange={setEmoji} />
             <TextField label="What's happening" value={text} onChange={(e) => setText(e.target.value)} fullWidth autoFocus placeholder="Heads down, In a workshop…" />
           </Stack>
           <TextField select label="Clear after" value={lasts} onChange={(e) => setLasts(e.target.value as Lasts)}>

@@ -1,7 +1,7 @@
 // node --test src/**/*.test.ts (yarn test in frontend/common)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { complete, mentionedPeople, mentionsIn, suggestEmoji, suggestMentions, tokenAt, typingDue, type Mentionable } from './composerText.ts'
+import { complete, mentionedPeople, mentionsIn, suggestMentions, tokenAt, typingDue, type Mentionable } from './composerText.ts'
 
 const people: Mentionable[] = [
   { id: '7', name: 'ana', label: 'Ana Lima', kind: 'user' },
@@ -11,12 +11,9 @@ const people: Mentionable[] = [
 ]
 
 test('the token the caret ends is found, and only after a space', () => {
-  assert.deepEqual(tokenAt('hi @an', 6), { kind: 'mention', query: 'an', start: 3, end: 6 })
-  assert.deepEqual(tokenAt('@', 1), { kind: 'mention', query: '', start: 0, end: 1 })
+  assert.deepEqual(tokenAt('hi @an', 6), { query: 'an', start: 3, end: 6 })
+  assert.deepEqual(tokenAt('@', 1), { query: '', start: 0, end: 1 })
   assert.equal(tokenAt('mail@an', 7), undefined) // an address, not a mention
-  assert.deepEqual(tokenAt('nice :thu', 9), { kind: 'emoji', query: 'thu', start: 5, end: 9 })
-  assert.equal(tokenAt('ok :)', 5), undefined)
-  assert.equal(tokenAt('ok :t', 5), undefined) // too short to search
   assert.equal(tokenAt('@ana done', 9), undefined)
 })
 
@@ -27,16 +24,9 @@ test('mentions are suggested by name, then by the shown name', () => {
   assert.equal(suggestMentions(people, '').length, 4)
 })
 
-test('emoji are suggested by name', () => {
-  assert.equal(suggestEmoji('thumbs')[0].char, '👍')
-  assert.ok(suggestEmoji('rock').some((e) => e.char === '🚀'))
-})
-
 test('completing replaces the token and puts the caret after a space', () => {
   const t = tokenAt('hi @an and', 6)!
   assert.deepEqual(complete('hi @an and', t, '@ana'), { text: 'hi @ana and', caret: 8 })
-  const e = tokenAt('yes :thu', 8)!
-  assert.deepEqual(complete('yes :thu', e, '👍'), { text: 'yes 👍 ', caret: 7 })
 })
 
 test('a sent text names the people it mentions once, in order', () => {

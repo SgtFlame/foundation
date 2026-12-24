@@ -306,7 +306,7 @@ func (x *Session) Call(ctx adapter.Context, op string, args json.RawMessage) (js
 			if op == "reaction.remove" {
 				method = "reactions.remove"
 			}
-			err = x.call(ctx, method, url.Values{"channel": {a.Channel}, "timestamp": {a.ID}, "name": {strings.Trim(a.Emoji, ":")}}, nil)
+			err = x.call(ctx, method, url.Values{"channel": {a.Channel}, "timestamp": {a.ID}, "name": {messaging.ShortNameOf(a.Emoji)}}, nil)
 			if e := connectors.AsError(err); e != nil && (strings.HasSuffix(e.Message, "already_reacted") || strings.HasSuffix(e.Message, "no_reaction")) {
 				err = nil
 			}
@@ -621,7 +621,7 @@ func convert(m sMessage, channel string, dir map[string]sUser) messaging.Message
 		out.Files = append(out.Files, messaging.File{ID: f.ID, Name: name, Size: f.Size, ContentType: f.Mimetype, URL: f.URL})
 	}
 	for _, r := range m.Reactions {
-		out.Reactions = append(out.Reactions, messaging.Reaction{Emoji: r.Name, Count: r.Count, Users: r.Users})
+		out.Reactions = append(out.Reactions, messaging.Reaction{Emoji: messaging.ReactionOf(r.Name), Count: r.Count, Users: r.Users})
 	}
 	out.Actions = actionsOf(m.Blocks)
 	return out
@@ -970,7 +970,8 @@ var (
 )
 
 // FromSlack turns Slack's text into Markdown: <@U1> is @U1, <#C1|name>
-// #name, <url|text> [text](url), <!here> @here, then Slack's escapes.
+// #name, <url|text> [text](url), <!here> @here, then Slack's escapes, and
+// :grin: (how Slack writes every emoji) 😁.
 func FromSlack(s string) string {
 	s = slackToken.ReplaceAllStringFunc(s, func(t string) string {
 		in := t[1 : len(t)-1]
@@ -991,7 +992,7 @@ func FromSlack(s string) string {
 		}
 		return target
 	})
-	return strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&").Replace(s)
+	return messaging.ExpandShortcodes(strings.NewReplacer("&lt;", "<", "&gt;", ">", "&amp;", "&").Replace(s))
 }
 
 // ToSlack turns Markdown into Slack's text: escapes first, then @U1 as

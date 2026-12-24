@@ -256,6 +256,9 @@ func TestText(t *testing.T) {
 	if back := slack.FromSlack(sl); back != md {
 		t.Fatalf("back: %s", back)
 	}
+	if got := slack.FromSlack("Shipped :tada: at 10:30:15"); got != "Shipped 🎉 at 10:30:15" {
+		t.Fatal(got)
+	}
 	if got := slack.FromSlack("<!here> in <#C1|general>"); got != "@here in #general" {
 		t.Fatal(got)
 	}

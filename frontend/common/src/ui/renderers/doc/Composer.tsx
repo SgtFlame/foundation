@@ -1,6 +1,6 @@
 // chat.composer (forge 26d-2): a Markdown message box for a channel. @
-// suggests people and agents from the mentions prop (bound to a query), :
-// suggests emoji, attachments (the clip, a paste, or a drop on the
+// suggests people and agents from the mentions prop (bound to a query), :gr
+// suggests emoji and :grin: becomes 😁, attachments (the clip, a paste, or a drop on the
 // channel, forge 68v-2) are uploaded for the channel's messages, or with
 // no channel as record files of the entity prop, Enter sends and
 // Shift+Enter adds a line. It emits send {text, mentions, files} and,
@@ -10,15 +10,19 @@
 // conversation's peer, shown already).
 
 import { useRef, useState, type KeyboardEvent } from 'react'
-import { Box, IconButton, List, ListItemButton, ListItemText, Paper, Stack, TextField, Tooltip } from '@mui/material'
+import { IconButton, List, ListItemButton, ListItemText, Paper, Stack, TextField, Tooltip } from '@mui/material'
 import SendIcon from '@mui/icons-material/Send'
 import SmartToyIcon from '@mui/icons-material/SmartToy'
 import type { RendererProps } from '../../points.ts'
+import { expandShortcodes, warmEmoji } from '../../../emoji/emoji.ts'
+import { EmojiMenu } from '../../../emoji/EmojiMenu.tsx'
+import { EmojiButton } from '../../../emoji/EmojiPicker.tsx'
+import { useShortcodes } from '../../../emoji/useShortcodes.ts'
 import { AwayBanner } from '../../../people/AwayBanner.tsx'
 import { useCompact } from '../../compact.ts'
 import { AttachButton, AttachRow } from './AttachRow.tsx'
 import { useAttachments } from './useAttachments.ts'
-import { complete, mentionedPeople, mentionsIn, suggestEmoji, suggestMentions, tokenAt, typingDue, type Mentionable, type Token } from './composerText.ts'
+import { complete, mentionedPeople, mentionsIn, suggestMentions, tokenAt, typingDue, type Mentionable, type Token } from './composerText.ts'
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
@@ -45,9 +49,10 @@ export function ChatComposerView(p: RendererProps) {
   const input = useRef<HTMLTextAreaElement>(null)
   const lastTyping = useRef(0)
 
-  const mentionList = token?.kind === 'mention' ? suggestMentions(people, token.query) : []
-  const emojiList = token?.kind === 'emoji' ? suggestEmoji(token.query) : []
-  const count = mentionList.length || emojiList.length
+  const emoji = useShortcodes({ text, setText, input })
+
+  const mentionList = token ? suggestMentions(people, token.query) : []
+  const count = mentionList.length
   const except = Array.isArray(p.props.awayExcept) ? p.props.awayExcept.map(String) : []
   const away = mentionedPeople(text, people, except)
 
@@ -59,9 +64,9 @@ export function ChatComposerView(p: RendererProps) {
 
   const choose = (i: number) => {
     if (!token) return
-    const insert = token.kind === 'mention' ? `@${mentionList[i]?.name ?? ''}` : (emojiList[i]?.char ?? '')
-    if (!insert || insert === '@') return
-    const next = complete(text, token, insert)
+    const name = mentionList[i]?.name
+    if (!name) return
+    const next = complete(text, token, `@${name}`)
     setText(next.text)
     setToken(undefined)
     requestAnimationFrame(() => {
@@ -71,16 +76,18 @@ export function ChatComposerView(p: RendererProps) {
   }
 
   const send = () => {
-    const trimmed = text.trim()
+    const trimmed = expandShortcodes(text.trim()) // a pasted :grin: too
     if ((!trimmed && attachments.refs.length === 0) || attachments.waiting || disabled) return
     p.emit('send', { text: trimmed, mentions: mentionsIn(trimmed, people), files: attachments.refs })
     setText('')
     attachments.clear()
     setToken(undefined)
+    emoji.close()
     lastTyping.current = 0
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (emoji.key(e)) return
     if (count > 0) {
       if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => (a + 1) % count); return }
       if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => (a + count - 1) % count); return }
@@ -95,22 +102,16 @@ export function ChatComposerView(p: RendererProps) {
 
   return (
     <Stack ref={zone} data-attach={mayAttach ? '' : undefined} sx={{ position: 'relative', width: '100%' }} spacing={0.5}>
-      {count > 0 && (
+      {(count > 0 || emoji.items.length > 0) && (
         <Paper elevation={4} sx={{ position: 'absolute', bottom: '100%', left: 0, mb: 0.5, minWidth: 260, maxHeight: 280, overflow: 'auto', zIndex: 2 }}>
-          <List dense disablePadding aria-label={token?.kind === 'mention' ? 'People' : 'Emoji'}>
+          {count === 0 ? <EmojiMenu items={emoji.items} active={emoji.active} onChoose={emoji.choose} /> : <List dense disablePadding aria-label="People">
             {mentionList.map((m, i) => (
               <ListItemButton key={m.id} selected={i === active} onMouseDown={(e) => { e.preventDefault(); choose(i) }}>
                 {m.kind === 'agent' && <SmartToyIcon fontSize="small" sx={{ mr: 1, color: 'text.secondary' }} />}
                 <ListItemText primary={m.label ?? m.name} secondary={`@${m.name}`} />
               </ListItemButton>
             ))}
-            {emojiList.map((e, i) => (
-              <ListItemButton key={e.name} selected={i === active} onMouseDown={(ev) => { ev.preventDefault(); choose(i) }}>
-                <Box component="span" sx={{ mr: 1, fontSize: 18 }}>{e.char}</Box>
-                <ListItemText primary={`:${e.name}:`} />
-              </ListItemButton>
-            ))}
-          </List>
+          </List>}
         </Paper>
       )}
       {away.length > 0 && <AwayBanner people={away} />}
@@ -128,7 +129,8 @@ export function ChatComposerView(p: RendererProps) {
           inputRef={input}
           onChange={(e) => {
             const el = e.target as HTMLTextAreaElement
-            follow(el.value, el.selectionStart ?? el.value.length)
+            const at = el.selectionStart ?? el.value.length
+            if (!emoji.typed(el.value, at)) follow(el.value, at)
             const now = Date.now()
             if (el.value.trim() && typingDue(lastTyping.current, now) && p.handles('typing')) {
               lastTyping.current = now
@@ -137,12 +139,20 @@ export function ChatComposerView(p: RendererProps) {
           }}
           onSelect={(e) => {
             const el = e.target as HTMLTextAreaElement
-            setToken(tokenAt(el.value, el.selectionStart ?? el.value.length))
+            const at = el.selectionStart ?? el.value.length
+            setToken(tokenAt(el.value, at))
+            emoji.moved(el.value, at)
           }}
-          onBlur={() => setToken(undefined)}
+          onFocus={warmEmoji}
+          onBlur={() => {
+            setToken(undefined)
+            emoji.close()
+          }}
           onKeyDown={onKeyDown}
           slotProps={{ htmlInput: { 'aria-label': str(p.props.label) || 'Message' } }}
         />
+        {/* A phone's keyboard has its own */}
+        {!compact && <EmojiButton disabled={disabled} onPick={emoji.insert} />}
         <Tooltip title="Send (Enter)">
           <span>
             <IconButton color="primary" aria-label="Send" onClick={send} disabled={disabled || attachments.waiting || (!text.trim() && attachments.refs.length === 0)} sx={compact ? { width: 44, height: 44 } : undefined}>

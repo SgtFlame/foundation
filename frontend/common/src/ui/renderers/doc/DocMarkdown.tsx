@@ -25,6 +25,8 @@ import { Collab } from '../../../services/Collab.ts'
 import type { CollabSession } from '../../../editors/markdown/collab/CollabSession.ts'
 import { useCollabSession, useCollabState } from '../../../editors/markdown/collab/useCollabSession.ts'
 import { livePreview } from '../../../editors/markdown/live/livePreview.ts'
+import { emojiShortcodes } from '../../../emoji/codemirror.ts'
+import { EmojiButton } from '../../../emoji/EmojiPicker.tsx'
 import { obsidianTheme } from '../../../editors/markdown/live/obsidianTheme.ts'
 import type { RendererProps } from '../../points.ts'
 import { describeSelection, placeHighlights, type Highlight, type Selected } from './highlights.ts'
@@ -127,6 +129,7 @@ function DocEditor({ fileId, readOnly, p, onClosed }: { fileId: string; readOnly
       state: EditorState.create({
         doc: session.ytext.toString(),
         extensions: [
+          emojiShortcodes(),
           keymap.of([...yUndoManagerKeymap, ...defaultKeymap, indentWithTab]),
           markdown({ base: markdownLanguage }),
           yCollab(session.ytext, session.awareness, { undoManager: new Y.UndoManager(session.ytext) }),
@@ -295,6 +298,12 @@ function Toolbar({ view, disabled }: { view?: EditorView; disabled: boolean }) {
           </span>
         </Tooltip>
       ))}
+      <EmojiButton disabled={disabled || !view} onPick={(char) => {
+        if (!view) return
+        view.dispatch(view.state.replaceSelection(char))
+        // After the picker has given the focus up
+        requestAnimationFrame(() => view.focus())
+      }} />
     </Stack>
   )
 }
