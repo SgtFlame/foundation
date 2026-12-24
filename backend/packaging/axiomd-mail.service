@@ -1,0 +1,29 @@
+[Unit]
+Description=Axiom mail server (receives mail, and serves people's mail programs)
+After=network-online.target
+Wants=network-online.target
+# Its certificate's key is only ever in memory: the host hands it over
+ConditionPathExists=/run/axiomd-mail/privkey.pem
+
+[Service]
+User=axiomd-mail
+EnvironmentFile=/etc/axiomd/mail.env
+ExecStart=/usr/bin/axiomd mail
+Restart=always
+RestartSec=5
+# Low ports and nothing else
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+LimitNOFILE=65536
+TimeoutStopSec=20
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

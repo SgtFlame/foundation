@@ -187,15 +187,35 @@ func needs(dom domains.Domain, h mailhosting.Domain) []domains.Need {
 	return out
 }
 
+// prepare does what sending and receiving need, each whether or not the
+// other gets anywhere.
 func (d Deps) prepare(args features.ServiceArgs, cur Service) (found, error) {
-	f := found{state: Preparing, after: soon, registered: slices.Clone(cur.Registered), refused: map[string]string{}}
+	f := found{state: Off, note: "Turned off.", after: whileReady, registered: slices.Clone(cur.Registered), refused: map[string]string{}}
 	if f.registered == nil {
 		f.registered = []string{}
 	}
-	if !cur.Sending && !cur.Receiving {
-		f.state, f.after, f.note = Off, whileReady, "Turned off."
-		return f, nil
+	var err error
+	if cur.Sending {
+		f.state, f.note, f.after = Preparing, "", soon
+		f, err = d.prepareSending(args, cur, f)
 	}
+	in, inErr := d.prepareReceiving(args, cur)
+	if err != nil {
+		return f, err
+	}
+	if inErr != nil || !cur.Receiving {
+		return f, inErr
+	}
+	// The worse of the two is what is said
+	rank := map[string]int{Off: 0, Ready: 1, Preparing: 2, Problem: 3}
+	f.after = min(f.after, in.after)
+	if rank[in.state] > rank[f.state] {
+		f.state, f.note = in.state, in.note
+	}
+	return f, nil
+}
+
+func (d Deps) prepareSending(args features.ServiceArgs, cur Service, f found) (found, error) {
 	h, err := d.hosting(args, cur, "domain.ensure", nil)
 	if err != nil {
 		return f, err
@@ -328,7 +348,8 @@ func Sweep(ctx context.Context, d Deps) error {
 	return nil
 }
 
-// Start asks for overdue checks now and every hour, until ctx ends.
+// Start asks for overdue checks now and every hour, and has removed mail
+// cleared once a day, until ctx ends.
 func Start(ctx context.Context, deps func() Deps) {
 	go func() {
 		t := time.NewTicker(whileWrong)
@@ -336,6 +357,9 @@ func Start(ctx context.Context, deps func() Deps) {
 		for {
 			if err := Sweep(ctx, deps()); err != nil && ctx.Err() == nil {
 				log.Error(ctx, err, "overdue mail service checks were not asked for")
+			}
+			if err := ClearDaily(ctx, deps()); err != nil && ctx.Err() == nil {
+				log.Error(ctx, err, "removed mail was not cleared")
 			}
 			select {
 			case <-ctx.Done():

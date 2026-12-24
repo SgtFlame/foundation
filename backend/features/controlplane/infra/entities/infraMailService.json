@@ -18,6 +18,8 @@
     {"id": "note", "name": "Note", "type": "longText", "description": "What it waits for, in plain words"},
     {"id": "checks", "name": "Checks", "type": "json", "description": "What the sending service looks at: [{id, state, why}]"},
     {"id": "mailboxes", "name": "Mailboxes", "type": "json", "description": "The tenant's: [{id, address, aliases, name, person (a user's id, empty for a shared one), on, madeAt}]"},
+    {"id": "catchAll", "name": "Unknown addresses", "type": "text", "description": "The mailbox (its id) that gets mail for addresses nobody has; empty when it goes back"},
+    {"id": "passwords", "name": "Device passwords", "type": "json", "description": "By mailbox id, the passwords phones and mail programs sign in with: [{id, name, hash, createdAt}], only their hashes"},
     {"id": "registered", "name": "Registered", "type": "json", "description": "The parts before the @ that the sending service lets send"},
     {"id": "refused", "name": "Refused", "type": "json", "description": "Why the sending service did not register one: {part: why}"},
     {"id": "checkedAt", "name": "Checked", "type": "dateTime", "description": "When it was last checked"},

@@ -50,6 +50,8 @@ func main() {
 		err = run(os.Args[1], os.Args[2:])
 	case "gate":
 		err = serveGate(os.Args[2:])
+	case "mail":
+		err = serveMail(os.Args[2:])
 	case "forward":
 		err = forwards(os.Args[2:])
 	case "repo-serve":
@@ -86,6 +88,7 @@ func usage() {
   axiomd forward [--state dir] [--socket path]
   axiomd repo-serve [--config f] [--listen addr]
   axiomd gate [--nats-url url] [--creds f] [--nats-ca f] [--logs url] [--metrics url]
+  axiomd mail --host <name> --cert f --key f [--nats-url url] [--creds f] [--nats-ca f] [--services list] [--proxy-from cidrs] [--blocklist zone]
   axiomd version`)
 }
 

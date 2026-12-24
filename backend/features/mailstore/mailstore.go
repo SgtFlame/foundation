@@ -8,6 +8,7 @@
 //
 //	a.<account>.f.<folder key>          a Folder (validity, UIDNext, …)
 //	a.<account>.m.<folder key>.<uid>    a Message (flags, blob, size, …)
+//	x.<blob>                            a raw message no folder holds, soon removed (Sweep)
 //
 // and the object store mailstore_<tenant> holds each raw message once, by
 // its SHA-256. A folder key is the folder's name in unpadded base64url.
@@ -323,6 +324,9 @@ func (a *Account) scan(ctx context.Context, filter string, fn func(v []byte) err
 func (a *Account) Append(ctx context.Context, name string, raw []byte, flags []string, date time.Time) (Message, uint32, error) {
 	sum := sha256.Sum256(raw)
 	blob := hex.EncodeToString(sum[:])
+	if err := a.b.keep(ctx, blob); err != nil {
+		return Message{}, 0, err
+	}
 	if _, err := a.b.obj.GetInfo(ctx, blob); errors.Is(err, jetstream.ErrObjectNotFound) {
 		if _, err := a.b.obj.Put(ctx, jetstream.ObjectMeta{Name: blob}, bytes.NewReader(raw)); err != nil {
 			return Message{}, 0, err
@@ -405,8 +409,8 @@ func (a *Account) SetFlags(ctx context.Context, name string, uid uint32, fn func
 	return Message{}, fmt.Errorf("mailstore: message %d kept changing", uid)
 }
 
-// Remove deletes messages from a folder (their raw messages stay, as
-// copies may share them).
+// Remove deletes messages from a folder (their raw messages stay until a
+// Sweep, as copies may share them).
 func (a *Account) Remove(ctx context.Context, name string, uids ...uint32) error {
 	for _, uid := range uids {
 		if err := a.b.kv.Delete(ctx, a.msgKey(name, uid)); err != nil && !errors.Is(err, jetstream.ErrKeyNotFound) {

@@ -11,6 +11,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/gate"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/natsauth"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
+	"github.com/SgtFlame/foundation/backend/features/mailfront/wire"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 	"github.com/spf13/cobra"
@@ -113,6 +114,9 @@ var natsUserCmd = &cobra.Command{
 		if natsGateUser {
 			perms = gate.Permissions
 		}
+		if natsMailUser {
+			perms = wire.Permissions
+		}
 		if len(natsAdapterTypes) > 0 {
 			// An external connector adapter's user (forge 21e-2): its types'
 			// calls, svc.connectors and the services they declare, no more
@@ -136,7 +140,7 @@ var natsTenant uint64
 
 var natsAdapterTypes, natsAdapterServices []string
 
-var natsGateUser bool
+var natsGateUser, natsMailUser bool
 
 var natsTenantCmd = &cobra.Command{
 	Use:   "tenant",
@@ -272,6 +276,7 @@ func init() {
 	natsUserCmd.Flags().StringVar(&natsUser, "name", "serve", "the user's name")
 	natsUserCmd.Flags().StringSliceVar(&natsAdapterTypes, "adapter", nil, "mint an external connector adapter's user, fenced to these connector types (forge 21e-2)")
 	natsUserCmd.Flags().StringSliceVar(&natsAdapterServices, "adapter-services", nil, "the services the adapter's types declare: records, files, connections")
+	natsUserCmd.Flags().BoolVar(&natsMailUser, "mail", false, "with --account CTL: the mail server's user, which may only hand mail and sign-ins to Axiom (forge 23h)")
 	natsUserCmd.Flags().BoolVar(&natsGateUser, "gate", false, "with --account CTL: the monitoring gate's user, which may only answer for the log and metric stores (forge 72a-1)")
 	natsCmd.AddCommand(natsInitCmd, natsUserCmd)
 
