@@ -1,0 +1,2 @@
+
+**Port forwarding** (forge 23g-1, 23g-2, `documentation/ControlPlane.md` › *Port forwarding*): a host's TCP port reaches a container only through an `infraForward`, made with `forwards.Add` or the `forward.*` tools and opened to the internet with `forwards.Reachable`, never by an LXD proxy device or an nginx stream; what a host's daemon must apply without waiting for its containers goes in `Daemon.Early`.

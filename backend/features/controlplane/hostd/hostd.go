@@ -32,6 +32,8 @@ type Desired struct {
 	Profiles  map[string]Profile `json:"profiles"`
 	// Contacts are who is mailed when something here is down (forge 72d-2).
 	Contacts []watch.Contact `json:"contacts"`
+	// Forwards are its ports that go to instances here (forge 23g-2).
+	Forwards []Forward `json:"forwards"`
 }
 
 // Instance is an instance placed on the host.
@@ -73,9 +75,12 @@ type Host struct {
 	KVM func() bool
 	// Watch mails the desired state's contacts when what the host runs is
 	// down (forge 72d-2); nil on a host with nothing to watch.
-	Watch   *watch.Watcher
-	backups daemon.Backups
-	mu      sync.Mutex
+	Watch *watch.Watcher
+	// Forwards hands the forwards to this machine's forwarder (forge
+	// 23g-2); nil on a host that forwards nothing.
+	Forwards *Forwards
+	backups  daemon.Backups
+	mu       sync.Mutex
 
 	netMu sync.Mutex
 	nets  map[string]bool // by name, whether LXD manages it: read once each
@@ -87,8 +92,9 @@ func New(cfg daemon.Config, socket string) (*daemon.Daemon, *Host, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	h := &Host{LXD: c}
+	h := &Host{LXD: c, Forwards: &Forwards{LXD: c}}
 	d := h.Daemon(cfg)
+	h.Forwards.Changed = d.Tell
 	return d, h, nil
 }
 
@@ -104,6 +110,7 @@ func (h *Host) Daemon(cfg daemon.Config) *daemon.Daemon {
 	if h.File == nil {
 		h.File = func(token string) (daemon.EnrollFile, error) { return cfg.File("agent", token) }
 	}
+	d.Early = h.early
 	d.Reconcile = h.Reconcile
 	d.Facts = h.Facts
 	d.Handlers = map[string]daemon.Handler{
@@ -137,6 +144,9 @@ func (h *Host) Facts(ctx context.Context) map[string]any {
 	}
 	if h.Watch != nil {
 		f["alerts"] = h.Watch.Report()
+	}
+	if h.Forwards != nil {
+		f["forwards"] = h.Forwards.States()
 	}
 	s, err := h.LXD.Server(ctx)
 	if err != nil {

@@ -24,6 +24,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/controlplane/collect"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/daemon"
+	"github.com/SgtFlame/foundation/backend/features/controlplane/forward"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/gate"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/hostd"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/packages"
@@ -49,6 +50,8 @@ func main() {
 		err = run(os.Args[1], os.Args[2:])
 	case "gate":
 		err = serveGate(os.Args[2:])
+	case "forward":
+		err = forwards(os.Args[2:])
 	case "repo-serve":
 		err = repoServe(os.Args[2:])
 	case "unit-credentials":
@@ -80,6 +83,7 @@ func usage() {
   axiomd unit-credentials <unit>
   axiomd notice --reason backup|deploy|upgrade [--in 5m] [--for 1m] [--message text] [--config f]
   axiomd notice --clear [--config f]
+  axiomd forward [--state dir] [--socket path]
   axiomd repo-serve [--config f] [--listen addr]
   axiomd gate [--nats-url url] [--creds f] [--nats-ca f] [--logs url] [--metrics url]
   axiomd version`)
@@ -141,6 +145,7 @@ func run(mode string, args []string) error {
 		if err != nil {
 			return err
 		}
+		go h.Forwards.Run(ctx) // forge 23g-2
 		m := &collect.Machine{Host: true, Containers: h.LXD.Metrics}
 		figures := m.Collect
 		if w != nil {
@@ -273,6 +278,26 @@ func serveGate(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return g.Serve(ctx, nc)
+}
+
+// forwards passes the host's ports on to its containers (forge 23g-1), as
+// the table says that the host daemon hands over on the socket. It starts
+// with the last one, so it needs neither the daemon nor NATS.
+func forwards(args []string) error {
+	fs := flag.NewFlagSet("forward", flag.ExitOnError)
+	state := fs.String("state", "/var/lib/axiomd-forward", "where the last table is kept")
+	socket := fs.String("socket", forward.Socket, "where the host daemon hands over the table")
+	_ = fs.Parse(args)
+	f := &forward.Forwarder{File: filepath.Join(*state, "forwards.json")}
+	if err := f.Start(); err != nil {
+		// The daemon hands it a whole one soon
+		fmt.Fprintln(os.Stderr, "axiomd:", err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go f.Run(ctx)
+	defer f.Close()
+	return f.Serve(ctx, *socket)
 }
 
 // repoServe serves the first-party apt repository from the control

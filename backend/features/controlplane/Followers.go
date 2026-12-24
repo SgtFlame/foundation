@@ -72,7 +72,7 @@ func Start(ctx context.Context, deps func() Deps) error {
 		}
 	}
 	var subjects []string
-	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout, EntityContact} {
+	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout, EntityContact, EntityForward} {
 		subjects = append(subjects, "evt."+strconv.FormatUint(features.RootTenantID, 10)+".rec."+e+".>")
 	}
 	err := d.Projections.Follow(ctx, features.RootTenantID, live.AreaRecords, "controlplane.desired", "Resolves what each machine should run when infrastructure changes.", subjects, func(e live.Event) error {
@@ -165,7 +165,7 @@ func Resolve(ctx context.Context, d Deps, actor string) error {
 		return log.Wrap(err)
 	}
 	read := map[string]map[string]map[string]json.RawMessage{}
-	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout, EntityContact} {
+	for _, e := range []string{EntityHost, EntityProfile, EntityInstance, EntityUnit, EntityPackagePin, EntityAptSource, EntityNatsCluster, EntityChannel, EntityRollout, EntityContact, EntityForward} {
 		rs, err := all(ctx, d, e)
 		if err != nil {
 			return err
@@ -193,7 +193,7 @@ func Resolve(ctx context.Context, d Deps, actor string) error {
 			}
 		}
 		sortByID(instances)
-		docs[ctl.Target{Kind: ctl.KindHost, ID: id}] = map[string]any{"host": doc, "instances": instances, "profiles": profiles, "contacts": contacts}
+		docs[ctl.Target{Kind: ctl.KindHost, ID: id}] = map[string]any{"host": doc, "instances": instances, "profiles": profiles, "contacts": contacts, "forwards": forwardsOf(id, read[EntityForward])}
 	}
 	for id, in := range read[EntityInstance] {
 		doc := desired(in)
@@ -275,7 +275,7 @@ func Resolve(ctx context.Context, d Deps, actor string) error {
 			}
 		}
 	}
-	return nil
+	return knownForwards(ctx, d, read[EntityForward])
 }
 
 func sortByID(rs []map[string]json.RawMessage) {
@@ -439,6 +439,8 @@ func watchFacts(ctx context.Context, deps func() Deps) {
 						}
 						delete(facts, "backup")
 					}
+					forwards, _ := facts["forwards"].(map[string]any)
+					delete(facts, "forwards") // forge 23g-2: they say it on their own records
 					set := map[string]any{"facts": facts}
 					if c, ok := facts["capabilities"]; ok && t.Kind == ctl.KindHost {
 						set["capabilities"] = c // a host's, from its facts (forge 20c-2)
@@ -449,6 +451,11 @@ func watchFacts(ctx context.Context, deps func() Deps) {
 							break
 						}
 						time.Sleep(time.Second)
+					}
+					if len(forwards) > 0 && t.Kind == ctl.KindHost {
+						if err := foldForwards(ctx, deps(), e.Value()); err != nil {
+							log.Error(ctx, err, "controlplane: cannot keep a host's forwards")
+						}
 					}
 					for try := 0; backup != nil && try < 10; try++ {
 						err := foldBackups(ctx, deps(), t, *backup, time.Now())

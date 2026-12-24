@@ -48,6 +48,7 @@ type Server struct {
 type instance struct {
 	lxd.Instance
 	snapshots []string
+	address   string
 }
 
 type op struct {
@@ -109,6 +110,16 @@ func (s *Server) Profiles() map[string]lxd.Profile {
 		out[n] = p
 	}
 	return out
+}
+
+// SetAddress gives an instance an address on its host's network, beside one
+// of a bridge of its own.
+func (s *Server) SetAddress(name, address string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.instances[name]; i != nil {
+		i.address = address
+	}
 }
 
 // Snapshots of an instance.
@@ -297,6 +308,15 @@ func (s *Server) instance(w http.ResponseWriter, r *http.Request, rest string) {
 			return
 		}
 		s.async(w, 0, func() string { return "" })
+	case sub == "state" && r.Method == http.MethodGet:
+		address := func(a string) []map[string]any {
+			return []map[string]any{{"family": "inet6", "address": "fe80::1", "scope": "link"}, {"family": "inet", "address": a, "scope": "global"}}
+		}
+		network := map[string]any{"docker0": map[string]any{"addresses": address("172.17.0.1"), "host_name": ""}}
+		if i.address != "" && i.Running() {
+			network["eth0"] = map[string]any{"addresses": address(i.address), "host_name": "veth12"}
+		}
+		sync200(w, map[string]any{"status": i.Status, "network": network})
 	case sub == "state" && r.Method == http.MethodPut:
 		var in struct {
 			Action string `json:"action"`
