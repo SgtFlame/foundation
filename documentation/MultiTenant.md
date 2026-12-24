@@ -223,3 +223,6 @@ Administration › Users has **Invite someone** and an **Invitations** tab for w
 **Presets** are contributed on the point `identity.invitePreset` (`invitationservice.Preset {ID, Title, Description, Install, Offer, Pins, FirstStep}`); applications the deployment lacks are left out. Foundation has none of its own.
 
 In the browser: `services/Invitations.ts`, `editors/users/InviteDialog.tsx` and `InvitationsTab.tsx`, with the plan's rules in `invitePlan.ts`, and `pages/Invite.tsx`, which an app routes at `/invite`.
+
+### Changed in forge 88h: starting an invitation from elsewhere
+`askToInvite(registry, {email, name, preset?, onInvited?})` (`editors/users/askToInvite.ts`) opens Users with the dialog filled in for someone an app already knows. `onInvited` runs only once the invitation is made, so an app marks them invited there; closing the dialog calls nothing. A person who may not invite is told so in Users.
