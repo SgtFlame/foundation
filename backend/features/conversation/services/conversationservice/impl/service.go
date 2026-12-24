@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"context"
 	"errors"
 	"github.com/SgtFlame/foundation/backend/features/services"
 	"net/http"
@@ -36,6 +37,8 @@ type service struct {
 	// changes tells the person's browsers which conversations changed
 	// (forge 15m); nil tells nobody
 	changes *conversation.Changes
+
+	sweeping context.Context // until when deleted conversations are swept (forge 15n); nil never sweeps
 
 	// calls, when set, sends an answer to the process whose round waits
 	// for it, and callOpts serve the answers sent here (forge 21c).
@@ -77,10 +80,20 @@ func (s *service) changed(args features.ServiceArgs, id uint64) {
 	s.changes.Publish(conversation.Changed{TenantID: args.Principal.TenantID, OwnerID: args.Principal.UserID, ConversationID: id})
 }
 
-// find loads one of the principal's conversations; another user's is not found.
+// kept is the principal's own conversations they have not deleted (forge 15n).
+func (s *service) kept(args features.ServiceArgs) *gorm.DB {
+	return s.owned(args).Where("deleted_at IS NULL")
+}
+
+// find loads one of the principal's conversations; another user's, or a
+// deleted one, is not found.
 func (s *service) find(args features.ServiceArgs, id uint64) (conversation.Conversation, *features.ServiceResponse) {
+	return s.findIn(args, s.kept(args), id)
+}
+
+func (s *service) findIn(args features.ServiceArgs, among *gorm.DB, id uint64) (conversation.Conversation, *features.ServiceResponse) {
 	var c conversation.Conversation
-	err := s.owned(args).First(&c, id).Error
+	err := among.First(&c, id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return c, args.Fail(http.StatusNotFound, log.Code("conversation_not_found").With("conversationId", id).New("there is no such conversation"))
 	}

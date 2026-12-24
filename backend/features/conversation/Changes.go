@@ -2,8 +2,8 @@ package conversation
 
 import "github.com/SgtFlame/foundation/backend/features/events"
 
-// Changed says a conversation is new or has a new round, name, mode or
-// workspace (forge 15m). It names the conversation and holds nothing of it.
+// Changed says a conversation is new has a new round, name, mode or
+// workspace, or was deleted or restored (forge 15m, 15n). It names the conversation and holds nothing of it.
 type Changed struct {
 	TenantID, OwnerID, ConversationID uint64
 }

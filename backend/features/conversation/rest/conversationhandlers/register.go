@@ -23,6 +23,8 @@ func (ch *ConversationHandler) Register(router gin.IRouter, service conversation
 	group.POST("/workspaces", ch.Workspaces) // Move to… and Show in… (forge 16d)
 	group.POST("/rename", ch.Rename)         // names a conversation (forge 15m)
 	group.POST("/branch", ch.Branch)         // starts a conversation from a round (forge 15m)
+	group.POST("/delete", ch.Delete)         // deletes a conversation, for good if asked (forge 15n)
+	group.POST("/restore", ch.Restore)       // brings a deleted one back (forge 15n)
 	group.GET("/context-providers", ch.ContextProviders)
 	group.GET("/modes", ch.Modes)
 }

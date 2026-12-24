@@ -14,7 +14,7 @@ import {
   type RoundFeedback,
   type ToolCall,
 } from '../../services/Conversation.ts'
-import { mergeListed, prependThreads } from './chatHistory.ts'
+import { mergeListed, prependThreads, withoutGone } from './chatHistory.ts'
 import type { ToolAnswer } from './ToolCallCard.tsx'
 
 const chatLog = log.In('chat')
@@ -421,12 +421,14 @@ export function useChatStream(workspace?: string, ready = true) {
     [pending, workspace, start],
   )
 
-  // A conversation renamed or moved elsewhere (the history, another window)
-  // shows its new name here
+  // A conversation renamed, moved or deleted elsewhere (the history, another
+  // window) shows it here
   const changes = useQuery<Record<string, string>>('conversation.changes').data
   const shownIds = useRef<string[]>([])
+  const latestId = useRef<string | undefined>(undefined)
   useEffect(() => {
     shownIds.current = threads.flatMap((t) => (t.conversation ? [t.conversation.id] : [])).slice(-50)
+    latestId.current = threads.at(-1)?.conversation?.id
   }, [threads])
   useEffect(() => {
     const ids = shownIds.current.filter((id) => changes?.[id])
@@ -434,7 +436,12 @@ export function useChatStream(workspace?: string, ready = true) {
     let stale = false
     Conversations.list({ ids, limit: 50 })
       .then((list) => {
-        if (!stale) setThreads((all) => mergeListed(all, list.conversations ?? []))
+        if (stale) return
+        const listed = list.conversations ?? []
+        // One deleted here or elsewhere leaves the scroll, its reply stopped (forge 15n)
+        const last = latestId.current
+        if (last && ids.includes(last) && !listed.some((c) => c.id === last)) abort.current?.abort()
+        setThreads((all) => mergeListed(withoutGone(all, ids, listed, newThread), listed))
       })
       .catch((err: unknown) => chatLog.fromError(err).warn('cannot read the changed conversations'))
     return () => {

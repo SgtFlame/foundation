@@ -33,10 +33,11 @@ export const chatContextSettings = defineExtensionPoint<ChatContextSettingsContr
 export interface ChatCommandContext {
   newConversation: () => void
   // The current conversation (forge 15m): named, gone on with in a new one
-  // from its last reply, and every one listed. The first two are false when
-  // nothing has been said yet.
+  // from its last reply, deleted (forge 15n), and every one listed. The
+  // first three are false when nothing has been said yet.
   rename: (title: string) => boolean
   branch: () => boolean
+  remove: () => boolean
   showHistory: () => void
   setLevel: (id: string) => boolean // false when there is no such level
   levels: readonly { id: string; label: string }[]

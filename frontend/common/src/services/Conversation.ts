@@ -24,6 +24,8 @@ export interface Conversation {
   shownIn?: string[]
   branched?: Branched // what it was branched from (forge 15m)
   match?: string // of a search: a piece of the message or reply that holds the text
+  deleted?: string // when it was deleted (forge 15n)
+  removedFrom?: string // when a deleted one is removed for good
 }
 
 // Where a branch comes from (forge 15m)
@@ -222,6 +224,7 @@ export interface ListRequest {
   workspace?: string // one of the caller's workspaces (forge 16d); empty is Default unless ids are given
   allWorkspaces?: boolean // every workspace's (forge 15m)
   search?: string // only those whose name, messages or replies hold this text (forge 15m)
+  deleted?: boolean // the deleted ones instead, of every workspace, the last deleted first (forge 15n)
 }
 
 export interface ListResponse extends ResponseStatus {
@@ -292,6 +295,19 @@ export interface WorkspacesResponse extends ResponseStatus {
 }
 
 // Names a conversation for good (forge 15m)
+export interface DeleteRequest {
+  conversationId: string
+  forever?: boolean // at once, with everything said in it; else it can be restored for a month
+}
+
+export interface RestoreRequest {
+  conversationId: string
+}
+
+export interface RestoreResponse extends ResponseStatus {
+  conversation?: Conversation
+}
+
 export interface RenameRequest {
   conversationId: string
   title: string // at most maxTitle characters
@@ -405,6 +421,19 @@ export const Conversations = {
 
   async setWorkspaces(request: WorkspacesRequest): Promise<WorkspacesResponse> {
     const response = await http.post<WorkspacesResponse>('/conversation/workspaces', request)
+    return response.data
+  },
+
+  // Deletes a conversation; it can be restored for a month unless forever,
+  // which is refused with 409 round_running while a reply is written
+  async remove(request: DeleteRequest): Promise<ResponseStatus> {
+    const response = await http.post<ResponseStatus>('/conversation/delete', request)
+    return response.data
+  },
+
+  // Brings a deleted conversation back as it was
+  async restore(request: RestoreRequest): Promise<RestoreResponse> {
+    const response = await http.post<RestoreResponse>('/conversation/restore', request)
     return response.data
   },
 

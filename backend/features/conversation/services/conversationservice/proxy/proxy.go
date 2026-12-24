@@ -86,6 +86,14 @@ func (p *Proxy) Branch(args conversationservice.BranchArgs) conversationservice.
 	return services.Call[conversationservice.BranchResponse](p.C, Service, "Branch", args)
 }
 
+func (p *Proxy) Delete(args conversationservice.DeleteArgs) conversationservice.DeleteResponse {
+	return services.Call[conversationservice.DeleteResponse](p.C, Service, "Delete", args)
+}
+
+func (p *Proxy) Restore(args conversationservice.RestoreArgs) conversationservice.RestoreResponse {
+	return services.Call[conversationservice.RestoreResponse](p.C, Service, "Restore", args, services.Idempotent())
+}
+
 func (p *Proxy) SaveToolCall(args conversationservice.SaveToolCallArgs) conversationservice.SaveToolCallResponse {
 	return services.Call[conversationservice.SaveToolCallResponse](p.C, Service, "SaveToolCall", args, services.Idempotent())
 }

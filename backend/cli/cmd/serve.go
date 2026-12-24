@@ -1170,6 +1170,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				conversationimpl.WithDB(gdb), conversationimpl.WithChat(chatService), conversationimpl.WithConfig(configService), conversationimpl.WithRegistry(registry),
 				conversationimpl.WithEngine(cognitionEngine),
 				conversationimpl.WithChanges(conversationChanges),
+				conversationimpl.WithSweep(ctx), // chats deleted a month ago (forge 15n)
 				conversationimpl.WithActivity(activitycontext.Reader(func() activity.Deps { return activityDeps })),
 				conversationimpl.WithDisplayName(func(user uint64) string { return identity.DisplayName(context.Background(), appDB, user) }), // whom it talks to (forge 15j)
 				conversationimpl.WithWorkspaces(workspace.KnowledgeReader(func() workspace.Deps { return workspaceDeps })), // the round's workspace (forge 16c)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Conversation } from '../../services/Conversation.ts'
-import { historyGroups, mergeListed, prependThreads } from './chatHistory.ts'
+import { historyGroups, mergeListed, prependThreads, withoutGone } from './chatHistory.ts'
 
 const chat = (id: string, lastRoundAt: string, extra: Partial<Conversation> = {}): Conversation => ({ id, created: lastRoundAt, lastRoundAt, ...extra })
 
@@ -44,4 +44,17 @@ test('a changed name reaches the scroll and leaves the mode chosen here', () => 
   assert.equal(first.conversation?.mode, 'writer')
   assert.equal(first.key, 'new-1')
   assert.equal(second, other)
+})
+
+test('a deleted chat leaves the scroll, and the last one leaves an empty chat', () => {
+  const a = { conversation: chat('1', '2026-12-01T00:00:00Z') }
+  const b = { conversation: chat('2', '2026-12-02T00:00:00Z') }
+  const fresh = {}
+  const empty = {}
+  const list = [a.conversation, b.conversation]
+  assert.deepEqual(withoutGone([a, b, fresh], ['1'], [], () => empty), [b, fresh])
+  assert.equal(withoutGone([a, b], ['1'], [], () => empty).at(-1), b)
+  assert.equal(withoutGone([a, b], ['2'], [], () => empty).at(-1), empty)
+  assert.deepEqual(withoutGone([a, b], ['1', '2'], list, () => empty), [a, b])
+  assert.deepEqual(withoutGone([a, b], ['1'], [a.conversation], () => empty), [a, b], 'one not asked for stays')
 })

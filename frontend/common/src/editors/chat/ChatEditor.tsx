@@ -29,6 +29,7 @@ import { PendingActivity } from '../../activity/ActivityLines.tsx'
 import ActivityIndicator from '../../activity/ActivityIndicator.tsx'
 import { chatClientTools, chatCommands, type ChatCommandContext, type ChatCommandContribution } from './points.ts'
 import { onChatRequest } from './requests.ts'
+import { useDeleteChat } from './useDeleteChat.tsx'
 
 // About four characters a token, for the level toggle's estimate
 const tokensOf = (chars: number) => Math.ceil(chars / 4)
@@ -48,6 +49,7 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
   const can = useCan()
   const workspaceId = ws.current?.id
   const chat = useChatStream(workspaceId, ws.loaded)
+  const { remove: deleteChat, toast: deletedToast } = useDeleteChat()
   const places = useMemo(
     () => ({ workspaces: ws.workspaces.map((w) => ({ id: w.id, name: w.name })), current: workspaceId, onChange: chat.setWorkspaces }),
     [ws.workspaces, workspaceId, chat.setWorkspaces],
@@ -217,6 +219,11 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
         if (last && !chat.pending) void chat.branch(last.id)
         return !!last
       },
+      remove: () => {
+        const c = current.conversation
+        if (c) void deleteChat(c, () => latest.current.chat.open(c.id))
+        return !!c
+      },
       showHistory: () => openSideView(historyViewId),
       setLevel: (id) => {
         const found = levels.find((l) => l.id === id || l.label.toLowerCase() === id.toLowerCase())
@@ -265,6 +272,7 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
         onBranch={chat.pending ? undefined : (round) => void chat.branch(round.id)}
         onRename={(id, title) => void chat.rename(id, title)}
         onOpenConversation={chat.open}
+        onDelete={(c) => void deleteChat(c, () => latest.current.chat.open(c.id))}
         onDebug={can('conversation.debug') ? (round) => registry.edit(new RoundObject(round.id)) : undefined}
         clientTools={clientTools}
         onOpenLink={(href) => {
@@ -284,6 +292,7 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
           </Stack>
         }
       />
+      {deletedToast}
       {chat.error && (
         <Alert severity="warning" sx={{ mx: 1 }}>
           {chat.error}

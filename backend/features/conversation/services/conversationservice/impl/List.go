@@ -14,7 +14,8 @@ import (
 )
 
 // List pages through the principal's conversations, the one with the
-// latest round first, so the one continued last opens first.
+// latest round first, so the one continued last opens first; or those
+// they deleted, the last one deleted first.
 func (s *service) List(args conversationservice.ListArgs) conversationservice.ListResponse {
 	if failed := check(args.ServiceArgs, "conversation.read", 0); failed != nil {
 		return conversationservice.ListResponse{Common: *failed}
@@ -26,14 +27,17 @@ func (s *service) List(args conversationservice.ListArgs) conversationservice.Li
 	case limit > 50:
 		limit = 50
 	}
-	q := s.owned(args.ServiceArgs)
+	q, by := s.kept(args.ServiceArgs), "last_round_at"
+	if args.Deleted {
+		q, by = s.owned(args.ServiceArgs).Where("deleted_at IS NOT NULL"), "deleted_at"
+	}
 	ids, wired, failed := s.workspaceIDs(args.ServiceArgs)
 	if failed != nil {
 		return conversationservice.ListResponse{Common: *failed}
 	}
 	// One workspace's conversations (forge 16d): the one named, else
 	// Default unless only some conversations are asked for
-	if ws := strings.TrimSpace(args.Workspace); wired && !args.AllWorkspaces && (ws != "" || len(args.IDs) == 0) {
+	if ws := strings.TrimSpace(args.Workspace); wired && !args.AllWorkspaces && !args.Deleted && (ws != "" || len(args.IDs) == 0) {
 		if ws == "" {
 			ws = conversation.DefaultWorkspace
 		}
@@ -60,12 +64,12 @@ func (s *service) List(args conversationservice.ListArgs) conversationservice.Li
 	if args.Before != 0 {
 		// The database compares the times it stored, never one that
 		// travelled through Go
-		at := s.owned(args.ServiceArgs).Model(&conversation.Conversation{}).Select("last_round_at").Where("id = ?", args.Before)
-		same := s.owned(args.ServiceArgs).Model(&conversation.Conversation{}).Select("last_round_at").Where("id = ?", args.Before)
-		q = q.Where(s.db.Where("last_round_at < (?)", at).Or("last_round_at = (?) AND id < ?", same, args.Before))
+		at := s.owned(args.ServiceArgs).Model(&conversation.Conversation{}).Select(by).Where("id = ?", args.Before)
+		same := s.owned(args.ServiceArgs).Model(&conversation.Conversation{}).Select(by).Where("id = ?", args.Before)
+		q = q.Where(s.db.Where(by+" < (?)", at).Or(by+" = (?) AND id < ?", same, args.Before))
 	}
 	var list []conversation.Conversation
-	if err := q.Order("last_round_at DESC, id DESC").Limit(limit + 1).Find(&list).Error; err != nil {
+	if err := q.Order(by + " DESC, id DESC").Limit(limit + 1).Find(&list).Error; err != nil {
 		return conversationservice.ListResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
 	}
 	resp := conversationservice.ListResponse{Common: features.OK(), Conversations: list, More: len(list) > limit}
@@ -119,7 +123,7 @@ func (s *service) sourcesOf(args features.ServiceArgs, list []conversation.Conve
 		return out, nil
 	}
 	var sources []conversation.Conversation
-	if err := s.owned(args).Where("id IN ?", ids).Find(&sources).Error; err != nil {
+	if err := s.kept(args).Where("id IN ?", ids).Find(&sources).Error; err != nil {
 		return nil, err
 	}
 	for _, c := range sources {

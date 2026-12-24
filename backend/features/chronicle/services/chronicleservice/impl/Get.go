@@ -51,19 +51,24 @@ func (s *service) Get(args chronicleservice.GetArgs) chronicleservice.GetRespons
 	if err := chronicle.Owned(tenant(), args.Principal).Where("id IN ?", roundIDs).Find(&rounds).Error; err != nil {
 		return fail(err)
 	}
-	texts := map[uint64]string{}
 	conversationIDs := []uint64{}
 	for _, r := range rounds {
-		texts[r.ID] = clip(r.Text, roundText)
 		conversationIDs = append(conversationIDs, r.ConversationID)
 	}
 	var conversations []conversation.Conversation
-	if err := chronicle.Owned(tenant(), args.Principal).Where("id IN ?", conversationIDs).Find(&conversations).Error; err != nil {
+	if err := chronicle.Owned(tenant(), args.Principal).Where("id IN ? AND deleted_at IS NULL", conversationIDs).Find(&conversations).Error; err != nil {
 		return fail(err)
 	}
 	titles := map[uint64]string{}
 	for _, c := range conversations {
 		titles[c.ID] = c.Title
+	}
+	// Nothing is shown of a conversation its owner deleted (forge 15n)
+	texts := map[uint64]string{}
+	for _, r := range rounds {
+		if _, ok := titles[r.ConversationID]; ok {
+			texts[r.ID] = clip(r.Text, roundText)
+		}
 	}
 	for _, m := range made {
 		resp.Rounds = append(resp.Rounds, chronicleservice.LinkedRound{EntryRound: m, Text: texts[m.RoundID], ConversationTitle: titles[m.ConversationID]})

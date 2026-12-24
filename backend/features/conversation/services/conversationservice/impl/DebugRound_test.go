@@ -84,7 +84,11 @@ func TestDebugRoundNeedsItsPermission(t *testing.T) {
 	t.Cleanup(func() { authz.Install(nil) })
 	for user, code := range map[uint64]uint16{7: http.StatusForbidden, 8: http.StatusOK} {
 		args := features.ServiceArgs{Principal: features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: 1}}
-		round := conversation.Round{Tenanted: db.Tenanted{TenantID: 1}, Owned: db.Owned{OwnerID: user}, Text: "hi", Status: 200}
+		c := conversation.Conversation{Tenanted: db.Tenanted{TenantID: 1}, Owned: db.Owned{OwnerID: user}}
+		if err := s.db.Create(&c).Error; err != nil {
+			t.Fatal(err)
+		}
+		round := conversation.Round{Tenanted: c.Tenanted, Owned: c.Owned, ConversationID: c.ID, Text: "hi", Status: 200}
 		if err := s.db.Create(&round).Error; err != nil {
 			t.Fatal(err)
 		}
