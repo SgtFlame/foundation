@@ -1,0 +1,2 @@
+
+**A client that stays signed in** (forge 77a-1, `documentation/Live.md` › *Changed in forge 77a-1*): a Go program talks to a server through `liveclient`, which renews its session, reconnects and sends a command again under its id; never refresh a session yourself, since a refresh token used twice ends it for everyone who shares it (`liveclient.Keeper`), and report `ErrUnknown` rather than sending again under a new id.

@@ -311,3 +311,15 @@ A load test (forge's `documentation/LoadTests.md`) with twenty people at work to
 **`liveclient` stays connected** (`features/live/liveclient`, for tools and tests): `Watch` follows a query, `OpenPage` a page, `JoinRoom` writes in a document as a browser does (Yjs updates, checked byte for byte against yjs 13; it appends only, and refuses a room holding another editor's changes), and `Guest` with `Tenant` signs in as a guest.
 
 **The last try reads each target once.** A command whose second read of a target shows a later change is decided again. The last of its three tries reads each target once instead, so what it decides agrees with itself and the commit's expected sequences refuse it when a target it changes moved on. Before, it could commit without a change that its second read made look done. `bus.Transact` reads each target once on every try.
+
+## Changed in forge 77a-1: a client that stays signed in
+
+`features/live/liveclient` was made for short tools on one machine. It may now run for days against a server elsewhere:
+
+- **It renews its session** a minute before the access token ends, and once when a request is answered 401. With a username and password it signs in again when it must, into the tenant it was in. A client whose session is kept outside it (`Client.Kept`, a `Keeper`) has no password: the keeper runs each renewal alone among all who share the session, since a refresh token used twice ends it, and an ended one is `ErrSignedOut`. `Login(ctx, tenant)` makes the `Session` to keep and `SignOut` ends it.
+- **It opens a dropped connection again.** `Send` sends the command again under the same id, at most twice, which commits once (`Nats-Msg-Id`). When it cannot be told whether it was carried out (no answer, or refused the second time) it gives `ErrUnknown` with the command's id. `Snapshot` reads again once.
+- **A refused request is a `*StatusError`** with its status and error code.
+
+**A command sent again names what it made.** The bus decides a command sent again before NATS drops the event as a duplicate, so a command that makes its own target (`NewTarget`, `NewTargetFor`) used to be acknowledged with a new id nothing was stored under. The acknowledgement now has `duplicate` and the target first made, read from the stored event; empty when several events were committed as one batch.
+
+A connection keeps its principal while it is open, whatever happens to its session. Roles are checked at each command.
