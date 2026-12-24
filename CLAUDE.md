@@ -428,3 +428,5 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **Help in a tenant** (forge 77b-4, `documentation/MultiTenant.md` › *Changed in forge 77b-4*): someone let into a tenant to find a defect (`identity.KindHelper`, the *Support* role, grants marked `Helping`) signs in there but is no member: ask `kind = member` or `authz.IsMember` for who belongs to a tenant, and `kind <> guest` only for who may sign in. What shows how something ran, without a role in the app it ran for, leaves out what it handled, as `jobs.trace` does.
+
+**Emoji** (forge 68y-1, `documentation/ServerUI.md` › *Changed in forge 68y-1*): a field that holds an emoji is `mui.emojiPicker` (`EmojiField` in React), and a text field people write to each other in takes `emoji: true`; the list, picker and `:grin:` rules live only in `src/emoji`, generated with `scripts/emoji-data.mjs`, never a second list.

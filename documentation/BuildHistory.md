@@ -2476,6 +2476,10 @@ What Claude Code needed to write lessons and guides on production: `liveclient.N
 
 An account let into a tenant for a while to find a defect's cause, which leaves by itself (`MultiTenant.md`), the *Support* role and grants that do not make a member (`RBAC.md`), and everyone's jobs without what they handled (`Jobs.md`), each under *Changed in forge 77b-4*.
 
+### Forge 68y-1: an emoji picker and shortcodes (2026-12-24)
+
+`src/emoji` with the generated list, picker and `:grin:` typing; `mui.emojiPicker` and `mui.textField`'s `emoji` ([ServerUI.md](../ServerUI.md) › *Changed in forge 68y-1*); `messaging`'s emoji names cover the whole list, for Slack's reactions and texts.
+
 
 ### Forge 77c-1: an applied change read with its commands (2026-12-24)
 
