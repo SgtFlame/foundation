@@ -68,6 +68,13 @@
       "description": "Makes a draft plan at the target id with its segments, personas, offers, channels, competitors, goals and decisions in one commit: args {name, period?, summary?, segments?, personas?, offers?, channels?, competitors?, goals?, decisions?}; Marketers only"
     },
     {
+      "type": "plan.update",
+      "graph": "cmd-gtm-plan-update",
+      "action": "entity:gtmPlan.update",
+      "title": "Update a plan",
+      "description": "Adds to and changes the target plan in one commit: args as plan.draft, all optional; a record the plan has by that name (or id) is changed where fields are given, others are added, nothing is removed"
+    },
+    {
       "type": "plan.adopt",
       "graph": "cmd-gtm-plan-adopt",
       "action": "entity:gtmPlan.update",
@@ -80,6 +87,13 @@
       "action": "entity:gtmPlan.delete",
       "title": "Discard a draft plan",
       "description": "Deletes the target draft plan and every record of it in one commit"
+    },
+    {
+      "type": "plan.delete",
+      "graph": "cmd-gtm-plan-delete",
+      "action": "entity:gtmPlan.delete",
+      "title": "Delete a plan",
+      "description": "Deletes the target plan, draft, active or archived, and every record of it in one commit; refused while something outside it depends on it (scheduled or published posts, email campaigns, sequences, landing pages, visits, ad accounts)"
     },
     {
       "type": "content.propose",
@@ -542,7 +556,7 @@
       "graph": "fn-gtm-describePlan",
       "title": "Describe a plan",
       "effect": "read",
-      "description": "A go-to-market plan with its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions; the newest active plan when none is named"
+      "description": "A go-to-market plan with its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions; the newest active plan when none is named; plans lists every plan there is"
     },
     {
       "name": "findCampaign",
@@ -570,7 +584,14 @@
       "graph": "fn-gtm-draftPlan",
       "title": "Draft a plan",
       "effect": "write",
-      "description": "Proposes a whole plan as one draft (segments, personas, offers, channels, competitors, goals, decisions, and campaigns naming their channel and goal) in one commit; the owner keeps it or discards it whole"
+      "description": "Proposes a whole new plan as one draft (segments, personas, offers, channels, competitors, goals, decisions, and campaigns naming their channel and goal) in one commit; the owner keeps it or discards it whole. Refused while there is a draft or active plan: use updatePlan then, or separate true when the owner asked for another plan"
+    },
+    {
+      "name": "updatePlan",
+      "graph": "fn-gtm-updatePlan",
+      "title": "Update a plan",
+      "effect": "write",
+      "description": "Adds to and changes a plan there is, in one commit: its name, period, summary, segments, personas, offers, channels, competitors, goals, decisions and campaigns. One it has by that name (or id) is changed where fields are given, others are added, nothing is removed"
     },
     {
       "name": "discardDraft",
@@ -578,6 +599,13 @@
       "title": "Discard a draft plan",
       "effect": "write",
       "description": "Removes a draft plan and every record of it in one commit"
+    },
+    {
+      "name": "deletePlan",
+      "graph": "fn-gtm-deletePlan",
+      "title": "Delete a plan",
+      "effect": "write",
+      "description": "Deletes a plan, draft, active or archived, and every record of it; for a plan the owner asked to remove, such as a duplicate. Refused while posts, email campaigns, sequences, landing pages, visits or ad accounts depend on it"
     },
     {
       "name": "planPage",

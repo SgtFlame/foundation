@@ -1,0 +1,367 @@
+{
+  "id": "fn-gtm-updatePlan",
+  "name": "Update a plan",
+  "description": "Adds to and changes a plan there is, as the caller, in one commit (gtm.plan.update): a record the plan has by that name (or id) is changed where fields are given, others are added, and nothing is removed. Use it rather than a second plan.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "plan",
+            "type": "string",
+            "description": "The plan's id, as gtm.describePlan gives it"
+          },
+          {
+            "id": "name",
+            "type": "string",
+            "description": "The plan's new name; left out keeps it",
+            "optional": true
+          },
+          {
+            "id": "period",
+            "type": "string",
+            "optional": true,
+            "description": "The time it covers, such as 2027 H1"
+          },
+          {
+            "id": "summary",
+            "type": "string",
+            "optional": true,
+            "description": "What the business sells, to whom and why they buy"
+          },
+          {
+            "id": "segments",
+            "type": "json",
+            "optional": true,
+            "description": "Buyer groups the plan targets, [{id?, name, description, pains, triggers}]"
+          },
+          {
+            "id": "personas",
+            "type": "json",
+            "optional": true,
+            "description": "Buyer roles, [{id?, name, segment (a segment's name), role, goals, objections}]"
+          },
+          {
+            "id": "offers",
+            "type": "json",
+            "optional": true,
+            "description": "What it sells, [{id?, name, price (a decimal such as 49.00), value}]"
+          },
+          {
+            "id": "channels",
+            "type": "json",
+            "optional": true,
+            "description": "How it reaches buyers, [{id?, name, kind, notes}]; kind is outbound, email, social, search, paid, events, partners or community"
+          },
+          {
+            "id": "competitors",
+            "type": "json",
+            "optional": true,
+            "description": "Other products its buyers might choose, [{id?, name, website, strengths, weaknesses}]"
+          },
+          {
+            "id": "goals",
+            "type": "json",
+            "optional": true,
+            "description": "Measurable targets, [{id?, name, target, period, measure (count or sum), entity, where, filter, field}]"
+          },
+          {
+            "id": "decisions",
+            "type": "json",
+            "optional": true,
+            "description": "Questions the interview settled, [{id?, question, choice}]"
+          },
+          {
+            "id": "campaigns",
+            "type": "json",
+            "optional": true,
+            "description": "Campaigns, one per channel or more, [{id?, name, channel (a channel's name), goal (a goal's name), start, end (dates such as 2027-01-15), budget (a decimal), utm}]"
+          }
+        ]
+      }
+    },
+    {
+      "id": "args",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "expr": "let v = {name: name, period: period, summary: summary, segments: segments, personas: personas, offers: offers, channels: channels, competitors: competitors, goals: goals, decisions: decisions, campaigns: campaigns}; fromPairs(map(filter(keys(v), v[#] != nil), [#, v[#]]))",
+        "type": "json"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.plan.update"
+      }
+    },
+    {
+      "id": "produced",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "{entity: \"gtmPlan\", id: id}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "id",
+            "type": "string"
+          },
+          {
+            "id": "produced",
+            "type": "json"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "name"
+      },
+      "to": {
+        "node": "args",
+        "pin": "name"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "period"
+      },
+      "to": {
+        "node": "args",
+        "pin": "period"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "summary"
+      },
+      "to": {
+        "node": "args",
+        "pin": "summary"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "segments"
+      },
+      "to": {
+        "node": "args",
+        "pin": "segments"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "personas"
+      },
+      "to": {
+        "node": "args",
+        "pin": "personas"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "offers"
+      },
+      "to": {
+        "node": "args",
+        "pin": "offers"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "channels"
+      },
+      "to": {
+        "node": "args",
+        "pin": "channels"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "competitors"
+      },
+      "to": {
+        "node": "args",
+        "pin": "competitors"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "goals"
+      },
+      "to": {
+        "node": "args",
+        "pin": "goals"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "decisions"
+      },
+      "to": {
+        "node": "args",
+        "pin": "decisions"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "campaigns"
+      },
+      "to": {
+        "node": "args",
+        "pin": "campaigns"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "produced",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "args",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "produced",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "produced"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}
