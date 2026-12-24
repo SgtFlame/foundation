@@ -9,41 +9,23 @@ export interface Mentionable {
   kind?: string // user, agent
 }
 
-export interface Emoji {
-  name: string
-  char: string
-}
-
-// A small set of everyday emoji, by name, for :name completion.
-export const EMOJI: Emoji[] = [
-  ['smile', '😄'], ['grin', '😁'], ['joy', '😂'], ['wink', '😉'], ['blush', '😊'], ['heart_eyes', '😍'], ['thinking', '🤔'],
-  ['neutral', '😐'], ['sweat', '😅'], ['cry', '😢'], ['sob', '😭'], ['angry', '😠'], ['scream', '😱'], ['sunglasses', '😎'],
-  ['thumbsup', '👍'], ['thumbsdown', '👎'], ['clap', '👏'], ['wave', '👋'], ['pray', '🙏'], ['muscle', '💪'], ['ok_hand', '👌'],
-  ['raised_hands', '🙌'], ['eyes', '👀'], ['heart', '❤️'], ['fire', '🔥'], ['tada', '🎉'], ['rocket', '🚀'], ['star', '⭐'],
-  ['sparkles', '✨'], ['100', '💯'], ['check', '✅'], ['x', '❌'], ['warning', '⚠️'], ['question', '❓'], ['bulb', '💡'],
-  ['memo', '📝'], ['calendar', '📅'], ['bug', '🐛'], ['coffee', '☕'], ['pizza', '🍕'], ['party', '🥳'], ['plus1', '➕'],
-].map(([name, char]) => ({ name, char }))
-
-// Token is the word the caret ends: @ana or :smi, with where it starts.
+// Token is the word the caret ends, @ana, with where it starts.
 export interface Token {
-  kind: 'mention' | 'emoji'
   query: string
-  start: number // index of @ or :
+  start: number // index of @
   end: number // the caret
 }
 
-// tokenAt finds the mention or emoji token the caret is at the end of: @
-// or : at the start of the text or after a space, then word characters.
+// tokenAt finds the mention the caret is at the end of: @
+// at the start of the text or after a space, then word characters.
 export function tokenAt(text: string, caret: number): Token | undefined {
   const before = text.slice(0, caret)
-  const m = /(^|\s)([@:])([\w.-]*)$/.exec(before)
+  const m = /(?:^|\s)@([\w.-]*)$/.exec(before)
   if (!m) return undefined
-  const start = caret - m[3].length - 1
-  if (m[2] === ':' && m[3].length < 2) return undefined // ":" alone, or ":)", is not a search
-  return { kind: m[2] === '@' ? 'mention' : 'emoji', query: m[3], start, end: caret }
+  return { query: m[1], start: caret - m[1].length - 1, end: caret }
 }
 
-// suggest lists what completes a token, best first, at most limit.
+// suggestMentions lists what completes a token, best first, at most limit.
 export function suggestMentions(people: readonly Mentionable[], query: string, limit = 8): Mentionable[] {
   const q = query.toLowerCase()
   const scored = people
@@ -56,13 +38,6 @@ export function suggestMentions(people: readonly Mentionable[], query: string, l
     .filter((s) => s.score >= 0)
   scored.sort((a, b) => a.score - b.score || a.p.name.localeCompare(b.p.name))
   return scored.slice(0, limit).map((s) => s.p)
-}
-
-export function suggestEmoji(query: string, limit = 8, set: readonly Emoji[] = EMOJI): Emoji[] {
-  const q = query.toLowerCase()
-  const starts = set.filter((e) => e.name.startsWith(q))
-  const has = set.filter((e) => !e.name.startsWith(q) && e.name.includes(q))
-  return [...starts, ...has].slice(0, limit)
 }
 
 // complete replaces the token with what was chosen, followed by a space,

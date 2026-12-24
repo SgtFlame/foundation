@@ -10,6 +10,7 @@ import * as Y from 'yjs'
 import type { CollabSession } from '../collab/CollabSession.ts'
 import { useCollabState } from '../collab/useCollabSession.ts'
 import { hasReveal, subscribeReveals, takeReveal } from '../reveal.ts'
+import { emojiShortcodes } from '../../../emoji/codemirror.ts'
 import { livePreview } from './livePreview.ts'
 import { obsidianTheme } from './obsidianTheme.ts'
 import { Tag, WikiLink } from './obsidianSyntax.ts'
@@ -29,6 +30,7 @@ function LivePreviewView({ session }: { session: CollabSession }) {
       state: EditorState.create({
         doc: session.ytext.toString(),
         extensions: [
+          emojiShortcodes(),
           keymap.of([...yUndoManagerKeymap, ...defaultKeymap, indentWithTab]),
           markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [WikiLink, Tag] }),
           yCollab(session.ytext, session.awareness, { undoManager: new Y.UndoManager(session.ytext) }),

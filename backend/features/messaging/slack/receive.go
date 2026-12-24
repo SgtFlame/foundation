@@ -156,7 +156,7 @@ func (r receiver) Receive(ctx adapter.Context, conn adapter.Connection, cb adapt
 			return nil, nil
 		}
 		ch = e.Item.Channel
-		return mk("reactionChanged", map[string]any{"message": e.Item.TS, "emoji": e.Reaction, "user": e.User, "added": e.Type == "reaction_added"}), nil
+		return mk("reactionChanged", map[string]any{"message": e.Item.TS, "emoji": messaging.ReactionOf(e.Reaction), "user": e.User, "added": e.Type == "reaction_added"}), nil
 	}
 	if strings.HasPrefix(e.Type, "channel_") || strings.HasPrefix(e.Type, "group_") || e.Type == "member_joined_channel" || e.Type == "member_left_channel" {
 		if ch == "" {

@@ -79,6 +79,11 @@ import { useUiHost } from '../../UiHostContext.ts'
 import { openSegment } from '../../../components/chat/openSegment.ts'
 import { sourcesOf } from '../doc/sources.ts'
 import { useCompact } from '../../compact.ts'
+import { warmEmoji } from '../../../emoji/emoji.ts'
+import { EmojiButton, EmojiField } from '../../../emoji/EmojiPicker.tsx'
+import { EmojiMenu } from '../../../emoji/EmojiMenu.tsx'
+import { useShortcodes } from '../../../emoji/useShortcodes.ts'
+import { SheetContext, useSheetClose } from '../../sheetContext.ts'
 import { useInPressedRow } from '../../rowContext.ts'
 
 // The least a finger can hit on a phone (forge 87a-2)
@@ -303,6 +308,9 @@ export function MuiTextField(p: P) {
   const query = mentions.length > 0 && !dismissed ? mentionQuery(value ?? '', caret) : undefined
   const choices = query ? mentionOptions(mentions, query.query) : []
   const open = choices.length > 0
+  const compact = useCompact()
+  const withEmoji = p.props.emoji === true
+  const emoji = useShortcodes({ text: value ?? '', setText: setValue, input, enabled: withEmoji })
   const pick = (m: Mentionable) => {
     if (!query) return
     const next = pickMention(value ?? '', caret, query, m.value)
@@ -324,11 +332,22 @@ export function MuiTextField(p: P) {
           setDismissed(false)
           setActive(0)
           track(e.target)
-          setValue(e.target.value)
+          if (!emoji.typed(e.target.value, e.target.selectionStart ?? e.target.value.length)) setValue(e.target.value)
         }}
-        onSelect={(e) => track(e.target as HTMLInputElement)}
-        onBlur={() => p.emit('blur', { value })}
+        onSelect={(e) => {
+          const el = e.target as HTMLInputElement
+          track(el)
+          emoji.moved(el.value, el.selectionStart ?? el.value.length)
+        }}
+        onFocus={withEmoji ? warmEmoji : undefined}
+        onBlur={() => {
+          emoji.close()
+          p.emit('blur', { value })
+        }}
+        slotProps={withEmoji && !compact ? { input: { endAdornment: <Box sx={{ alignSelf: multiline ? 'flex-end' : 'center', mr: -0.5 }}><EmojiButton disabled={!!p.props.disabled} onPick={emoji.insert} /></Box> } } : undefined}
+        inputRef={input}
         onKeyDown={(e) => {
+          if (emoji.key(e)) return
           if (open) {
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault()
@@ -354,6 +373,11 @@ export function MuiTextField(p: P) {
           }
         }}
       />
+      <Popper open={emoji.items.length > 0 && !open} anchorEl={anchor.current} placement="bottom-start" sx={{ zIndex: 1400 }}>
+        <Paper elevation={6} sx={{ minWidth: 220, maxHeight: 300, overflow: 'auto' }}>
+          <EmojiMenu items={emoji.items} active={emoji.active} onChoose={emoji.choose} />
+        </Paper>
+      </Popper>
       <Popper open={open} anchorEl={anchor.current} placement="bottom-start" sx={{ zIndex: 1400 }}>
         <Paper elevation={6} role="listbox" aria-label="Mention" sx={{ minWidth: 180 }}>
           <MenuList dense>
@@ -367,6 +391,23 @@ export function MuiTextField(p: P) {
       </Popper>
     </>
   )
+}
+
+// One emoji, chosen from the picker: a field holding it, or a button that
+// only reports what was picked (a reaction)
+export function MuiEmojiPicker(p: P) {
+  const [value, setValue] = useValue<string>(p, '')
+  const compact = useCompact()
+  const closeSheet = useSheetClose()
+  const label = str(p.props.label) || undefined
+  if (p.props.variant === 'button') {
+    return <EmojiButton reaction label={label ?? 'Add reaction'} disabled={!!p.props.disabled} size={compact ? TOUCH : undefined}
+      onPick={(char) => {
+        p.emit('change', { value: char })
+        closeSheet?.()
+      }} />
+  }
+  return <EmojiField label={label} value={str(value)} placeholder={p.props.placeholder as string} disabled={!!p.props.disabled} onChange={setValue} />
 }
 
 export function MuiNumber(p: P) {
@@ -507,14 +548,17 @@ export function MuiActions(p: P) {
       </IconButton>
       <Drawer anchor="bottom" open={open} onClose={() => setOpen(false)}
         slotProps={{ paper: { 'aria-label': title, sx: { borderTopLeftRadius: 12, borderTopRightRadius: 12, maxHeight: '80dvh', pb: 'env(safe-area-inset-bottom)' } } }}>
-        {/* The press reaches the action first, then closes the sheet */}
-        <Box data-compact="actions" onClick={(e) => (e.target as HTMLElement).closest('button') && setOpen(false)}
+        {/* The press reaches the action first, then closes the sheet; a
+            picker keeps it open until something is picked */}
+        <SheetContext value={() => setOpen(false)}>
+        <Box data-compact="actions" onClick={(e) => (e.target as HTMLElement).closest('button:not([data-keeps-sheet])') && setOpen(false)}
           sx={{ p: 1, '& .MuiButton-root': { minHeight: 48, px: 2, fontSize: '1rem', textTransform: 'none', color: 'text.primary' } }}>
           {quick.length > 0 && (
             <Box sx={{ display: 'flex', gap: 1, pb: 1, mb: 1, borderBottom: 1, borderColor: 'divider', '& .MuiButton-root': { fontSize: '1.5rem' } }}>{quick}</Box>
           )}
           <Box sx={{ display: 'flex', flexDirection: 'column', '& .MuiStack-root': { flexDirection: 'column', alignItems: 'stretch', gap: 0 }, '& .MuiButton-root': { justifyContent: 'flex-start', width: '100%' } }}>{p.children}</Box>
         </Box>
+        </SheetContext>
       </Drawer>
     </>
   )

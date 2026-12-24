@@ -16,6 +16,7 @@ import {
   MuiDialog,
   MuiDivider,
   MuiDrawer,
+  MuiEmojiPicker,
   MuiEmpty,
   MuiGrid,
   MuiHeading,
@@ -72,6 +73,7 @@ export const muiRenderers: Record<string, ComponentType<RendererProps>> = {
   'mui.progress': MuiProgress,
   'mui.alert': MuiAlert,
   'mui.tooltip': MuiTooltip,
+  'mui.emojiPicker': MuiEmojiPicker,
   'mui.empty': MuiEmpty,
   'ui.error': UiError,
 }

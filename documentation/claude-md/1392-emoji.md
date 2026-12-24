@@ -1,0 +1,1 @@
+**Emoji** (forge 68y-1, `documentation/ServerUI.md` › *Changed in forge 68y-1*): a field that holds an emoji is `mui.emojiPicker` (`EmojiField` in React), and a text field people write to each other in takes `emoji: true`; the list, picker and `:grin:` rules live only in `src/emoji`, generated with `scripts/emoji-data.mjs`, never a second list.
