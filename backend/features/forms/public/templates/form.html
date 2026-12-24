@@ -14,6 +14,7 @@ main { max-width: 40rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
 h1 { font-size: 1.75rem; margin: 0 0 .5rem; }
 h2 { font-size: 1.25rem; margin: 2rem 0 .5rem; }
 .summary h2 { margin-top: 0; }
+a { color: var(--accent); }
 .lead, .help { color: var(--muted); }
 .help { font-size: .9rem; margin: .25rem 0 0; }
 .field { margin: 1.25rem 0; }
@@ -45,6 +46,7 @@ button.back { color: var(--fg); background: transparent; border: 1px solid var(-
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 </style>
 {{with .Theme}}<style>:root:root { {{.}} }</style>{{end}}
+{{with .Next}}<noscript><meta http-equiv="refresh" content="{{.Seconds}};url={{.URL}}"></noscript>{{end}}
 {{if .TurnstileKey}}<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>{{end}}
 </head>
 <body>
@@ -53,6 +55,7 @@ button.back { color: var(--fg); background: transparent; border: 1px solid var(-
 <h1>{{.Title}}</h1>
 {{if .Done}}
 <p role="status">{{.Message}}</p>
+{{with .Next}}<p id="next" data-seconds="{{.Seconds}}">Redirecting to {{.Site}} in <span id="count">{{.Seconds}} second{{if ne .Seconds 1}}s{{end}}</span>. Click <a id="go" href="{{.URL}}" target="_top">here</a> to go there now.</p>{{end}}
 {{else}}
 {{with .Description}}<p class="lead">{{.}}</p>{{end}}
 {{if or .Errors .Error}}

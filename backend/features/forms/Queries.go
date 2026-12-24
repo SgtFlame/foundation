@@ -108,7 +108,7 @@ func View(args features.ServiceArgs, deps data.Deps, form string) (DefinitionVie
 	if err != nil {
 		return DefinitionView{}, err
 	}
-	v := DefinitionView{Form: r, Fields: def.Order(), Targets: def.Targets, Problems: Check(def, typesOf(args, deps))}
+	v := DefinitionView{Form: r, Fields: def.Order(), Targets: def.Targets, Problems: append(Check(def, typesOf(args, deps)), CheckConfirmation(r["confirmation"])...)}
 	if v.Fields == nil {
 		v.Fields = []Field{}
 	}

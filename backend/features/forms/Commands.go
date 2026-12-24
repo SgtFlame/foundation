@@ -175,7 +175,7 @@ func decidePublish(d live.Decision, deps data.Deps) ([]live.NewEvent, []live.Pro
 	if err != nil {
 		return nil, problem("", "the form's fields cannot be read: "+err.Error(), "")
 	}
-	if probs := Check(def, typesOf(d.ServiceArgs, deps)); len(probs) > 0 {
+	if probs := append(Check(def, typesOf(d.ServiceArgs, deps)), CheckConfirmation(form["confirmation"])...); len(probs) > 0 {
 		return nil, asProblems(probs)
 	}
 	// The publisher must be able to write what submissions will write

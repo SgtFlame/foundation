@@ -30,7 +30,12 @@ type FillView struct {
 	Pages        []Page      `json:"pages"`
 	Fields       []FillField `json:"fields"`
 	Confirmation string      `json:"confirmation,omitempty"`
-	Problem      string      `json:"problem,omitempty"`
+	// Next is where the public page goes after the confirmation; inside
+	// the app it is a link.
+	Next *Redirect `json:"next,omitempty"`
+	// Draft is set for the editors' preview, which sends nothing.
+	Draft   bool   `json:"draft,omitempty"`
+	Problem string `json:"problem,omitempty"`
 }
 
 // FillField is one field of a FillView.
@@ -61,7 +66,7 @@ type FillParams struct {
 func ContributeFill(reg *extensions.Registry, deps func() data.Deps) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: FillQuery, Source: "forms"}, Title: "A form to fill in",
-		Description: "A form as the Form view draws it, kept current: {mode (form, or entity for a new record of a type), form, entity, title, description, pages [{id, title}], fields [{id, page, kind, label, help, required, condition, default, editor (the records field its input is drawn as)}], confirmation, problem (why it cannot be filled in, such as an unpublished form)}. With form: the published form, which any signed-in member may fill in (form.submit), or with draft its current fields (for its editors' preview). With entity and no form: a new record of that type (record.create), its fields or the ones fields names, in that order.",
+		Description: "A form as the Form view draws it, kept current: {mode (form, or entity for a new record of a type), form, entity, title, description, pages [{id, title}], fields [{id, page, kind, label, help, required, condition, default, editor (the records field its input is drawn as)}], confirmation, next ({url, site, seconds}: where the public page goes after the confirmation), draft, problem (why it cannot be filled in, such as an unpublished form)}. With form: the published form, which any signed-in member may fill in (form.submit), or with draft its current fields (for its editors' preview). With entity and no form: a new record of that type (record.create), its fields or the ones fields names, in that order.",
 		Params:      json.RawMessage(`{"type":"object","properties":{"form":{"type":"string","description":"The form's id"},"draft":{"type":"boolean","description":"The form's current fields rather than its published ones (needs record.read on forms)"},"entity":{"type":"string","description":"An entity type, without form: a form for a new record of it"},"fields":{"type":"array","items":{"type":"string"},"description":"With entity: only these fields, in this order"}}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"form":"7349201"}`), json.RawMessage(`{"entity":"crmContact","fields":["name","email"]}`)},
 		Run: func(f live.Feed) error {
@@ -148,11 +153,8 @@ func fillForm(args features.ServiceArgs, deps data.Deps, p FillParams) FillView 
 	}
 	v := FillView{Mode: "form", Form: p.Form, Entity: def.Entity, Title: def.Title, Pages: def.Pages, Fields: []FillField{}}
 	_ = json.Unmarshal(form["description"], &v.Description)
-	var conf struct {
-		Message string `json:"message"`
-	}
-	_ = json.Unmarshal(form["confirmation"], &conf)
-	v.Confirmation = conf.Message
+	conf := ConfirmationOf(form["confirmation"])
+	v.Confirmation, v.Next, v.Draft = conf.Message, conf.Next(), p.Draft
 	if v.Pages == nil {
 		v.Pages = []Page{}
 	}

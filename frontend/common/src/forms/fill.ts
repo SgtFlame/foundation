@@ -33,6 +33,10 @@ export interface FillView {
   pages: FillPage[]
   fields: FillField[]
   confirmation?: string
+  // where the public page goes after the confirmation
+  next?: { url: string; site: string; seconds: number }
+  // the editors' preview
+  draft?: boolean
   problem?: string
 }
 
@@ -103,6 +107,15 @@ export function problemsOf(problems: { path?: string; message?: string }[] | und
     else if (!error) error = p.message ?? ''
   }
   return { byField, error }
+}
+
+/** nextText is what stands around the link to the page after the
+ * confirmation. The app never leaves by itself, so it only offers the link;
+ * a preview tells what the public page does. */
+export function nextText(next: NonNullable<FillView['next']>, draft: boolean): { before: string; after: string } {
+  if (!draft) return { before: 'Continue to ', after: '.' }
+  const wait = next.seconds === 0 ? 'at once' : `after ${next.seconds} second${next.seconds === 1 ? '' : 's'}`
+  return { before: 'The public page then goes to ', after: ` ${wait}.` }
 }
 
 /** stepOf is the step holding a field, or -1. */

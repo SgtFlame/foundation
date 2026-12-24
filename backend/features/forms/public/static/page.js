@@ -7,6 +7,8 @@
 //   - a file is uploaded as soon as it is chosen, and the submission
 //     carries the signed reference the server gives back;
 //   - in an iframe (embed.js) the page posts its height to its parent;
+//   - a confirmation with a redirect counts its seconds down and goes
+//     there, taking the page it is embedded on along (embed.js does it);
 //   - while the form is under attack the page solves its challenge
 //     (sha256(stamp ":" n) starting with data-pow zero bits) as soon as it
 //     loads, and sending waits until it is solved.
@@ -19,6 +21,29 @@
     if (window.ResizeObserver) new ResizeObserver(postHeight).observe(document.documentElement)
     window.addEventListener('load', postHeight)
     postHeight()
+  }
+
+  // The redirect after a confirmation
+  var next = document.getElementById('next')
+  if (next) {
+    var link = document.getElementById('go'), count = document.getElementById('count')
+    var until = Date.now() + Number(next.getAttribute('data-seconds')) * 1000
+    var leave = function () {
+      // replace: Back returns to the form, not to the countdown
+      if (window.parent === window) { location.replace(link.href); return }
+      // embed.js moves the page the form is on; without it the frame tries,
+      // and where the browser refuses the link stays
+      window.parent.postMessage({ type: 'axiom-form-redirect', url: link.href }, '*')
+      count.textContent = 'a moment'
+      setTimeout(function () { try { window.top.location.href = link.href } catch (e) { /* refused */ } }, 500)
+    }
+    var tick = function () {
+      var left = Math.ceil((until - Date.now()) / 1000)
+      if (left <= 0) { leave(); return }
+      count.textContent = left + (left === 1 ? ' second' : ' seconds')
+      setTimeout(tick, (until - Date.now()) % 1000 || 1000)
+    }
+    tick()
   }
 
   var form = document.getElementById('form')
