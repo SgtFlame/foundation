@@ -16,6 +16,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/apps/branches"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
 	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
+	"github.com/SgtFlame/foundation/backend/features/apps/ops"
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/cognition/drafts"
 	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
@@ -81,6 +82,7 @@ func setup(t *testing.T) *fixture {
 	manifests.Contribute(reg, func() manifests.Deps { return appDeps })
 	installs.Contribute(reg, func() installs.Deps { return installDep })
 	branches.Contribute(reg, func() branches.Deps { return branchDeps })
+	ops.Contribute(reg)
 	contributeTest(reg)
 	gdb, err := db.Open(db.WithPath(filepath.Join(t.TempDir(), "test.db")))
 	if err != nil {
@@ -262,8 +264,10 @@ func (f *fixture) notes() {
 
 func (f *fixture) note(id string, values map[string]any) {
 	f.t.Helper()
-	res := f.ok("record.create", id, map[string]any{"entity": "note", "values": values})
-	f.wait(data.Projector, "note."+id, res.Seq)
+	f.ok("record.create", id, map[string]any{"entity": "note", "values": values})
+	if f.stored(id) == nil { // its number's event may be the commit's last
+		f.t.Fatalf("note %s was not kept", id)
+	}
 }
 
 // stored is a note as it is kept, whatever the read rule says.

@@ -417,5 +417,5 @@ func SummaryOf(reg *extensions.Registry, e live.Event) string {
 	if e.Op == nil {
 		return ""
 	}
-	return describe(Entry{Command: e.Op.Command, TargetType: e.Target.Type, Target: e.Op.Target, Args: e.Op.Args, App: e.Op.App}, titles(reg))
+	return describe(Entry{Command: e.Op.Command, TargetType: e.Target.Type, Target: e.Op.Target, Args: e.Op.Args, App: e.Op.App}, TitlesOf(reg))
 }

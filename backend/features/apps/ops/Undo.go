@@ -329,7 +329,7 @@ func Undo(args features.ServiceArgs, deps Deps, a UndoArgs, redo bool, actor str
 	if err != nil {
 		return UndoResult{}, args.Fail(http.StatusInternalServerError, err)
 	}
-	title := titles(deps.Store.Registry())
+	title := TitlesOf(deps.Store.Registry())
 	request := a.Request
 	if request == "" {
 		scope, err := ParseScope(a.Scope)
@@ -399,8 +399,8 @@ func Undo(args features.ServiceArgs, deps Deps, a UndoArgs, redo bool, actor str
 	return res, nil
 }
 
-// titles names commands by their registered titles.
-func titles(reg *extensions.Registry) Titles {
+// TitlesOf names commands by their registered titles.
+func TitlesOf(reg *extensions.Registry) Titles {
 	known := map[string]string{}
 	for _, c := range live.Commands.All(reg) {
 		known[c.ID] = c.Title
@@ -412,7 +412,7 @@ func titles(reg *extensions.Registry) Titles {
 // store, or by their types when it has no registry.
 func storeTitles(store live.Store) Titles {
 	if s, ok := store.(interface{ Registry() *extensions.Registry }); ok {
-		return titles(s.Registry())
+		return TitlesOf(s.Registry())
 	}
 	return func(c string) string { return c }
 }

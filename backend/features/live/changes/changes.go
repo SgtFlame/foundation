@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -92,6 +93,10 @@ type Preview struct {
 	More int `json:"more,omitempty"`
 	// Follows is what starts by itself once it is applied.
 	Follows []Follow `json:"follows,omitempty"`
+	// TakesBack is the request it takes back, and Stays what that leaves
+	// as it is (forge 77b-2).
+	TakesBack string   `json:"takesBack,omitempty"`
+	Stays     []string `json:"staysDone,omitempty"`
 	// Final are the commands nothing takes back, and why.
 	Final    []string       `json:"cannotBeTakenBack,omitempty"`
 	Problems []live.Problem `json:"problems,omitempty"`
@@ -178,7 +183,7 @@ func areaName(a live.Area) string {
 	return "the " + string(a) + " area"
 }
 
-func ops(a PreviewArgs) []live.Op {
+func opsOf(a PreviewArgs) []live.Op {
 	out := make([]live.Op, len(a.Commands))
 	for i, c := range a.Commands {
 		out[i] = live.Op{Command: c.Command, Target: c.Target, Args: c.Args}
@@ -213,7 +218,7 @@ func Show(args features.ServiceArgs, deps Deps, a PreviewArgs) (Preview, *featur
 	if problems := check(args, deps, a); len(problems) > 0 {
 		return refused(tenant, a, problems...), nil
 	}
-	list := ops(a)
+	list := opsOf(a)
 	// An app's command that makes something takes its new id as the target,
 	// which a person's page makes; here it is made for a command naming none
 	fresh := map[int]bool{}
@@ -222,9 +227,28 @@ func Show(args features.ServiceArgs, deps Deps, a PreviewArgs) (Preview, *featur
 			list[i].Target, fresh[i] = strconv.FormatUint(features.NewTSID(), 10), true
 		}
 	}
+	return prepare(args, deps, a, list, fresh, nil)
+}
+
+// taking is what a preview takes back, nil when it takes back nothing.
+type taking struct {
+	of    record // the change
+	app   string // the app and branch its definitions were changed for
+	on    string
+	stays []string
+}
+
+// prepare works out what the ops would do, and keeps it. fresh are those
+// whose target was made for them.
+func prepare(args features.ServiceArgs, deps Deps, a PreviewArgs, list []live.Op, fresh map[int]bool, back *taking) (Preview, *features.ServiceResponse) {
+	tenant := deps.tenant(args)
 	started := time.Now()
 	id := newID()
-	r := bus.Request{ServiceArgs: args, ID: "chg-" + id, RequestID: "chg-" + id, Actor: a.Actor}
+	kept := kept{User: args.Principal.UserID, Title: a.Title, Actor: a.Actor, At: started}
+	if back != nil {
+		kept.TakesBack, kept.App, kept.Branch = back.of.Request, back.app, back.on
+	}
+	r := kept.request(args, "chg-"+id)
 	plan, res := deps.Bus.Plan(r, list) // it names the targets of commands that make theirs
 	if res.Common.Code >= 300 {
 		if len(res.Problems) > 0 {
@@ -254,16 +278,33 @@ func Show(args features.ServiceArgs, deps Deps, a PreviewArgs) (Preview, *featur
 	if res.Common.Code >= 300 {
 		return refused(tenant, a, live.Problem{Code: CodeStale, Message: "it changed while it was being worked out", Fix: "preview it again"}), nil
 	}
-	kept := kept{User: args.Principal.UserID, Title: a.Title, Actor: a.Actor, Ops: list, Events: plan.Events, Read: moved(plan.Read), At: started, Until: time.Now()}
+	kept.Ops, kept.Events, kept.Read, kept.Until = list, plan.Events, moved(plan.Read), time.Now()
 	loose, ok := kept.loosen(again.Events)
 	if !ok {
 		return refused(tenant, a, live.Problem{Code: CodeRepeatable, Message: "these commands decide something else each time, so they cannot be held to a preview", Fix: "a person does this in Axiom"}), nil
 	}
 	kept.Loose = loose
-	d := &describer{args: args, deps: deps, plan: plan, ops: list}
+	d := &describer{args: args, deps: deps, plan: plan, ops: list, back: back != nil}
 	items := d.items()
 	p.Follows = d.follows()
+	kept.Final = p.Final
+	for _, f := range p.Follows {
+		for _, o := range f.Outside {
+			if s := f.Title + ": " + o; !slices.Contains(kept.Outside, s) {
+				kept.Outside = append(kept.Outside, s)
+			}
+		}
+	}
 	p.Summary = summarize(tenant, items, p.Follows, len(p.Final) > 0)
+	if back != nil {
+		p.TakesBack, p.Stays = back.of.Request, back.stays
+		pointing := d.pointing(items)
+		p.Stays = append(p.Stays, pointing...)
+		p.Summary = fmt.Sprintf("In %s: takes back \"%s\": %s", tenant, strings.ReplaceAll(back.of.name(), `"`, "'"), strings.TrimPrefix(p.Summary, "In "+tenant+": "))
+		if len(pointing) > 0 {
+			p.Summary += "; leaves " + strings.Join(pointing, ", ")
+		}
+	}
 	if len(items) > maxShown {
 		p.More = len(items) - maxShown
 		items = items[:maxShown]
@@ -301,6 +342,9 @@ func Apply(args features.ServiceArgs, deps Deps, a ApplyArgs) (Applied, *feature
 		return Applied{Request: request, Seq: k.Applied, Summary: k.Summary, Title: k.Title, Already: true}, nil
 	}
 	done := func(seq uint64, already bool) (Applied, *features.ServiceResponse) {
+		if err := deps.note(args, a.Preview, k.record(request, seq)); err != nil {
+			log.Warn(args.Context(), "cannot note that the change was made: %v", err) // the list looks on the stream
+		}
 		k.Applied = seq
 		if err := deps.put(args, a.Preview, k); err != nil {
 			// The stream has it all the same: a second apply finds it there
@@ -308,9 +352,14 @@ func Apply(args features.ServiceArgs, deps Deps, a ApplyArgs) (Applied, *feature
 		}
 		return Applied{Request: request, Seq: seq, Summary: k.Summary, Title: k.Title, Already: already}, nil
 	}
+	// Noted before it is done, so that it can be taken back whatever
+	// happens to this process meanwhile
+	if err := deps.note(args, a.Preview, k.record(request, 0)); err != nil {
+		return Applied{}, args.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot note the change"))
+	}
 	list := append([]live.Op{}, k.Ops...)
 	now := time.Now()
-	res := deps.Bus.TransactIf(bus.Request{ServiceArgs: args, ID: request, RequestID: request, Actor: k.Actor}, list, func(p bus.Plan) *live.Problem {
+	res := deps.Bus.TransactIf(k.request(args, request), list, func(p bus.Plan) *live.Problem {
 		if why := k.differs(p, now); why != "" {
 			return &live.Problem{Code: CodeStale, Message: "nothing was changed: " + why + " since the preview", Fix: "preview it again"}
 		}
@@ -360,6 +409,10 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		"Lists the commands change.preview takes in this tenant, the installed apps' among them, or, given a command, describes its arguments.", Commands)
 	call(reg, deps, "change.preview", "Preview changes",
 		"Decides commands in order as one request, committing nothing, and gives what they would make, change and delete by name, what would start by itself, a one-line summary, and an id that change.apply takes for 30 minutes.", Show)
+	call(reg, deps, "change.list", "Changes made",
+		"Lists the changes the caller applied from previews in the last 30 days in this tenant, newest first, and whether each has been taken back.", Made)
+	call(reg, deps, "change.takeBack", "Take back a change",
+		"Previews putting back what one of the caller's applied changes did, by its request id: change.apply then commits it like any preview. Refused, by name, where someone changed the same thing since.", TakeBack)
 	call(reg, deps, "change.apply", "Apply a preview",
 		"Commits a preview of the caller's as one request, exactly as previewed or not at all: given its id and its summary word for word. Refused when anything it read has moved since (preview_stale). Applying it again gives the first commit.", Apply)
 }

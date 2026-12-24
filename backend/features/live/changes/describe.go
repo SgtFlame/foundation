@@ -59,6 +59,7 @@ type describer struct {
 	deps  Deps
 	plan  bus.Plan
 	ops   []live.Op
+	back  bool // it takes a change back
 	types map[string]*records.EntityType
 	named map[string]string // titles of related records, by <type>.<id>
 	apps  map[string]string
@@ -157,6 +158,9 @@ func (d *describer) record(c bus.Changed) Item {
 	}
 	it.Kind, it.App = oneLine(e.Name, 60), d.app(e.Owner)
 	before, after := recordOf(c.Before), recordOf(c.After)
+	if d.back && before == nil {
+		it.Does = Revives
+	}
 	if !d.readable(e, before) || !d.readable(e, after) {
 		it.Hidden = true
 		return it
