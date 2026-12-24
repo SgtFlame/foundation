@@ -50,6 +50,9 @@ export interface Role {
   rules?: Record<string, string>
   // Whether a guest of the tenant may hold it (forge 26j-4a)
   guests?: boolean
+  // The one tenant it is granted in, such as the global tenant for the
+  // Global spaces administrator (forge 77b-3)
+  pinned?: string
 }
 
 export interface Grant {

@@ -2,6 +2,7 @@ package impl
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
@@ -28,6 +29,20 @@ func check(args features.ServiceArgs, action, resource string) *features.Service
 func inTenant(p features.Principal, resource string) bool {
 	t := authz.TenantOf(resource)
 	return t == 0 && authz.Normalize(resource) == authz.OnApp || t == p.TenantID
+}
+
+// reaches tells whether p administers resource from where they are: their
+// own tenant's, or the global tenant itself for a Super Administrator
+// (forge 77b-3), since that tenant has no members to do it from inside.
+func (s *service) reaches(p features.Principal, resource string) bool {
+	if inTenant(p, resource) {
+		return true
+	}
+	if authz.Normalize(resource) != authz.Resource("tenant", features.GlobalTenantID) || p.Kind != features.PrincipalUser {
+		return false
+	}
+	ids, err := s.pol.SuperAdmins(nil)
+	return err == nil && slices.Contains(ids, p.UserID)
 }
 
 // outside is the 404 of a resource in another tenant, which names nothing.

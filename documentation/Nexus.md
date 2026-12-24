@@ -735,3 +735,7 @@ A space's **triage agent** reads each new forum topic once and proposes a task f
 - **A model that fails** is tried again by the job; without a model key the job ends dead in *Jobs* and the topic has no proposal. Each reading is one model call, counted in Usage as `nexus-triage`.
 
 Tested by `TestFeedbackTriage` and `TestFeedbackTriageAccess`; the prompt by forge's `TestFeedbackTriagePrompt`.
+
+## Changed in forge 77b-3: an article changed by command
+
+`nexus.lesson.update {body}` changes a published lesson's article at once, the earlier one kept in its history, and is refused while someone has unpublished changes of it (`nexusLessonDraft`). A lesson whose article room had been opened before kept an older working copy, though, and the next person to open it saw the old article and could publish it over the new one. The room now loads the published article when the working copy holds nothing of its own (`behind` in `spacedocs/lessons.go`). Test: in `TestLessonArticles`.

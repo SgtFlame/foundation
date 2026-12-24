@@ -201,6 +201,9 @@ func barred(args features.ServiceArgs) *features.ServiceResponse {
 }
 
 func (d Deps) tenant(args features.ServiceArgs) string {
+	if args.Principal.TenantID == features.GlobalTenantID {
+		return "Axiom's global space, seen by every tenant" // forge 77b-3
+	}
 	if d.TenantName != nil {
 		if n := oneLine(d.TenantName(args.Context(), args.Principal.TenantID), 60); n != "" {
 			return n

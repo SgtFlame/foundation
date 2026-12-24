@@ -375,7 +375,7 @@ func contributeCommands(reg *extensions.Registry, deps func() Deps) {
 
 	register(live.Command{
 		Descriptor: extensions.Descriptor{ID: "guide.import"}, Title: "Import a guide",
-		Description: "Replaces a guide's whole draft with the content given (title, description, voice, steps), or makes the guide: how a guide kept as a file is loaded. Steps without ids get s<n>.",
+		Description: "Replaces a guide's whole draft with the content given (title, description, voice, steps), or makes the guide: how a guide kept as a file is loaded. Narration a step already has audio for, and says the same, keeps it. Steps without ids get s<n>.",
 		Args: json.RawMessage(`{"type":"object","properties":{
   "content":{"type":"object","description":"The guide: {title, description?, voice?, steps: [step]}","properties":{"title":{"type":"string","description":"The title"},"description":{"type":"string","description":"What it teaches"},"voice":{"type":"string","description":"The narration's voice id"},"steps":{"type":"array","description":"The steps in order","items":` + stepSchema + `}},"required":["title","steps"]}},"required":["content"]}`),
 		Examples:     []json.RawMessage{json.RawMessage(`{"content":{"title":"Open the chat","steps":[{"id":"s1","do":"click","anchor":"editors:open-chat","say":"Open **Chat**","until":{"kind":"tabOpen","tab":"chat"}}]}}`)},
@@ -396,6 +396,7 @@ func contributeCommands(reg *extensions.Registry, deps func() Deps) {
 		}
 		for i := range a.Content.Steps {
 			ownClips(d, deps(), &a.Content.Steps[i])
+			keepClips(&a.Content.Steps[i], g.Steps, a.Content.Voice)
 		}
 		enqueueNarrations(d, deps(), Guide{ID: d.Target.ID, Voice: a.Content.Voice, Steps: a.Content.Steps}, nil, "")
 		typ := EventImported

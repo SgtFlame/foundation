@@ -150,3 +150,7 @@ Forge ships Axiom's own guides (its `starter/guides`, seeded into the global ten
 - **`best` prefers a laid-out element** over one in a hidden tab when none is in view, so `reveal` scrolls the shown palette's entry rather than a closed tab's.
 
 Fixed on the way: Docs' `VolumeDir` stopped walking at the first file in a tenant's root (the `.tenants` marker 68s-1 leaves there sorts before every Volume), so *New page* found no Volume (`TestVolumeDirPastAFile`).
+
+## Changed in forge 77b-3: importing a guide keeps its audio
+
+`guide.import` replaced every step, and with them the clips already spoken or recorded. A step in the new content now keeps the clips of the draft's step with the same id for each segment that says the same (`Clip.saysStill`: the same words in the same voice, or a recording of the same words), wherever the step has moved to. So a guide kept as a file can be changed by one sentence and imported whole, and only that sentence is spoken, and paid for, again. Test: in `TestNarrationClips`.

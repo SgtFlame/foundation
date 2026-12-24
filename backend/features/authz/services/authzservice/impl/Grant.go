@@ -13,7 +13,7 @@ import (
 // Grant gives a role on a resource in the principal's tenant (or on the
 // application) to one of that tenant's members.
 func (s *service) Grant(args authzservice.GrantArgs) authzservice.GrantResponse {
-	if !inTenant(args.Principal, args.Resource) {
+	if !s.reaches(args.Principal, args.Resource) {
 		return authzservice.GrantResponse{Common: *outside(args.ServiceArgs, args.Resource)}
 	}
 	roles, err := s.pol.Roles()
@@ -38,7 +38,18 @@ func (s *service) Grant(args authzservice.GrantArgs) authzservice.GrantResponse 
 				log.Code("not_member").Public("Only the tenant's agents can be given roles in it").New("no such agent in the tenant"))}
 		}
 	} else if t := authz.TenantOf(args.Resource); t != 0 {
-		member, err := s.member(t, args.UserID)
+		isMember := s.member
+		if t == features.GlobalTenantID {
+			// It has no members: its own roles go to members of any tenant
+			if role.Pinned != t {
+				return authzservice.GrantResponse{Common: *args.Fail(http.StatusBadRequest,
+					log.Code("invalid_grant").Public("That role cannot be granted here").New("not a role of the global tenant"))}
+			}
+			isMember = func(t, user uint64) (bool, error) {
+				return authz.IsMember(features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: t}), nil
+			}
+		}
+		member, err := isMember(t, args.UserID)
 		if err != nil {
 			return authzservice.GrantResponse{Common: *internal(args.ServiceArgs, err)}
 		}

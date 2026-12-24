@@ -15,7 +15,7 @@ import (
 func (s *service) Revoke(args authzservice.RevokeArgs) authzservice.RevokeResponse {
 	var g authz.RoleGrant
 	err := s.pol.DB().WithContext(args.Context()).First(&g, args.GrantID).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) || err == nil && !inTenant(args.Principal, g.Resource) {
+	if errors.Is(err, gorm.ErrRecordNotFound) || err == nil && !s.reaches(args.Principal, g.Resource) {
 		return authzservice.RevokeResponse{Common: *args.Fail(http.StatusNotFound, log.Code("grant_not_found").With("grantId", args.GrantID).New("there is no such grant"))}
 	}
 	if err != nil {

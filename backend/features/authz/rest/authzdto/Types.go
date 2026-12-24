@@ -53,11 +53,14 @@ type Role struct {
 	AgentWarning string `json:"agentWarning,omitempty"`
 	// Guests tells whether a guest may hold the role (forge 26j-4a).
 	Guests bool `json:"guests,omitempty"`
+	// Pinned is the one tenant the role is granted in (forge 77b-3), such as
+	// the global tenant for the Global spaces administrator.
+	Pinned uint64 `json:"pinned,string,omitempty"`
 }
 
 func RoleFrom(r authz.Role) Role {
 	return Role{ID: r.ID, Name: r.Name, Description: r.Description, Scope: r.Scope, BuiltIn: r.BuiltIn, Permissions: r.Permissions, Revision: r.Revision,
-		App: r.App, AppRole: r.AppRole, Rules: r.Rules, AgentWarning: r.AgentWarning, Guests: authz.GuestMay(r)}
+		App: r.App, AppRole: r.AppRole, Rules: r.Rules, AgentWarning: r.AgentWarning, Guests: authz.GuestMay(r), Pinned: r.Pinned}
 }
 
 type Grant struct {

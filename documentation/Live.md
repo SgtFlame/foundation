@@ -366,3 +366,7 @@ Whoever applied a change can take it back. Two more live calls beside `change.pr
 - **A change is taken back once** (`already_taken_back`); to have it again, take back the change that took it back.
 - **What stays is said**, in the preview's `staysDone` and in its summary where records are left pointing to what is deleted: what may have been sent out, records that point to what is deleted, and things already gone. What apps made by themselves in answer to the change is not undone.
 - **Only one's own**: another account's change is `change_not_found`. The permissions, row rules and `written_by` types hold as for any command.
+
+## Changed in forge 77b-3: a program names the global tenant
+
+`liveclient.Naming(ctx, tenant)` makes the client's frames under that context name a tenant, as the browser's `LiveTenant` does; only the global tenant (`2`) may be named from another, by an account holding *Global spaces administrator* there or a guest of one of its spaces. `change.preview` and `change.apply` run there like anywhere else, and their summary begins *In Axiom's global space, seen by every tenant*. A preview belongs to the tenant it was made in: `apply` must name the same one. Tests: `TestNaming`, `TestGlobal`.
