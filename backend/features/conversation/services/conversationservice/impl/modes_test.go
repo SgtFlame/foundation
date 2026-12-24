@@ -15,7 +15,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/tools"
 )
 
-// testMode is a mode graph for the tests: a plain chat, as Personal is
+// testMode is a mode graph for the tests: a plain chat, as Default is
 // without Chronicle.
 type testMode struct {
 	id       string

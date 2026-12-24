@@ -35,7 +35,7 @@ func Contribute(reg *extensions.Registry) {
 	config.Sections.Register(reg, config.Section{
 		Descriptor:  extensions.Descriptor{ID: ID, Order: 170, Source: "cognition"},
 		Title:       "Cognition",
-		Description: "Limits on each run of a Cognition graph, such as the Personal chat mode or a blueprint, and how long run traces are kept for the Log Viewer.",
+		Description: "Limits on each run of a Cognition graph, such as the Default chat mode or a blueprint, and how long run traces are kept for the Log Viewer.",
 		Category:    []string{"AI", "Cognition"},
 		Scopes:      []string{"app"},
 		Schema:      json.RawMessage(schema),

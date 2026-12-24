@@ -227,3 +227,6 @@ Forge's part 15h ([forge 015h-ModeBuilder.md](../../forge/documentation/plans/ar
 
 ## Changed in forge 72f-1
 **A mode may need a permission**: `conversation.ModeEntry.Needs` (`needs` in `chat.modes`) names an action on the tenant, and `conversationsettings.ReadModes` leaves the mode out for whoever does not hold it, so it is neither offered nor run for them. The 🩺 Operator mode needs `infra.read`, which only the root tenant has. Tests: `conversation/settings/needs_test.go`.
+
+## Changed in forge 15i
+**The Personal mode is called *Default*** (2026-12-24): the label of Chronicle's `chat.mode` contribution and its graph's name. The id of both stays `personal`, since conversations, rounds and settings hold it; sections above that say *Personal* mean this mode. The `chat.modes` section is at version 2, whose `Migrate` gives a stored list the new name unless somebody chose another. Tests: `conversation/settings/migrate_test.go`.

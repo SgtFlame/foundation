@@ -71,7 +71,7 @@ func setup(t *testing.T) *fixture {
 	}
 	cfg := sections{
 		"chat":       `{"systemPrompt": "Be helpful."}`,
-		"chat.modes": `{"modes": [{"id": "personal", "label": "Personal", "icon": "🧠", "graphRef": "chatModeTemplate", "default": true}]}`,
+		"chat.modes": `{"modes": [{"id": "personal", "label": "Default", "icon": "🧠", "graphRef": "chatModeTemplate", "default": true}]}`,
 	}
 	toolsnodes.Contribute(reg, func() toolsnodes.Deps {
 		return toolsnodes.Deps{Calls: conversation.CallsIn(gdb), Registry: reg, Config: cfg}
@@ -169,14 +169,14 @@ func TestCreateMakesAModeInOneRequest(t *testing.T) {
 		seq = 1
 	}
 	mine := f.modes(ana, seq)
-	if labels(mine) != "Personal,Support answers" {
+	if labels(mine) != "Default,Support answers" {
 		t.Fatalf("Ana sees %s", labels(mine))
 	}
 	m, _ := mine.Find(id)
 	if !m.Made || !m.Mine || m.Shared || m.GraphRef != id || m.Focus == nil || m.Focus.Kinds[0] != "app:mail:*" {
 		t.Fatalf("mode = %+v", m)
 	}
-	if labels(f.modes(ben, 0)) != "Personal" {
+	if labels(f.modes(ben, 0)) != "Default" {
 		t.Fatalf("Ben sees %s before it is shared", labels(f.modes(ben, 0)))
 	}
 
@@ -211,7 +211,7 @@ func TestCreateMakesAModeInOneRequest(t *testing.T) {
 	if share.Common.Code >= 300 {
 		t.Fatalf("share: %s %+v", share.Common.Message, share.Problems)
 	}
-	if b := f.modes(ben, share.Seq); labels(b) != "Personal,Support answers" || b.Modes[1].Mine || !b.Modes[1].Shared {
+	if b := f.modes(ben, share.Seq); labels(b) != "Default,Support answers" || b.Modes[1].Mine || !b.Modes[1].Shared {
 		t.Fatalf("Ben sees %+v once shared", b.Modes)
 	}
 	// Ben may not change Ana's mode (a policy-less test allows config.write,
@@ -227,7 +227,7 @@ func TestCreateMakesAModeInOneRequest(t *testing.T) {
 	if fail != nil {
 		t.Fatal(fail.Message)
 	}
-	if labels(f.modes(ana, u.Seq)) != "Personal" {
+	if labels(f.modes(ana, u.Seq)) != "Default" {
 		t.Fatalf("after undo (%s, %s) Ana sees %s", u.Status, u.Summary, labels(f.modes(ana, 0)))
 	}
 	if _, ok := f.engine.Graph(ana, id); ok {
@@ -251,7 +251,7 @@ func TestCreateRefuses(t *testing.T) {
 		args map[string]any
 		want string
 	}{
-		{with("label", "personal!"), `already a mode called "Personal"`},
+		{with("label", "default!"), `already a mode called "Default"`},
 		{with("focus", map[string]any{"kinds": []string{"app:nothing:*"}}), `no place "app:nothing:*"`},
 		{with("tools", []string{"kb.search", "admin.everything"}), `"admin.everything" is not one you may give`},
 		{with("context", []string{"chronicle"}), `no context "chronicle"`},
@@ -261,7 +261,7 @@ func TestCreateRefuses(t *testing.T) {
 			t.Errorf("%v: %v, want %q", c.args, err, c.want)
 		}
 	}
-	if labels(f.modes(ana, 0)) != "Personal" {
+	if labels(f.modes(ana, 0)) != "Default" {
 		t.Fatalf("something was made: %s", labels(f.modes(ana, 0)))
 	}
 	// The places the App Builder is offered on are places too
@@ -287,7 +287,7 @@ func TestOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(res.Content)
-	for _, want := range []string{`"label":"Personal"`, `"id":"rag"`, `"label":"on Mail's tabs","focus":{"kinds":["app:mail:*"]}`,
+	for _, want := range []string{`"label":"Default"`, `"id":"rag"`, `"label":"on Mail's tabs","focus":{"kinds":["app:mail:*"]}`,
 		`"label":"where 🛠️ App Builder is offered"`, `"group":"kb"`, `"chat.askForm: chat.askForm"`, `"graph":"chatModeTemplate"`, `"mayShare":true`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("options lack %s", want)

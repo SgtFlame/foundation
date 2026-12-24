@@ -17,10 +17,10 @@ var Nodes = extensions.NewPoint[NodeType](
 )
 
 // Graphs is the cognition.graph point: built-in graphs, read-only, such as
-// Chronicle's Personal mode.
+// Chronicle's Default mode.
 var Graphs = extensions.NewPoint[BuiltIn](
 	"cognition.graph",
-	"Built-in Cognition graphs, read-only, such as the Personal chat mode",
+	"Built-in Cognition graphs, read-only, such as the Default chat mode",
 )
 
 // Types is the cognition.type point: the data types pins carry, with the

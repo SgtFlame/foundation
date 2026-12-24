@@ -27,7 +27,7 @@
           {
             "id": "defaultMode",
             "type": "string",
-            "description": "The id of the default mode (Personal unless changed)"
+            "description": "The id of the default mode (personal unless changed)"
           },
           {
             "id": "offered",

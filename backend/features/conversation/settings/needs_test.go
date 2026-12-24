@@ -18,7 +18,7 @@ func (s stored) Resolved(features.ServiceArgs, string) (json.RawMessage, error) 
 // 72f-1). Before a policy is installed a user holds every one, and nobody
 // signed in none.
 func TestAModeMayNeedAPermission(t *testing.T) {
-	modes := stored(`{"modes":[{"id":"personal","label":"Personal","default":true},{"id":"operator","label":"Operator","needs":"infra.read"}]}`)
+	modes := stored(`{"modes":[{"id":"personal","label":"Default","default":true},{"id":"operator","label":"Operator","needs":"infra.read"}]}`)
 	for _, c := range []struct {
 		who  features.Principal
 		want bool

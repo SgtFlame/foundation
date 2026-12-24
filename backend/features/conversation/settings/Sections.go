@@ -154,7 +154,8 @@ func Contribute(reg *extensions.Registry) {
 		Scopes:      []string{"app", "tenant", "user"},
 		Schema:      json.RawMessage(modesSchema),
 		Defaults:    modeDefaults,
-		Version:     1,
+		Version:     2,
+		Migrate:     migrateModes,
 	})
 	for i, p := range conversation.ContextProviders.All(reg) {
 		config.Sections.Register(reg, config.Section{
@@ -168,6 +169,22 @@ func Contribute(reg *extensions.Registry) {
 			Version:     1,
 		})
 	}
+}
+
+// migrateModes brings stored modes up to date. Version 2 calls the default
+// mode Default, which was Personal: a changed list is stored whole, so it
+// holds the old label. A label someone chose themselves is kept.
+func migrateModes(old map[string]any, from int) (map[string]any, error) {
+	if from >= 2 {
+		return old, nil
+	}
+	modes, _ := old["modes"].([]any)
+	for _, m := range modes {
+		if mode, ok := m.(map[string]any); ok && mode["id"] == "personal" && mode["label"] == "Personal" {
+			mode["label"] = "Default"
+		}
+	}
+	return old, nil
 }
 
 const chatSchema = `{

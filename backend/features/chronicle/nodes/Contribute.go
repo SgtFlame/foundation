@@ -1,7 +1,7 @@
 // Package chroniclenodes makes Chronicle's pipeline Cognition nodes
 // (Index.md › seam 3, Cognition.md): each step function of chronicle/steps
 // becomes a node type, its model calls' prompts Go templates in the node's
-// config (forge 06i), and the built-in Personal chat mode is a mode graph
+// config (forge 06i), and the built-in Default chat mode (id personal) is a mode graph
 // running a whole round with them: Chronicle memory, the workbench and
 // Volumes as context, the tools, the streamed reply, the title and the
 // memory update. It is an editable built-in, offered as the default mode.
@@ -25,7 +25,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 )
 
-// PersonalID is the built-in Personal graph's ID.
+// PersonalID is the ID of the built-in Default mode and its graph, which
+// was called Personal until 2026-12-24. Conversations, rounds and settings
+// hold the ID, so it stays.
 const PersonalID = "personal"
 
 // Deps are what the nodes run with, once their services exist.
@@ -49,7 +51,7 @@ const source = "chronicle"
 
 var log = logging.In("chronicle")
 
-// Contribute registers the node types, the data types, the Personal graph
+// Contribute registers the node types, the data types, the Default graph
 // and its mode. deps returns the step functions and the entries service
 // once they exist.
 func Contribute(reg *extensions.Registry, deps func() Deps) {
@@ -292,7 +294,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 	}
 	cognition.Graphs.Register(reg, cognition.BuiltIn{Descriptor: extensions.Descriptor{ID: PersonalID, Order: 100, Source: source}, Graph: g, Editable: true})
 	conversation.Modes.Register(reg, conversation.ModeEntry{Descriptor: extensions.Descriptor{ID: PersonalID, Order: 100, Source: source},
-		Label: "Personal", Icon: "🧠", GraphRef: PersonalID, Default: true,
+		Label: "Default", Icon: "🧠", GraphRef: PersonalID, Default: true,
 		Purpose: "Everyday questions and help: answers from what the person remembers (their Chronicles), their documents and the editors they have open, and summarizes, explains or drafts text."})
 }
 
