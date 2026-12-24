@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { Alert, Stack, Typography } from '@mui/material'
+import { Alert, IconButton, Stack, Tooltip, Typography } from '@mui/material'
+import ManageSearchIcon from '@mui/icons-material/ManageSearch'
 import ChatComposer from '../../components/chat/ChatComposer.tsx'
 import ChatSettingsPopover from '../../components/chat/ChatSettingsPopover.tsx'
 import ChatTranscript from '../../components/chat/ChatTranscript.tsx'
@@ -12,15 +13,18 @@ import { useChatStream, type ChatRound } from '../../components/chat/useChatStre
 import { useContextSettings } from '../../components/chat/useContextSettings.ts'
 import { log } from '../../logging/index.ts'
 import { useSetting } from '../../settings/configStore.ts'
-import { clearChatFocus, setChatFocus } from '../../chronicle/chatFocus.ts'
+import { clearChatFocus, historyViewId, setChatFocus } from '../../chronicle/chatFocus.ts'
 import { useWorkspace } from '../../workspace/workspaceStore.ts'
 import { refreshChronicles } from '../../chronicle/chronicleStore.ts'
 import { openSegment } from '../../components/chat/openSegment.ts'
 import { useWorkbenchContext } from '../../workbench/context/WorkbenchContext.ts'
+import { openSideView } from '../../workbench/sideView.ts'
 import { openWorkbenchLink, parseWorkbenchLink } from '../../workbench/links.ts'
 import { useContributions } from '../../workbench/extensions/index.ts'
 import { editors, type EditorProps } from '../../workbench/points.ts'
 import type { ChatObject } from './ChatObject.ts'
+import { RoundObject } from '../round/RoundObject.ts'
+import { useCan } from '../../session/permissions.ts'
 import { PendingActivity } from '../../activity/ActivityLines.tsx'
 import ActivityIndicator from '../../activity/ActivityIndicator.tsx'
 import { chatClientTools, chatCommands, type ChatCommandContext, type ChatCommandContribution } from './points.ts'
@@ -41,6 +45,7 @@ interface ChronicleChanges {
 function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
   // Only the tab's workspace's conversations (forge 16d)
   const ws = useWorkspace()
+  const can = useCan()
   const workspaceId = ws.current?.id
   const chat = useChatStream(workspaceId, ws.loaded)
   const places = useMemo(
@@ -105,13 +110,14 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
   const followed = lastRound?.followed?.filter((f) => f.follower === 'chronicle') ?? []
   const focusKey = JSON.stringify([
     current.key,
+    current.conversation?.id,
     current.conversation?.title,
     lastRound?.segments?.filter((s) => s.sourceId === 'chronicle' && s.pinned).map((s) => s.key),
     followed.flatMap((f) => [...((f.data as ChronicleChanges)?.updated ?? []), ...((f.data as ChronicleChanges)?.proposed ?? [])].map((e) => e.id)),
   ])
   useEffect(() => {
-    const [key, title, chosen, changed] = JSON.parse(focusKey) as [string, string | undefined, string[] | undefined, string[]]
-    setChatFocus({ owner: tabId, key, title, chosen: chosen ?? [], changed })
+    const [key, conversationId, title, chosen, changed] = JSON.parse(focusKey) as [string, string | null, string | undefined, string[] | undefined, string[]]
+    setChatFocus({ owner: tabId, key, conversationId: conversationId ?? undefined, title, chosen: chosen ?? [], changed })
   }, [focusKey, tabId])
   useEffect(() => () => clearChatFocus(tabId), [tabId])
   // A memory update changed entries: the Chronicles view shows them
@@ -151,12 +157,20 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
 
   // Another editor's message (forge 35b-5: the rich-text editor's AI
   // actions), sent in the mode it names as if chosen here
-  const latest = useRef({ sendWith, modeId, key: current.key })
-  latest.current = { sendWith, modeId, key: current.key }
+  const latest = useRef({ sendWith, modeId, key: current.key, chat })
+  latest.current = { sendWith, modeId, key: current.key, chat }
   useEffect(
     () =>
       onChatRequest((r) => {
-        const { sendWith: sendNow, modeId: now, key } = latest.current
+        const { sendWith: sendNow, modeId: now, key, chat: shown } = latest.current
+        // The history's: a conversation to go on in, or a new one (forge 15m)
+        if (!('text' in r)) {
+          if (r.conversation) shown.open(r.conversation)
+          else shown.newConversation()
+          // A phone's keyboard would cover the chat just opened
+          if (matchMedia('(hover: hover)').matches) setTimeout(() => messageBox.current?.focus())
+          return
+        }
         if (r.mode) setChosenModes((m) => ({ ...m, [key]: r.mode! }))
         sendNow(r.text, r.mode ?? now, { modeChosen: !!r.mode })
       }),
@@ -193,6 +207,17 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
   const runCommand = (command: ChatCommandContribution, arg: string) => {
     const ctx: ChatCommandContext = {
       newConversation: chat.newConversation,
+      rename: (title) => {
+        const id = current.conversation?.id
+        if (id) void chat.rename(id, title)
+        return !!id
+      },
+      branch: () => {
+        const last = current.rounds.findLast((r) => !r.note && !r.id.startsWith('local-') && r.status !== 0)
+        if (last && !chat.pending) void chat.branch(last.id)
+        return !!last
+      },
+      showHistory: () => openSideView(historyViewId),
       setLevel: (id) => {
         const found = levels.find((l) => l.id === id || l.label.toLowerCase() === id.toLowerCase())
         if (found) setLevelId(found.id)
@@ -237,6 +262,10 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
         onFeedback={(round, feedback) => void chat.setFeedback(round, feedback)}
         onAnswerTool={chat.answerTool}
         onUndoSwitch={chat.pending ? undefined : undoSwitch}
+        onBranch={chat.pending ? undefined : (round) => void chat.branch(round.id)}
+        onRename={(id, title) => void chat.rename(id, title)}
+        onOpenConversation={chat.open}
+        onDebug={can('conversation.debug') ? (round) => registry.edit(new RoundObject(round.id)) : undefined}
         clientTools={clientTools}
         onOpenLink={(href) => {
           if (!parseWorkbenchLink(href)) return false
@@ -292,6 +321,11 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
             <LevelToggle levels={levels} models={models} value={level?.id} onChange={setLevelId} contextTokens={contextTokens} />
             <ChatSettingsPopover contributions={shownSettings} values={settings} onChange={chat.setContextSetting} />
             {sendsActivity && <ActivityIndicator />}
+            <Tooltip title="Chat history (/history)">
+              <IconButton size="small" data-guide="composer-history" aria-label="Chat history" onClick={() => openSideView(historyViewId)} sx={{ ml: 'auto !important' }}>
+                <ManageSearchIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
           </>
         }
       />

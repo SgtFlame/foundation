@@ -28,7 +28,7 @@ function Profile() {
     <Stack component="form" spacing={2} onSubmit={save} sx={{ maxWidth: 420 }}>
       <Typography variant="h6" component="h2">Profile</Typography>
       <TextField label="Username" value={account?.user.username ?? ''} disabled helperText="Usernames cannot change" />
-      <TextField label="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+      <TextField label="Display name" helperText="The chat calls you by its first word; choose another name or a tone in Settings › AI › Chat" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
       <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       {notice && <Alert severity={notice.severity}>{notice.text}</Alert>}
       <Box>

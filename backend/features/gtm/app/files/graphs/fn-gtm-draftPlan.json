@@ -1,7 +1,7 @@
 {
   "id": "fn-gtm-draftPlan",
   "name": "Draft a plan",
-  "description": "Proposes a whole go-to-market plan as one draft, as the caller: the plan with its segments, personas, offers, channels, competitors, goals, decisions and campaigns (each naming its channel and goal) in one commit (gtm.plan.draft). The owner reviews it and keeps it, or removes it whole with discardDraft. Gives the plan's id.",
+  "description": "Proposes a whole go-to-market plan as one draft, as the caller: the plan with its segments, personas, offers, channels, competitors, goals, decisions and campaigns (each naming its channel and goal) in one commit (gtm.plan.draft). The owner reviews it and keeps it, or removes it whole with discardDraft. Gives the plan's id. Refused while there is a draft or active plan, naming it (updatePlan adds to it), unless separate says the owner asked for another.",
   "kind": "function",
   "version": 1,
   "owner": "app:gtm",
@@ -79,6 +79,12 @@
             "type": "json",
             "optional": true,
             "description": "Campaigns, one per channel or more, [{name, channel (a channel's name), goal (a goal's name), start, end (dates such as 2027-01-15), budget (a decimal), utm}]"
+          },
+          {
+            "id": "separate",
+            "type": "bool",
+            "optional": true,
+            "description": "true only when the owner asked for another plan beside those there are"
           }
         ]
       }
@@ -165,6 +171,81 @@
       "position": {
         "x": 1020,
         "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "others",
+      "type": "records.query",
+      "title": "The plans there are",
+      "position": {
+        "x": 0,
+        "y": 1200
+      },
+      "config": {
+        "entity": "gtmPlan",
+        "filter": {
+          "field": "status",
+          "op": "in",
+          "value": [
+            "draft",
+            "active"
+          ]
+        },
+        "sort": [
+          {
+            "field": "_createdAt",
+            "desc": true
+          }
+        ],
+        "limit": 20
+      }
+    },
+    {
+      "id": "why",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 1200
+      },
+      "config": {
+        "expr": "(separate ?? false) || len(others ?? []) == 0 ? \"\" : \"there is already \" + join(map(others, \"the \" + #.status + \" plan \" + #.name + \" (id \" + #._id + \")\"), \" and \") + \": add to it with gtm.updatePlan, or pass separate true only if the owner asked for another plan\"",
+        "type": "string"
+      }
+    },
+    {
+      "id": "beside?",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 1200
+      },
+      "config": {
+        "expr": "why != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "if",
+      "type": "flow.branch",
+      "position": {
+        "x": 680,
+        "y": 1000
+      }
+    },
+    {
+      "id": "exists",
+      "type": "flow.return",
+      "position": {
+        "x": 1020,
+        "y": 1000
       },
       "config": {
         "outputs": [
@@ -299,16 +380,6 @@
     },
     {
       "from": {
-        "node": "call",
-        "pin": "then"
-      },
-      "to": {
-        "node": "send",
-        "pin": "then"
-      }
-    },
-    {
-      "from": {
         "node": "planId",
         "pin": "value"
       },
@@ -385,6 +456,86 @@
       "to": {
         "node": "refused",
         "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "if",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "separate"
+      },
+      "to": {
+        "node": "why",
+        "pin": "separate"
+      }
+    },
+    {
+      "from": {
+        "node": "others",
+        "pin": "records"
+      },
+      "to": {
+        "node": "why",
+        "pin": "others"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "beside?",
+        "pin": "why"
+      }
+    },
+    {
+      "from": {
+        "node": "beside?",
+        "pin": "value"
+      },
+      "to": {
+        "node": "if",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "true"
+      },
+      "to": {
+        "node": "exists",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "why",
+        "pin": "value"
+      },
+      "to": {
+        "node": "exists",
+        "pin": "error"
+      }
+    },
+    {
+      "from": {
+        "node": "if",
+        "pin": "false"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
       }
     }
   ]

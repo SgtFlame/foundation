@@ -133,3 +133,9 @@ Chronicle's calls are recorded like every other, under their own features: `chro
 ## Changed in forge 23k-3
 
 A record may carry a `Quantity` (`quantity` in `usagedto.UsageRecord` and `Usage.ts`): how much of something that is not tokens was used, such as a message's bytes or a day's mailboxes (feature `mail`, [MailService.md](MailService.md)). DevTools' Usage tab shows it. Such records have no price yet.
+
+## Changed in forge 15l: what filled an input
+- **Every chat call's record keeps what its input was made of**, in bytes and without any text: `SystemBytes`, `MessageBytes` (the messages and the calls they made), `ResultBytes` (tools' results), `ToolBytes` and `ToolCount`. Records from before have none.
+- **A capture keeps the tools** the call offered (`Capture.Tools`: name, description, parameters), and its messages come back with their tool calls and results.
+- **Another person's capture needs `usage.viewAll`.** `usage.readCapture`, which every member holds, let anyone in the tenant who knew a record's id read its prompt and reply. Test: `usageservice/impl/Capture_test.go`.
+- A chat reply's records now carry `RunID` and `NodeID`; the record DTO gives both.

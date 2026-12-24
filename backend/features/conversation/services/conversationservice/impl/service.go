@@ -25,11 +25,17 @@ type service struct {
 	registry *extensions.Registry
 	engine   *engine.Engine              // runs the rounds' mode graphs
 	activity conversation.ActivityReader // the person's recent gestures (forge 15d); nil sends none
+	// displayName reads the display name of the person a round talks to (forge 15j); nil gives none
+	displayName func(user uint64) string
 	// workspaces reads the workspace a round is sent from (forge 16c); nil gives rounds none
 	workspaces conversation.WorkspaceReader
 	// workspaceList lists the caller's workspaces (forge 16d); nil lists
 	// conversations without them
 	workspaceList conversation.WorkspaceList
+
+	// changes tells the person's browsers which conversations changed
+	// (forge 15m); nil tells nobody
+	changes *conversation.Changes
 
 	// calls, when set, sends an answer to the process whose round waits
 	// for it, and callOpts serve the answers sent here (forge 21c).
@@ -63,6 +69,12 @@ func check(args features.ServiceArgs, action string, id uint64) *features.Servic
 // owned is the principal's own conversations.
 func (s *service) owned(args features.ServiceArgs) *gorm.DB {
 	return s.db.WithContext(args.Context()).Scopes(db.InTenant(args.Principal.TenantID)).Where("owner_id = ?", args.Principal.UserID)
+}
+
+// changed tells the caller's browsers that a conversation of theirs
+// changed: it is new, has a new round, name, mode or workspace.
+func (s *service) changed(args features.ServiceArgs, id uint64) {
+	s.changes.Publish(conversation.Changed{TenantID: args.Principal.TenantID, OwnerID: args.Principal.UserID, ConversationID: id})
 }
 
 // find loads one of the principal's conversations; another user's is not found.

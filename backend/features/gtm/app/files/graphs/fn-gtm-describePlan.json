@@ -1,7 +1,7 @@
 {
   "id": "fn-gtm-describePlan",
   "name": "Describe a plan",
-  "description": "A go-to-market plan as the caller may read it: the plan and its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions (without the records' bookkeeping). The newest active plan, else the newest, when no plan is named.",
+  "description": "A go-to-market plan as the caller may read it: the plan and its segments, personas, offers, channels, competitors, goals, budget lines, campaigns and decisions (without the records' bookkeeping). The newest active plan, else the newest, when no plan is named. plans lists every plan with its id, name, period and status, newest first.",
   "kind": "function",
   "version": 1,
   "owner": "app:gtm",
@@ -307,6 +307,10 @@
           {
             "id": "campaigns",
             "type": "json"
+          },
+          {
+            "id": "plans",
+            "type": "json"
           }
         ]
       }
@@ -428,6 +432,18 @@
       },
       "config": {
         "expr": "out.campaigns",
+        "type": "json"
+      }
+    },
+    {
+      "id": "plansOut",
+      "type": "data.expression",
+      "position": {
+        "x": 1020,
+        "y": 2200
+      },
+      "config": {
+        "expr": "map(plans ?? [], ({_id: #._id, name: #.name, period: #.period, status: #.status}))",
         "type": "json"
       }
     }
@@ -941,6 +957,26 @@
       "to": {
         "node": "ok",
         "pin": "campaigns"
+      }
+    },
+    {
+      "from": {
+        "node": "plans",
+        "pin": "records"
+      },
+      "to": {
+        "node": "plansOut",
+        "pin": "plans"
+      }
+    },
+    {
+      "from": {
+        "node": "plansOut",
+        "pin": "value"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "plans"
       }
     }
   ]

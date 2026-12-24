@@ -55,6 +55,20 @@ func UserName(ctx context.Context, gdb *gorm.DB, user uint64) string {
 	return u.Username
 }
 
+// DisplayName is the user's own display name, empty when they have none:
+// unlike UserName it never falls back to the username, which is no name to
+// call a person by (forge 15j).
+func DisplayName(ctx context.Context, gdb *gorm.DB, user uint64) string {
+	if gdb == nil {
+		return ""
+	}
+	var u User
+	if err := gdb.WithContext(ctx).Select("display_name").Where("id = ?", user).Limit(1).Find(&u).Error; err != nil {
+		return ""
+	}
+	return u.DisplayName
+}
+
 // SpaceGuest reports whether the user is in the tenant only as a guest who
 // joined a space (forge 68c-2: leaving their last space takes them out).
 func SpaceGuest(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {

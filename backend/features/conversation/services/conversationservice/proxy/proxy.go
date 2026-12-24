@@ -43,6 +43,10 @@ func (p *Proxy) Rounds(args conversationservice.RoundsArgs) conversationservice.
 	return services.Call[conversationservice.RoundsResponse](p.C, Service, "Rounds", args)
 }
 
+func (p *Proxy) DebugRound(args conversationservice.DebugRoundArgs) conversationservice.DebugRoundResponse {
+	return services.Call[conversationservice.DebugRoundResponse](p.C, Service, "DebugRound", args)
+}
+
 func (p *Proxy) Send(args conversationservice.SendArgs) *conversationservice.SendRequest {
 	if p.C == nil && p.Local != nil {
 		return p.Local.Send(args)
@@ -72,6 +76,14 @@ func (p *Proxy) SetMode(args conversationservice.SetModeArgs) conversationservic
 
 func (p *Proxy) SetWorkspaces(args conversationservice.SetWorkspacesArgs) conversationservice.SetWorkspacesResponse {
 	return services.Call[conversationservice.SetWorkspacesResponse](p.C, Service, "SetWorkspaces", args)
+}
+
+func (p *Proxy) Rename(args conversationservice.RenameArgs) conversationservice.RenameResponse {
+	return services.Call[conversationservice.RenameResponse](p.C, Service, "Rename", args, services.Idempotent())
+}
+
+func (p *Proxy) Branch(args conversationservice.BranchArgs) conversationservice.BranchResponse {
+	return services.Call[conversationservice.BranchResponse](p.C, Service, "Branch", args)
 }
 
 func (p *Proxy) SaveToolCall(args conversationservice.SaveToolCallArgs) conversationservice.SaveToolCallResponse {

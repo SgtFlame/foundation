@@ -46,7 +46,8 @@ function Entry({ title, icon: Icon, view, wide, guide, onClick, onContextMenu }:
   )
 }
 
-function MainMenu({ registry, wide }: { registry: EditorRegistry; wide?: boolean }) {
+// asked is the view to open at, for a menu made to show one
+function MainMenu({ registry, wide, asked }: { registry: EditorRegistry; wide?: boolean; asked?: OpenView }) {
   const sections = useMenuSections()
   const items = useContributions(sideBarItems)
   const favorites = useFavorites()
@@ -85,6 +86,9 @@ function MainMenu({ registry, wide }: { registry: EditorRegistry; wide?: boolean
     show.current = showView
   })
   useEffect(() => onOpenSideView((id, at) => show.current({ id, at })), [])
+  useEffect(() => {
+    if (asked) show.current(asked)
+  }, [asked])
 
   const run = (e: MenuEntry, from?: string) => {
     if (e.view) {

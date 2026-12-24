@@ -310,6 +310,7 @@ var Services = []services.Spec{
 		Ops: []services.OpSpec{
 			{Name: "List"},
 			{Name: "Rounds"},
+			{Name: "DebugRound"},
 			{Name: "Send", Stream: true},
 			{Name: "Feedback"},
 			{Name: "ContextProviders"},
@@ -317,6 +318,8 @@ var Services = []services.Spec{
 			{Name: "Answer"},
 			{Name: "SetMode"},
 			{Name: "SetWorkspaces"},
+			{Name: "Rename", Idempotent: true},
+			{Name: "Branch"},
 			{Name: "SaveToolCall", Idempotent: true},
 		},
 		Proxy: func(c *services.Client) any { return conversationproxy.New(c) },

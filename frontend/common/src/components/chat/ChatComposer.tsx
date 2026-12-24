@@ -71,7 +71,7 @@ function ChatComposer({
         </Paper>
       )}
       {tools && (
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack direction="row" spacing={{ xs: 0.25, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0 }}>
           {tools}
         </Stack>
       )}

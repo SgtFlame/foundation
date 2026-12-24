@@ -21,7 +21,7 @@ What is built, slice by slice: slice 4 built Chat, thin (conversations and round
   - `Round`: `db.Tenanted`, `db.Owned`, `ConversationID`, `Text`, `Reply`, `Level`, `model`, `Status`, `FinishReason`, `Error`, `Workbench` (the snapshot), the four token counts, `CostMicros`, `Currency` and `LatencyMs`.
 - **Privacy**: conversations are private to their owner. Every query filters on `owner_id`, so another user's conversation is 404 `conversation_not_found`. Sharing waits for RBAC. The authz actions are `conversation.read` and `conversation.write`.
 - **`conversationservice`** under `/api/v1/conversation`
-  - `POST list` (`before`, `limit`; newest first, with `more`).
+  - `POST list` (`before`, `limit`; the latest round first since forge 15m, with `more`).
   - `POST rounds` (oldest first).
   - `POST send`.
   - `GET context-providers`.
@@ -230,3 +230,31 @@ Forge's part 15h ([forge 015h-ModeBuilder.md](../../forge/documentation/plans/ar
 
 ## Changed in forge 15i
 **The Personal mode is called *Default*** (2026-12-24): the label of Chronicle's `chat.mode` contribution and its graph's name. The id of both stays `personal`, since conversations, rounds and settings hold it; sections above that say *Personal* mean this mode. The `chat.modes` section is at version 2, whose `Migrate` gives a stored list the new name unless somebody chose another. Tests: `conversation/settings/migrate_test.go`.
+
+## Changed in forge 15j
+**A round is told whom it talks to** (2026-12-24, [forge 015j-CallMeByName.md](../../forge/documentation/plans/archive/015j-CallMeByName.md)):
+- **The `chat.you` section** (`conversationsettings.You`): `callMe` (user scope only; empty is the first word of the display name), `tone` (`relaxed`, the default, `neutral` or `formal`) and `prompt` (application and tenant scopes), a Go template over `displayName`, `callMe` and `tone`. `You.Render(displayName)` is its text; names are put on one line, cut to 80 bytes and quoted.
+- **`host.AddContext`** puts it after the mode's instructions and before the context (`impl/person.go`), so every mode has it without a node of its own. A round goes on without it when the section cannot be read or its template fails.
+- **`conversationimpl.WithDisplayName`** reads the name, wired in both `serve.go` to `identity.DisplayName`, which, unlike `UserName`, never falls back to the username.
+- A `CallHost` (Run mode) adds nothing: it talks to no person.
+- Tests: `conversation/settings/you_test.go`, `conversationservice/impl/person_test.go`.
+
+## Changed in forge 15k
+**Default sends its everyday tools and finds the rest** (`Tools.md` › *Changed in forge 15k*): `kb.`, `chronicle.`, `web.`, `time.`, `workbench.`, `chat.askChoice`, `chat.askForm` and `workspace.switch` are *Always sent* by its *Tools* node, and its instructions tell it to search with `tools.find` before saying it cannot do something. "Hello there" went from 370 KB to 13 KB. A tenant with its own published copy of the graph still sends every tool until *Always sent* is set there. A new mode that offers more than a couple of dozen tools sets *Always sent* too.
+
+## Changed in forge 15l: debugging a round
+**`POST /conversation/round/debug {roundId}`** (`conversationservice.DebugRound`) gives everything one of the caller's own rounds did: its model calls (usage records, `Usage.md` › *Changed in forge 15l*), each with its text while Debug capture keeps it, its tool calls, and its runs with their steps. It needs **`conversation.debug`** (`RBAC.md` › *Changed in forge 15l*). Long values past 4 MiB in all are left out, marked `{"$truncated": n}` as the engine marks them. A conversation stays its owner's: nobody debugs another person's round.
+- **The Debug round tab** (`src/editors/round/`, kind `round`, `workbench:round/<id>`, restorable) opens from the bug icon in a reply's hover footer, shown by `useCan()`. It shows what filled the round's input (tools, instructions and context, messages, tool results), each model call with the same split, the picked call's instructions, messages, tools by size and reply, and the steps of every graph that ran. The provider counts tokens for the whole input only, so a part's tokens are its share by size.
+- **Without a capture** a call's text is put together from its node's step in the trace and the tool calls made before it (`editors/round/view.ts`), so it works for a round nobody planned to debug, for as long as Cognition keeps runs. With Debug capture on it is exact.
+- `ReplyArgs.RunID` and `NodeID` name the run and node a reply's calls belong to.
+- Tests: `impl/DebugRound_test.go`, `src/editors/round/view.test.ts`.
+
+## Changed in forge 15m
+**A person's chats have names they choose, a history, and branches** (2026-12-24, [forge 015m-ChatHistory.md](../../forge/documentation/plans/archive/015m-ChatHistory.md)):
+- **`Rename`** (`POST /conversation/rename {conversationId, title}`, at most 120 characters; `empty_title`, `title_too_long`, `conversation_not_found`) keeps the name for good: `Conversation.Renamed` makes the host's `SetTitle` leave it alone, so no mode graph replaces a person's name.
+- **`Branch`** (`POST /conversation/branch {roundId, workspace?}`) makes a conversation from the rounds up to and including one, as copies with ids of their own and the times they had, with their segments and tool calls. 🚫 is copied, so an ignored round stays out of the history sent to the model; 👍 and 👎 are not, since the vote was cast once, nor are *Always allow here* answers. `Conversation.BranchOf` and `BranchRound` keep where it came from (`branched {conversationId, roundId, title}` in the DTO), and its name is the source's with *(branch)*, *(branch 2)* and so on. A round still streaming is refused with 409 `round_running`.
+- **`List`** gives the conversation with the **latest round** first, no longer the newest one, so the Chat tab opens on the chat used last. `before` pages in that order. `allWorkspaces` lists every workspace's, and `search` those whose name, messages or replies hold a text, whatever its case, with a piece of the first message that does in `match` (without its Markdown).
+- **`conversation.changes`** (a live query over `conversation.Changes`, an `events.Bus` carried between processes) says which of the caller's own conversations changed, never what is in them; a browser lists them again.
+- **In the browser**: the *Chat history* side view (`editors/chat/HistoryView.tsx`, id `chats`), also opened by the button in the composer's row and `/history`; `openChat(registry, id)` and `startChat(registry)` (`editors/chat/requests.ts`) show a conversation in the Chat tab, as `workbench:chat/<id>` links do; `/rename <name>` and `/branch`; *Rename* and *Branched from …* on a conversation's divider, *Branch from here* under a reply. A conversation opened this way is alone in the scroll: the history is the way to the others.
+- **`openSideView` works on a phone**: `PhoneShell` opens its drawer at the view, so RAG Search's link to Context does too.
+- Tests: `conversationservice/impl/History_test.go`, `conversationhandlers/changes_test.go`, `components/chat/chatHistory.test.ts`; the walk is forge's `walks/15m.cjs`.

@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/conversation"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/tools"
+	"github.com/SgtFlame/foundation/backend/features/usage"
 )
 
 // Service runs chat conversations for AgentOS › Chat: it keeps each
@@ -16,6 +18,10 @@ import (
 type Service interface {
 	List(args ListArgs) ListResponse
 	Rounds(args RoundsArgs) RoundsResponse
+	// DebugRound is everything one of the principal's own rounds did (forge
+	// 15l): its model calls with what each input was made of, and the
+	// steps of its runs. It needs conversation.debug on the tenant.
+	DebugRound(args DebugRoundArgs) DebugRoundResponse
 	//svc:stream
 	Send(args SendArgs) *SendRequest
 	Feedback(args FeedbackArgs) FeedbackResponse
@@ -24,6 +30,9 @@ type Service interface {
 	Answer(args AnswerArgs) AnswerResponse
 	SetMode(args SetModeArgs) SetModeResponse
 	SetWorkspaces(args SetWorkspacesArgs) SetWorkspacesResponse
+	//svc:idempotent
+	Rename(args RenameArgs) RenameResponse
+	Branch(args BranchArgs) BranchResponse
 	// SaveToolCall keeps a tool call of a round or a run (an upsert by its
 	// ID, which the caller sets), for a tool loop in any process (forge
 	// 21d-2). Its tenant and owner are the principal's. Only Go code calls
@@ -32,10 +41,11 @@ type Service interface {
 	SaveToolCall(args SaveToolCallArgs) SaveToolCallResponse
 }
 
-// ListArgs pages through the principal's conversations, newest first.
+// ListArgs pages through the principal's conversations, the one with the
+// latest round first (forge 15m; before, the one started last).
 type ListArgs struct {
 	features.ServiceArgs
-	Before uint64   // only conversations older than this one; 0 starts at the newest
+	Before uint64   // only conversations after this one in the list; 0 starts at the first
 	Limit  int      // 5 when 0, at most 50
 	IDs    []uint64 // optional; only these conversations (the Dashboard's top conversations)
 	// Workspace lists only the conversations of one of the caller's
@@ -43,6 +53,12 @@ type ListArgs struct {
 	// theirs (workspace_not_found); empty with IDs lists any, empty
 	// without them is their Default.
 	Workspace string
+	// AllWorkspaces lists the conversations of every workspace, whatever
+	// Workspace says (forge 15m: the history's All workspaces).
+	AllWorkspaces bool
+	// Search keeps the conversations whose title, messages or replies hold
+	// this text, whatever its case (forge 15m).
+	Search string
 }
 
 type ListResponse struct {
@@ -52,6 +68,12 @@ type ListResponse struct {
 	// Places are the listed conversations' workspaces, by conversation id
 	// (forge 16d); empty when the server has no workspaces
 	Places map[uint64]Places
+	// Sources are the conversations the listed branches come from, by
+	// their id, as far as they still exist (forge 15m)
+	Sources map[uint64]conversation.Conversation
+	// Matches are, for a Search, a piece of the first message or reply
+	// that holds it, by conversation id (forge 15m)
+	Matches map[uint64]string
 }
 
 // Places are the workspaces a conversation is listed in (forge 16d).
@@ -76,6 +98,38 @@ type SetWorkspacesResponse struct {
 	Places       Places
 }
 
+// RenameArgs names one of the caller's conversations (forge 15m). The
+// name is kept: no mode graph's Set title replaces it.
+type RenameArgs struct {
+	features.ServiceArgs
+	ConversationID uint64
+	Title          string // one line, at most conversation.MaxTitle characters
+}
+
+type RenameResponse struct {
+	Common       features.ServiceResponse
+	Conversation conversation.Conversation
+}
+
+// BranchArgs starts a conversation from one of the caller's rounds (forge
+// 15m): it holds copies of its conversation's rounds up to and including
+// that one, and neither conversation sees what is said in the other
+// afterwards.
+type BranchArgs struct {
+	features.ServiceArgs
+	RoundID uint64 // a round whose reply has ended
+	// Workspace is the workspace the branch belongs to, which must be the
+	// caller's (workspace_not_found); empty is their Default.
+	Workspace string
+}
+
+type BranchResponse struct {
+	Common       features.ServiceResponse
+	Conversation conversation.Conversation
+	Source       conversation.Conversation // what it was branched from
+	Places       Places
+}
+
 // RoundsArgs names the conversation whose rounds to read, oldest first.
 type RoundsArgs struct {
 	features.ServiceArgs
@@ -87,6 +141,28 @@ type RoundsResponse struct {
 	Rounds    []conversation.Round
 	Segments  []retrieval.RoundSegment // what the rounds injected, by RoundID and Number
 	ToolCalls []tools.ToolCall         // what the rounds' tool calls did, by RoundID, in order
+}
+
+// DebugRoundArgs names the round to look into.
+type DebugRoundArgs struct {
+	features.ServiceArgs
+	RoundID uint64
+}
+
+// ModelCall is one call to a model a round made. Its text is in Capture
+// while Debug capture kept it, else in the inputs of its node's step.
+type ModelCall struct {
+	Record  usage.Record
+	Capture *usage.Capture
+}
+
+type DebugRoundResponse struct {
+	Common    features.ServiceResponse
+	Round     conversation.Round
+	Calls     []ModelCall      // oldest first; recorded within a second or so of the call
+	ToolCalls []tools.ToolCall // in order
+	Runs      []cognition.Run  // the round's mode graph and the graphs its tools ran, oldest first
+	Steps     []cognition.Step // the runs' steps, by run and order
 }
 
 // SendArgs sends one message. Cancelling args.Ctx stops the reply, which is

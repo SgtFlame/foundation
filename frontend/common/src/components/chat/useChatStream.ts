@@ -2,6 +2,7 @@
 // being the one new messages go to, and the reply streaming into it.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQuery } from '../../live/index.ts'
 import { log } from '../../logging/index.ts'
 import type { ChatClientToolContribution, ClientToolContext } from '../../editors/chat/points.ts'
 import {
@@ -13,6 +14,7 @@ import {
   type RoundFeedback,
   type ToolCall,
 } from '../../services/Conversation.ts'
+import { mergeListed, prependThreads } from './chatHistory.ts'
 import type { ToolAnswer } from './ToolCallCard.tsx'
 
 const chatLog = log.In('chat')
@@ -80,13 +82,29 @@ function localRound(conversationId: string, text: string, reply: string, extra: 
   }
 }
 
-async function load(workspace: string | undefined, before?: string, limit = 1): Promise<{ threads: ChatThread[]; more: boolean }> {
+interface Loaded {
+  threads: ChatThread[]
+  more: boolean
+  last?: string // the page's last conversation: where the next page starts
+}
+
+async function load(workspace: string | undefined, before?: string, limit = 1): Promise<Loaded> {
   const list = await Conversations.list({ before, limit, workspace })
-  const conversations = [...(list.conversations ?? [])].reverse() // oldest first
+  const conversations = [...(list.conversations ?? [])].reverse() // the latest last
   const threads = await Promise.all(
     conversations.map(async (c) => threadOf(c, (await Conversations.rounds({ conversationId: c.id })).rounds ?? [])),
   )
-  return { threads, more: !!list.more }
+  return { threads, more: !!list.more, last: conversations[0]?.id }
+}
+
+// One conversation from the history (forge 15m), alone in the scroll: the
+// history is the way to the others
+async function loadOne(id: string): Promise<Loaded> {
+  const list = await Conversations.list({ ids: [id], limit: 1 })
+  const conversation = list.conversations?.[0]
+  if (!conversation) throw new Error('This chat is no longer there.')
+  const rounds = (await Conversations.rounds({ conversationId: id })).rounds ?? []
+  return { threads: [threadOf(conversation, rounds)], more: false }
 }
 
 // Where a conversation is listed (forge 16d): Move to… and Show in…
@@ -107,9 +125,32 @@ export function useChatStream(workspace?: string, ready = true) {
   const abort = useRef<AbortController | undefined>(undefined)
   const loaded = useRef<string | undefined>(undefined) // the workspace the scroll shows, '' for none
   const generation = useRef(0) // a load for a workspace since left is dropped
+  const cursor = useRef<string | undefined>(undefined) // where the page of earlier conversations starts
+  const wanted = useRef<string | undefined>(undefined) // a conversation asked for before the workspaces are known
 
   const update = useCallback((key: string, fn: (t: ChatThread) => ChatThread) => {
     setThreads((all) => all.map((t) => (t.key === key ? fn(t) : t)))
+  }, [])
+
+  // Fills an empty scroll, or with replace puts what loads in its place
+  const start = useCallback((loading: Promise<Loaded>, replace: boolean) => {
+    const gen = ++generation.current
+    setLoading(true)
+    return loading
+      .then(({ threads: latest, more, last }) => {
+        if (gen !== generation.current) return
+        cursor.current = last
+        setMore(more)
+        setThreads((all) => (latest.length > 0 && (replace || (all.length === 1 && all[0].rounds.length === 0)) ? latest : all))
+      })
+      .catch((err: unknown) => {
+        if (gen !== generation.current) return
+        chatLog.fromError(err).warn('cannot load the conversation')
+        setError(err instanceof Error ? err.message : String(err))
+      })
+      .finally(() => {
+        if (gen === generation.current) setLoading(false)
+      })
   }, [])
 
   // Opens on the workspace's latest conversation, so it can be continued;
@@ -120,46 +161,34 @@ export function useChatStream(workspace?: string, ready = true) {
     if (loaded.current === key) return
     const switched = loaded.current !== undefined
     loaded.current = key
-    const gen = ++generation.current
     if (switched) {
       setThreads([newThread()])
       setMore(false)
       setError(undefined)
     }
-    setLoading(true)
-    load(workspace)
-      .then(({ threads: latest, more }) => {
-        if (gen !== generation.current) return
-        setMore(more)
-        setThreads((all) => (all.length === 1 && all[0].rounds.length === 0 && latest.length > 0 ? latest : all))
-      })
-      .catch((err: unknown) => {
-        if (gen !== generation.current) return
-        chatLog.fromError(err).warn('cannot load the latest conversation')
-        setError(err instanceof Error ? err.message : String(err))
-      })
-      .finally(() => {
-        if (gen === generation.current) setLoading(false)
-      })
-  }, [workspace, ready])
+    const id = wanted.current
+    wanted.current = undefined
+    void start(id ? loadOne(id) : load(workspace), !!id)
+  }, [workspace, ready, start])
 
   const loadEarlier = useCallback(async () => {
-    const oldest = threads.find((t) => t.conversation)?.conversation?.id
-    if (!more || loading || !oldest) return
+    if (!more || loading || !cursor.current) return
     const gen = generation.current
     setLoading(true)
     try {
-      const earlier = await load(workspace, oldest, 3)
+      const earlier = await load(workspace, cursor.current, 3)
       if (gen !== generation.current) return
       setMore(earlier.more)
-      setThreads((all) => [...earlier.threads, ...all])
+      if (earlier.last) cursor.current = earlier.last
+      // One continued since is listed again: the scroll already has it
+      setThreads((all) => prependThreads(earlier.threads, all))
     } catch (err) {
       chatLog.fromError(err).warn('cannot load earlier conversations')
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       if (gen === generation.current) setLoading(false)
     }
-  }, [threads, more, loading, workspace])
+  }, [more, loading, workspace])
 
   const current = threads[threads.length - 1]
 
@@ -192,7 +221,7 @@ export function useChatStream(workspace?: string, ready = true) {
             onStarted: (conversation, round) => {
               const previous = roundId
               roundId = round.id
-              update(key, (t) => ({ ...t, conversation, rounds: t.rounds.map((r) => (r.id === previous ? round : r)) }))
+              update(key, (t) => ({ ...t, conversation: { ...t.conversation, ...conversation }, rounds: t.rounds.map((r) => (r.id === previous ? round : r)) }))
             },
             onSources: (segments) => patchRound((r) => ({ ...r, segments })),
             onDelta: (delta) => patchRound((r) => ({ ...r, reply: r.reply + delta })),
@@ -343,5 +372,75 @@ export function useChatStream(workspace?: string, ready = true) {
     [update],
   )
 
-  return { threads, current, more, loading, pending, error, send, stop, newConversation, say, loadEarlier, setContextSetting, setFeedback, answerTool, setMode, setWorkspaces }
+  // Opens a conversation from the history (forge 15m), so it can be
+  // continued
+  const open = useCallback(
+    (id: string) => {
+      if (current.conversation?.id === id) return
+      if (pending) {
+        setError('Wait for the reply, or stop it, before opening another chat.')
+        return
+      }
+      setError(undefined)
+      if (!ready) wanted.current = id
+      else void start(loadOne(id), true)
+    },
+    [current.conversation?.id, pending, ready, start],
+  )
+
+  // Names a conversation; false when the server refuses it
+  const rename = useCallback(
+    async (id: string, title: string) => {
+      setError(undefined)
+      try {
+        const res = await Conversations.rename({ conversationId: id, title })
+        setThreads((all) => all.map((t) => (t.conversation?.id === id ? { ...t, conversation: { ...t.conversation, title: res.conversation?.title ?? title } } : t)))
+        return true
+      } catch (err) {
+        chatLog.fromError(err).With('conversationId', id).warn('cannot rename the conversation')
+        setError(err instanceof Error ? err.message : String(err))
+        return false
+      }
+    },
+    [],
+  )
+
+  // Starts a conversation from a round and goes on in it
+  const branch = useCallback(
+    async (roundId: string) => {
+      if (pending) return
+      setError(undefined)
+      try {
+        const res = await Conversations.branch({ roundId, workspace })
+        if (res.conversation) await start(loadOne(res.conversation.id), true)
+      } catch (err) {
+        chatLog.fromError(err).With('roundId', roundId).warn('cannot branch the conversation')
+        setError(err instanceof Error ? err.message : String(err))
+      }
+    },
+    [pending, workspace, start],
+  )
+
+  // A conversation renamed or moved elsewhere (the history, another window)
+  // shows its new name here
+  const changes = useQuery<Record<string, string>>('conversation.changes').data
+  const shownIds = useRef<string[]>([])
+  useEffect(() => {
+    shownIds.current = threads.flatMap((t) => (t.conversation ? [t.conversation.id] : [])).slice(-50)
+  }, [threads])
+  useEffect(() => {
+    const ids = shownIds.current.filter((id) => changes?.[id])
+    if (ids.length === 0) return
+    let stale = false
+    Conversations.list({ ids, limit: 50 })
+      .then((list) => {
+        if (!stale) setThreads((all) => mergeListed(all, list.conversations ?? []))
+      })
+      .catch((err: unknown) => chatLog.fromError(err).warn('cannot read the changed conversations'))
+    return () => {
+      stale = true
+    }
+  }, [changes])
+
+  return { open, rename, branch, threads, current, more, loading, pending, error, send, stop, newConversation, say, loadEarlier, setContextSetting, setFeedback, answerTool, setMode, setWorkspaces }
 }

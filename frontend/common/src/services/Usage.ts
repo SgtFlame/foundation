@@ -33,6 +33,14 @@ export interface UsageRecord {
   captured?: boolean // Usage.capture has its text, until it expires
   classes?: string // the data classes the call held, comma separated (forge 64f-2)
   fallback?: string // the model the policy moved the call from
+  runId?: string // the Cognition run and node that made the call
+  nodeId?: string
+  // What a chat call's input was made of, in bytes; absent before forge 15l
+  systemBytes?: number
+  messageBytes?: number // the messages and the tool calls they made
+  resultBytes?: number // the tools' results
+  toolBytes?: number // the toolCount tools' names, descriptions and schemas
+  toolCount?: number
 }
 
 export interface RecordsRequest {
@@ -86,8 +94,17 @@ export interface CaptureRequest {
 }
 
 export interface CapturedMessage {
-  role: 'user' | 'assistant'
+  role: 'user' | 'assistant' | 'tool'
   content: string
+  toolCalls?: { name: string; args?: unknown }[] // the calls an assistant message made
+  results?: { name: string; result?: unknown }[] // what a tool message carries
+}
+
+// A tool a call was offered, as the model was sent it
+export interface CapturedTool {
+  name: string
+  description: string
+  parameters?: unknown
 }
 
 // The prompt and reply of one chat call, kept while Settings › System ›
@@ -97,6 +114,7 @@ export interface CaptureResponse extends ResponseStatus {
   time?: string
   system?: string
   messages?: CapturedMessage[]
+  tools?: CapturedTool[] // absent before forge 15l
   reply?: string
 }
 

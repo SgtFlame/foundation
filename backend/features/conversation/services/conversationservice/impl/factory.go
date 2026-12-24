@@ -60,6 +60,14 @@ func WithActivity(read conversation.ActivityReader) Option {
 	}
 }
 
+// WithDisplayName sets how a round reads the display name of the person it
+// talks to (forge 15j); empty for one who has none.
+func WithDisplayName(name func(user uint64) string) Option {
+	return func(s *service) {
+		s.displayName = name
+	}
+}
+
 // WithWorkspaces sets how a round reads the workspace it was sent from
 // (forge 16c); without it rounds have no workspace and search as before.
 func WithWorkspaces(read conversation.WorkspaceReader) Option {
@@ -73,6 +81,14 @@ func WithWorkspaces(read conversation.WorkspaceReader) Option {
 func WithWorkspaceList(list conversation.WorkspaceList) Option {
 	return func(s *service) {
 		s.workspaceList = list
+	}
+}
+
+// WithChanges sets the bus that carries which conversations changed to
+// their owner's browsers (forge 15m: the conversation.changes query).
+func WithChanges(changes *conversation.Changes) Option {
+	return func(s *service) {
+		s.changes = changes
 	}
 }
 

@@ -193,6 +193,7 @@ func (s *service) SetWorkspaces(args conversationservice.SetWorkspacesArgs) conv
 	if err != nil {
 		return fail(args.Fail(http.StatusInternalServerError, log.Wrap(err)))
 	}
+	s.changed(args.ServiceArgs, c.ID)
 	places, err := s.placesOf(args.ServiceArgs, []conversation.Conversation{c}, ids)
 	if err != nil {
 		return fail(args.Fail(http.StatusInternalServerError, log.Wrap(err)))

@@ -32,6 +32,12 @@ export const chatContextSettings = defineExtensionPoint<ChatContextSettingsContr
 // What a /command can do to the chat it was typed in
 export interface ChatCommandContext {
   newConversation: () => void
+  // The current conversation (forge 15m): named, gone on with in a new one
+  // from its last reply, and every one listed. The first two are false when
+  // nothing has been said yet.
+  rename: (title: string) => boolean
+  branch: () => boolean
+  showHistory: () => void
   setLevel: (id: string) => boolean // false when there is no such level
   levels: readonly { id: string; label: string }[]
   say: (markdown: string) => void // a note in the transcript, not sent to the model
