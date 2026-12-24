@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -38,6 +39,18 @@ func setup(t *testing.T) (*bus.Bus, *project.Projections) {
 		Projection: "test.counter", Action: "test.write", Events: []string{"incremented"},
 		Decide: func(d live.Decision) ([]live.NewEvent, []live.Problem) {
 			return []live.NewEvent{{Type: "incremented", Data: map[string]int{"by": 1}}}, nil
+		},
+	})
+	var made int
+	live.Commands.Register(reg, live.Command{
+		Descriptor: extensions.Descriptor{ID: "test.make"}, Title: "Make", Area: live.AppArea("test"), TargetType: "counter",
+		Projection: "test.counter", Action: "test.write", Events: []string{"incremented"},
+		NewTarget: func() string { made++; return fmt.Sprintf("made%d", made) },
+		Args:      json.RawMessage(`{"type":"object","properties":{"events":{"type":"integer"}}}`),
+		Decide: func(d live.Decision) ([]live.NewEvent, []live.Problem) {
+			var a struct{ Events int }
+			_ = json.Unmarshal(d.Args, &a)
+			return slices.Repeat([]live.NewEvent{{Type: "incremented", Data: map[string]int{"by": 1}}}, a.Events), nil
 		},
 	})
 	srv := natsd.StartTest(t)
@@ -105,6 +118,27 @@ func TestResentCommandAppliesOnce(t *testing.T) {
 	_ = json.Unmarshal(v.Value, &c)
 	if c.Value != 2 {
 		t.Fatalf("counter is %d, want 2", c.Value)
+	}
+}
+
+// Resent without a target, a command that makes its own is acked with the
+// one it was committed with, or with none where that is not known, never
+// with the one the second decision made (forge 77a-1).
+func TestResentCommandNamesWhatItMade(t *testing.T) {
+	b, _ := setup(t)
+	for events, want := range map[int]string{1: "the first's", 2: ""} {
+		r := request(fmt.Sprintf("make%d", events))
+		r.Type, r.Target, r.Args = "test.make", "", json.RawMessage(fmt.Sprintf(`{"events":%d}`, events))
+		first, again := b.Execute(r), b.Execute(r)
+		if first.Common.Code != 200 || first.Target == "" || !again.Duplicate {
+			t.Fatalf("%d events: %+v, then %+v", events, first, again)
+		}
+		if want != "" {
+			want = first.Target
+		}
+		if again.Target != want {
+			t.Errorf("%d events made %q; resent, the ack names %q, want %q", events, first.Target, again.Target, want)
+		}
 	}
 }
 

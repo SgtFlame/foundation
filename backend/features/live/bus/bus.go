@@ -169,6 +169,7 @@ func (b *Bus) execute(r Request) Result {
 	if r.App != "" && !live.ValidToken(r.App) {
 		return rejected(live.Problem{Path: "app", Message: fmt.Sprintf("%q is not a valid app id", r.App)})
 	}
+	made := r.Target == "" // its target is made here
 	if r.Target == "" && cmd.NewTarget != nil {
 		r.Target = cmd.NewTarget()
 	}
@@ -333,6 +334,11 @@ func (b *Bus) execute(r Request) Result {
 		res, conflict, err := b.commit(r, cmd, ptg, stream, read, events, op, d.Jobs(), opAt)
 		metrics.Note(ctx, metrics.KindCommit, string(cmd.Area), committing, commitOutcome(conflict, err))
 		res.Target = tg.ID
+		if res.Duplicate && made {
+			// Resent without a target, it made another now than the one it
+			// was committed with (forge 77a-1)
+			res.Target = committedTarget(ctx, stream, res.Seq, r.ID)
+		}
 		if conflict {
 			// Someone committed since: decide again once projected
 			var keys []string
@@ -576,6 +582,21 @@ func (b *Bus) commit(r Request, cmd live.Command, tg live.Target, stream jetstre
 	}
 	res.Seq = ack.Seq
 	return res, false, nil
+}
+
+// committedTarget is the target of the event at seq when the command id
+// committed it, else empty: a batch dropped as a duplicate does not say
+// where it is stored.
+func committedTarget(ctx context.Context, stream jetstream.Stream, seq uint64, id string) string {
+	msg, err := stream.GetMsg(ctx, seq)
+	if err != nil {
+		return ""
+	}
+	var e live.Event
+	if json.Unmarshal(msg.Data, &e) != nil || e.CommandID != id {
+		return ""
+	}
+	return e.Target.ID
 }
 
 // committed keeps a target's last commit of this process, which the next

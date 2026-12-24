@@ -10,9 +10,11 @@ package liveclient
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -36,10 +38,14 @@ type Client struct {
 	// the email address; Tenant is then named on every live frame.
 	Guest  bool
 	Tenant string
+	// Kept is a session kept outside the client, used in place of a
+	// username and password (forge 77a-1).
+	Kept Keeper
 
 	http     *http.Client
+	signing  sync.Mutex // held while signing in or renewing
+	signedIn bool       // a guest's
 	mu       sync.Mutex
-	signedIn bool
 	conn     *websocket.Conn
 	waiting  map[string]chan frame // by command, subscription or call id
 	lasting  map[string]func(frame, []byte)
@@ -70,54 +76,60 @@ func (c *Client) NewID(prefix string) string {
 // HTTP is the client's HTTP client, holding its session cookies.
 func (c *Client) HTTP() *http.Client { return c.http }
 
-// SignIn signs in once, when a username is set.
-func (c *Client) SignIn(ctx context.Context) error {
-	c.mu.Lock()
-	done := c.signedIn
-	c.mu.Unlock()
-	if done || c.Username == "" {
-		return nil
-	}
-	path, who := "/identity/login", "username"
-	if c.Guest {
-		path, who = "/guest/login", "email"
-	}
-	if _, err := c.post(ctx, path, map[string]string{who: c.Username, "password": c.Password}); err != nil {
-		return fmt.Errorf("signing in as %s: %w", c.Username, err)
-	}
-	c.mu.Lock()
-	c.signedIn = true
-	c.mu.Unlock()
-	return nil
-}
+// SignIn signs in, when a username or a kept session is set, or renews the
+// session when its access token is about to end; it does nothing while the
+// session is good. Every request and every opening of the live connection
+// calls it.
+func (c *Client) SignIn(ctx context.Context) error { return c.ensure(ctx, "") }
 
-// Refresh renews the session, whose access token lasts 15 minutes; a client
-// that makes requests for longer calls it now and then.
+// Refresh renews the session now. A member's renews itself (SignIn); a
+// guest's client that makes requests for longer than 15 minutes calls this
+// now and then.
 func (c *Client) Refresh(ctx context.Context) error {
-	path := "/identity/refresh"
 	if c.Guest {
-		path = "/guest/refresh"
+		_, err := c.post(ctx, "/guest/refresh", map[string]any{})
+		return err
 	}
-	_, err := c.post(ctx, path, map[string]any{})
-	return err
+	return c.ensure(ctx, c.session().Access)
 }
 
-// Post sends JSON to /api/v1<path> and gives the response body, or the
-// server's message as the error.
-func (c *Client) Post(ctx context.Context, path string, body any) ([]byte, error) {
+// signed makes a request signed in, once more with a new session when the
+// server no longer takes this one (nothing was done then).
+func (c *Client) signed(ctx context.Context, ask func() ([]byte, error)) ([]byte, error) {
 	if err := c.SignIn(ctx); err != nil {
 		return nil, err
 	}
-	return c.post(ctx, path, body)
+	used := c.session().Access
+	out, err := ask()
+	if !unauthorized(err) || c.Guest || c.Username == "" && c.Kept == nil {
+		return out, err
+	}
+	if err := c.ensure(ctx, used); err != nil {
+		return nil, err
+	}
+	return ask()
+}
+
+// Post sends JSON to /api/v1<path> and gives the response body, or the
+// server's message as the error. A kept session is neither ended nor moved
+// to another tenant this way.
+func (c *Client) Post(ctx context.Context, path string, body any) ([]byte, error) {
+	if c.Kept != nil && (path == "/identity/switch-tenant" || path == "/identity/logout") {
+		// Either ends the session everyone who shares it uses
+		return nil, fmt.Errorf("a kept sign-in stays in its tenant: sign in again for another")
+	}
+	return c.signed(ctx, func() ([]byte, error) { return c.post(ctx, path, body) })
 }
 
 // Get reads /api/v1<path>.
 func (c *Client) Get(ctx context.Context, path string) ([]byte, error) {
-	if err := c.SignIn(ctx); err != nil {
-		return nil, err
-	}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, c.Server+"/api/v1"+path, nil)
-	return c.do(req)
+	return c.signed(ctx, func() ([]byte, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Server+"/api/v1"+path, nil)
+		if err != nil {
+			return nil, err
+		}
+		return c.do(req)
+	})
 }
 
 func (c *Client) post(ctx context.Context, path string, body any) ([]byte, error) {
@@ -140,9 +152,9 @@ func (c *Client) do(req *http.Request) ([]byte, error) {
 	if resp.StatusCode >= 300 {
 		var status struct{ Message, ErrorCode string }
 		if json.Unmarshal(out, &status) == nil && status.Message != "" {
-			return nil, fmt.Errorf("%s (%d %s)", status.Message, resp.StatusCode, status.ErrorCode)
+			return nil, &StatusError{Status: resp.StatusCode, ErrorCode: cmp.Or(status.ErrorCode, "refused"), Message: status.Message}
 		}
-		return nil, fmt.Errorf("%s %s: %s", req.Method, req.URL.Path, resp.Status)
+		return nil, &StatusError{Status: resp.StatusCode, Message: fmt.Sprintf("%s %s: %s", req.Method, req.URL.Path, resp.Status)}
 	}
 	return out, nil
 }
@@ -167,11 +179,28 @@ type frame struct {
 	Channel   uint32          `json:"channel,omitempty"` // a room's (collab.closed)
 }
 
-// live opens the live connection once.
+// live is the live connection, opened when there is none, signed in anew
+// when the session ended meanwhile. A session that can no longer be
+// renewed closes the connection it opened: the person was signed out.
 func (c *Client) live(ctx context.Context) (*websocket.Conn, error) {
 	if err := c.SignIn(ctx); err != nil {
+		if errors.Is(err, ErrSignedOut) {
+			c.Close()
+		}
 		return nil, err
 	}
+	used := c.session().Access
+	conn, err := c.open(ctx)
+	if !unauthorized(err) || c.Guest {
+		return conn, err
+	}
+	if err := c.ensure(ctx, used); err != nil {
+		return nil, err
+	}
+	return c.open(ctx)
+}
+
+func (c *Client) open(ctx context.Context) (*websocket.Conn, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.conn != nil {
@@ -184,8 +213,11 @@ func (c *Client) live(ctx context.Context) (*websocket.Conn, error) {
 	url := "ws" + strings.TrimPrefix(c.Server, "http") + "/api/v1" + path
 	dial, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(dial, url, &websocket.DialOptions{HTTPClient: &http.Client{Jar: c.http.Jar}})
+	conn, resp, err := websocket.Dial(dial, url, &websocket.DialOptions{HTTPClient: &http.Client{Jar: c.http.Jar}})
 	if err != nil {
+		if resp != nil && resp.StatusCode == http.StatusUnauthorized {
+			return nil, &StatusError{Status: resp.StatusCode, Message: "opening the live connection: the server does not take this sign-in"}
+		}
 		return nil, fmt.Errorf("opening the live connection: %w (is forge serve running at %s?)", err, c.Server)
 	}
 	conn.SetReadLimit(64 << 20)
@@ -268,7 +300,14 @@ func (c *Client) send(ctx context.Context, v any) error {
 		tenant, _ := json.Marshal(c.Tenant)
 		raw = append(append([]byte(`{"tenant":`), tenant...), append([]byte{','}, raw[1:]...)...)
 	}
-	return conn.Write(ctx, websocket.MessageText, raw)
+	if err := conn.Write(ctx, websocket.MessageText, raw); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		_ = conn.CloseNow() // its reader then lets it go, and the next frame opens another
+		return fmt.Errorf("%w: %w", errDropped, err)
+	}
+	return nil
 }
 
 func (c *Client) wait(id string) chan frame {
@@ -311,11 +350,62 @@ type Reply struct {
 	Problems  json.RawMessage `json:"problems,omitempty"`
 }
 
+// resends is how often a command whose connection dropped before its
+// answer is sent again.
+const resends = 2
+
 // Send sends one command and waits for its ack or rejection; a rejection
-// is a Reply with OK false, not an error.
+// is a Reply with OK false, not an error. A command whose connection drops
+// before its answer is sent again under the same id, which the server
+// commits once (forge 77a-1): Duplicate then says the first sending had
+// arrived. When that cannot be told, the error is ErrUnknown.
 func (c *Client) Send(ctx context.Context, cmd Command) (Reply, error) {
 	if cmd.ID == "" {
 		cmd.ID = c.NewID("forge")
+	}
+	var dropped error
+	for try := 0; try <= resends; try++ {
+		if try > 0 {
+			select {
+			case <-time.After(time.Duration(try) * 500 * time.Millisecond):
+			case <-ctx.Done():
+				return Reply{}, unknown(cmd, dropped)
+			}
+		}
+		r, sent, err := c.sendOnce(ctx, cmd)
+		if err == nil && !r.OK && dropped != nil {
+			// Refused now, perhaps because the first sending was committed
+			return r, unknown(cmd, fmt.Errorf("sent again, it was refused: %s", r.Message))
+		}
+		if err == nil {
+			return r, nil
+		}
+		switch {
+		case sent:
+			dropped = err
+		case dropped == nil:
+			return Reply{}, err // never left
+		}
+		if ctx.Err() != nil {
+			break
+		}
+	}
+	return Reply{}, unknown(cmd, dropped)
+}
+
+// ErrUnknown is a command that was sent and may or may not have been
+// committed: read what it changes before sending another.
+var ErrUnknown = errors.New("it is not known whether the command was carried out")
+
+func unknown(cmd Command, why error) error {
+	return fmt.Errorf("%w: %s (id %s): %w. Read what it changes before sending it again", ErrUnknown, cmd.Command, cmd.ID, why)
+}
+
+// sendOnce sends cmd and waits for the answer; sent says whether it may
+// have reached the server.
+func (c *Client) sendOnce(ctx context.Context, cmd Command) (r Reply, sent bool, err error) {
+	if _, err := c.live(ctx); err != nil {
+		return Reply{}, false, err
 	}
 	ch := c.wait(cmd.ID)
 	defer c.done(cmd.ID)
@@ -323,24 +413,37 @@ func (c *Client) Send(ctx context.Context, cmd Command) (Reply, error) {
 		Type string `json:"type"`
 		Command
 	}{"command", cmd}); err != nil {
-		return Reply{}, err
+		return Reply{}, true, err
 	}
 	select {
 	case f := <-ch:
 		switch f.Type {
 		case "ack":
-			return Reply{OK: true, ID: cmd.ID, Target: f.Target, Seq: f.Seq, Duplicate: f.Duplicate, Request: f.Request}, nil
+			return Reply{OK: true, ID: cmd.ID, Target: f.Target, Seq: f.Seq, Duplicate: f.Duplicate, Request: f.Request}, true, nil
 		case "rejected":
-			return Reply{ID: cmd.ID, Code: f.Code, Message: f.Message, ErrorCode: f.ErrorCode, Problems: f.Problems}, nil
+			return Reply{ID: cmd.ID, Code: f.Code, Message: f.Message, ErrorCode: f.ErrorCode, Problems: f.Problems}, true, nil
 		}
-		return Reply{}, fmt.Errorf("the live connection closed: %s", f.Message)
+		return Reply{}, true, fmt.Errorf("the live connection closed: %s", f.Message)
 	case <-ctx.Done():
-		return Reply{}, ctx.Err()
+		return Reply{}, true, ctx.Err()
 	}
 }
 
-// Snapshot opens a query, gives its first snapshot's data and closes it.
+// Snapshot opens a query, gives its first snapshot's data and closes it,
+// once more when the connection drops meanwhile.
 func (c *Client) Snapshot(ctx context.Context, query string, params json.RawMessage) (json.RawMessage, error) {
+	data, err := c.snapshot(ctx, query, params)
+	if errors.Is(err, errDropped) && ctx.Err() == nil {
+		time.Sleep(200 * time.Millisecond)
+		data, err = c.snapshot(ctx, query, params)
+	}
+	return data, err
+}
+
+// errDropped is a connection that closed before the answer came.
+var errDropped = errors.New("the live connection closed")
+
+func (c *Client) snapshot(ctx context.Context, query string, params json.RawMessage) (json.RawMessage, error) {
 	sub := c.NewID("sub")
 	ch := c.wait(sub)
 	defer c.done(sub)
@@ -360,7 +463,7 @@ func (c *Client) Snapshot(ctx context.Context, query string, params json.RawMess
 			case "subError":
 				return nil, fmt.Errorf("%s: %s (%d %s)", query, f.Message, f.Code, f.ErrorCode)
 			case "closed":
-				return nil, fmt.Errorf("the live connection closed: %s", f.Message)
+				return nil, fmt.Errorf("%w: %s", errDropped, f.Message)
 			}
 		case <-ctx.Done():
 			return nil, ctx.Err()
