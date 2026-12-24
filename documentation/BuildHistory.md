@@ -2530,3 +2530,7 @@ Administration › Tenants › Members says when every account is already a memb
 `features/controlplane/forward` (`axiomd forward`, `axiomd-forward.service`), `infraForward` records resolved into a host's desired state, `hostd.Forwards`, `daemon.Daemon.Early` and `Tell`, `lxd.Client.Address`, and `features/controlplane/forwards` (the `forward.*` tools and calls, opening a port through the infrastructure configuration; `wiring.Env.Infra`) ([ControlPlane.md](../ControlPlane.md) › *Port forwarding*).
 
 - **Forge 45g** (2026-12-24): a form goes on to another page after its confirmation, counting down (`confirmation {message, redirect, site, seconds}`; `Forms.md` › *Built in forge 45g*).
+
+### Forge 099-041
+
+A tab in the background is `display: none`, where a virtual list and its rows measure 0. A list of measured rows spreads `keptWhileHidden` (`frontend/common/src/components/hiddenList.ts`) into its `useVirtualizer` options, so it keeps its place; the chat's transcript does, and puts the reader back at the row they were reading, or at the bottom (2026-12-24).
