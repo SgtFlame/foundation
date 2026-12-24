@@ -2450,3 +2450,8 @@ Built 2026-12-23 (`documentation/Monitoring.md` › *Built in forge 72f-1*). `fe
 ### Forge 77a-1: a client that stays signed in (2026-12-24)
 
 `features/live/liveclient` renews its session, shares one kept outside it (`Keeper`), opens a dropped connection again and sends a command again under its id; the bus answers a command sent again with the target it first made (`Live.md` › *Changed in forge 77a-1*).
+
+
+### Forge 77a-2: a connection ends with its user's access (2026-12-24)
+
+Live connections close within 10 seconds of their account being switched off or taken out of the tenant; `liveclient` names a program working as the user (`Actor`) and opens sessions in the account's other tenants (`InTenant`) (`Live.md` › *Changed in forge 77a-2*).
