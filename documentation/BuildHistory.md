@@ -2498,3 +2498,7 @@ Administration › Tenants › Members says when every account is already a memb
 ### Forge 89f: settings in their own tab (2026-12-24)
 
 `editors/settings` (a section, or one item of a list in it, in a tab), `rebase` and `changeable` in `settings/schema.ts`, `settings/access.ts`; Settings shows only the levels and settings the user may change; the `notifications` section got its scopes ([Configuration.md](../Configuration.md) › *Changed in forge 89f*). A new section must declare `Scopes`, or it shows nowhere.
+
+### Forge 23k-1: the deployment's mail sender from a script (2026-12-24)
+
+`infracli.MailSenderCommand` (`cli infra mail-sender`: sets the fields of `identity.mail` it is given, and sends a test that is tried again while a provider's new password does not work yet) and the live call `identity.mail.test` (`wiring/mailtest.go`) ([MultiTenant.md](../MultiTenant.md)). The script that uses it, `mail-setup.sh`, is Forge's.

@@ -20,6 +20,7 @@ func init() {
 	infraCmd.AddCommand(infracli.ExportCommand("export <dir>"))
 	infraCmd.AddCommand(infracli.PutCommand("put"))
 	infraCmd.AddCommand(infracli.RunCommand("run"))
-	infraCmd.AddCommand(infracli.ContactsCommand("contacts")) // forge 72d-2
+	infraCmd.AddCommand(infracli.ContactsCommand("contacts"))      // forge 72d-2
+	infraCmd.AddCommand(infracli.MailSenderCommand("mail-sender")) // forge 23k-1
 	rootCmd.AddCommand(infraCmd)
 }
