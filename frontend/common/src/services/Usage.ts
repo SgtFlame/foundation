@@ -24,6 +24,7 @@ export interface UsageRecord {
   outputTokens: number
   thinkingTokens: number
   embedTokens: number
+  quantity?: number // what was used where it is not tokens: messages, megabytes (forge 23k-3)
   estimated?: boolean // the provider reported no count, so it was estimated from the text
   costMicros: number // millionths of currency
   currency?: string // absent when the model is not in the catalog

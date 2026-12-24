@@ -1,0 +1,33 @@
+{
+  "id": "infraMailService",
+  "owner": "app:infrastructure",
+  "name": "Mail service",
+  "description": "Mail on Axiom's servers for one domain and one tenant (forge 23k-3): what a super administrator turned on, the limits, the tenant's mailboxes, and how far the sending service is. Written only by Axiom, through the mailService.* tools of a super administrator and the mailbox.* tools of the tenant's mail administrators; its id is its domain's",
+  "titleField": "domain",
+  "fields": [
+    {"id": "domain", "name": "Domain", "type": "text", "description": "The domain, such as example.com", "required": true, "searchable": true},
+    {"id": "tenant", "name": "Tenant", "type": "text", "description": "The id of the tenant whose people use it", "required": true},
+    {"id": "tenantName", "name": "Tenant's name", "type": "text", "description": "The tenant's name when it was turned on"},
+    {"id": "connection", "name": "Hosting connection", "type": "text", "description": "The root tenant's connection, of a type implementing mail.hosting@1, that sends for it"},
+    {"id": "sending", "name": "Sending", "type": "bool", "description": "Whether the tenant may send from it", "default": false},
+    {"id": "receiving", "name": "Receiving", "type": "bool", "description": "Whether Axiom's own mail server takes its mail", "default": false},
+    {"id": "mailboxLimit", "name": "Mailboxes allowed", "type": "number", "description": "How many mailboxes the tenant may make"},
+    {"id": "storageMB", "name": "Storage of each (MB)", "type": "number", "description": "How much mail one mailbox may keep"},
+    {"id": "hourlyLimit", "name": "Messages an hour", "type": "number", "description": "How many messages the tenant may send in any hour from this domain"},
+    {"id": "state", "name": "State", "type": "enum", "description": "new until its first check; preparing while records and the sending service's checks are waited for; ready once it sends; problem when a person must do something, note saying what; off when neither sending nor receiving is on", "options": [{"id": "new", "name": "New"}, {"id": "preparing", "name": "Being prepared"}, {"id": "ready", "name": "Ready"}, {"id": "problem", "name": "Problem"}, {"id": "off", "name": "Off"}], "default": "new"},
+    {"id": "note", "name": "Note", "type": "longText", "description": "What it waits for, in plain words"},
+    {"id": "checks", "name": "Checks", "type": "json", "description": "What the sending service looks at: [{id, state, why}]"},
+    {"id": "mailboxes", "name": "Mailboxes", "type": "json", "description": "The tenant's: [{id, address, aliases, name, person (a user's id, empty for a shared one), on, madeAt}]"},
+    {"id": "registered", "name": "Registered", "type": "json", "description": "The parts before the @ that the sending service lets send"},
+    {"id": "refused", "name": "Refused", "type": "json", "description": "Why the sending service did not register one: {part: why}"},
+    {"id": "checkedAt", "name": "Checked", "type": "dateTime", "description": "When it was last checked"},
+    {"id": "nextAt", "name": "Next check", "type": "dateTime", "description": "When it is checked next"},
+    {"id": "countedOn", "name": "Counted", "type": "text", "description": "The last day its mailboxes were counted for Usage"}
+  ],
+  "indexes": [{"id": "by_tenant", "fields": ["tenant"]}],
+  "access": {
+    "create": "false",
+    "update": "false",
+    "delete": "false"
+  }
+}

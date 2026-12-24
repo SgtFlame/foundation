@@ -130,6 +130,10 @@ Chronicle's calls are recorded like every other, under their own features: `chro
 
 `usage.Recorder.Charge(ctx, feature, provider, op, status, start, costMicros, currency)` records a priced call to a paid service that is not a model (web searches, feature `web-search`), keeping the price its caller gives unless the model catalog prices that provider and operation ([WebSearch.md](WebSearch.md)).
 
+## Changed in forge 23k-3
+
+A record may carry a `Quantity` (`quantity` in `usagedto.UsageRecord` and `Usage.ts`): how much of something that is not tokens was used, such as a message's bytes or a day's mailboxes (feature `mail`, [MailService.md](MailService.md)). DevTools' Usage tab shows it. Such records have no price yet.
+
 ## Changed in forge 15l: what filled an input
 - **Every chat call's record keeps what its input was made of**, in bytes and without any text: `SystemBytes`, `MessageBytes` (the messages and the calls they made), `ResultBytes` (tools' results), `ToolBytes` and `ToolCount`. Records from before have none.
 - **A capture keeps the tools** the call offered (`Capture.Tools`: name, description, parameters), and its messages come back with their tool calls and results.

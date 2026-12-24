@@ -1,0 +1,2 @@
+
+**Mail service** (forge 23k-3, `documentation/MailService.md`): a tenant sends from Axiom's servers only through a mailbox of the domain's `infraMailService` record, changed only by `features/mailservice`; whatever sends for a tenant asks `mailservice.Sender` and `mailservice.Take` for each message and never hands out the deployment's own mail connection. Another sending service is a `mailhosting.Backend` that passes `mailhosting/contracttest`.

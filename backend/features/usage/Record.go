@@ -34,12 +34,15 @@ type Record struct {
 	OutputTokens   int
 	ThinkingTokens int
 	EmbedTokens    int
-	Estimated      bool   // the provider reported no token count, so it was estimated from the text
-	CostMicros     int64  // millionths of Currency
-	Currency       string // empty when the model is not in the catalog, and CostMicros is 0
-	LatencyMs      int64
-	Status         uint16 // the call's HTTP status, so failed calls that still billed are visible
-	Captured       bool   // a Capture holds the call's text, until it expires
+	// Quantity is how much was used, where that is not tokens (forge
+	// 23k-3): the bytes of a sent message, the mailboxes of a day
+	Quantity   int64
+	Estimated  bool   // the provider reported no token count, so it was estimated from the text
+	CostMicros int64  // millionths of Currency
+	Currency   string // empty when the model is not in the catalog, and CostMicros is 0
+	LatencyMs  int64
+	Status     uint16 // the call's HTTP status, so failed calls that still billed are visible
+	Captured   bool   // a Capture holds the call's text, until it expires
 	// Classes are the data classes the call held (forge 64f-2), by name
 	// with commas, and Fallback the model the policy moved it from
 	Classes  string

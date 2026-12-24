@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/SgtFlame/foundation/backend/features/mailservice"
 	"net/http"
 	"time"
 
@@ -168,6 +169,10 @@ func sendDeploymentMail(ctx context.Context, env *Env, m guest.Message) error {
 	args.Meta = args.Meta.WithFeature("identity-guest-mail")
 	if _, e := d.Call(args, connectors.Call{Contract: "mail.transport@1", Operation: "send", Connection: st.Connection, Args: raw}); e != nil {
 		return errors.Join(errors.New("the deployment's mail sender failed"), e)
+	}
+	// It took its place in the hour everybody shares (forge 23k-3)
+	if err := mailservice.CountOwn(ctx, env.MailService()); err != nil {
+		guestLog.Warn(ctx, "a message of the deployment's own was not counted: %v", err)
 	}
 	return nil
 }

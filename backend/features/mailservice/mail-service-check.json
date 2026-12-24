@@ -1,0 +1,18 @@
+{
+  "id": "mail-service-check",
+  "name": "Prepare a domain's mail",
+  "description": "The job that prepares a domain for mail on Axiom's servers (forge 23k-3), as the Infrastructure tenant's service: adds it to the sending service, has its records kept, has them checked, registers the mailboxes' addresses, and asks for the next check.",
+  "kind": "server.action",
+  "version": 1,
+  "nodes": [
+    {"id": "call", "type": "event.call", "position": {"x": 0, "y": 0}, "config": {"outputs": [{"id": "service", "type": "string", "description": "The infraMailService record's id"}]}},
+    {"id": "check", "type": "mailservice.check", "position": {"x": 340, "y": 0}},
+    {"id": "done", "type": "flow.return", "position": {"x": 680, "y": 0}, "config": {"outputs": [{"id": "state", "name": "state", "type": "string", "description": "The service's state now"}]}}
+  ],
+  "edges": [
+    {"from": {"node": "call", "pin": "then"}, "to": {"node": "check", "pin": "then"}},
+    {"from": {"node": "call", "pin": "service"}, "to": {"node": "check", "pin": "service"}},
+    {"from": {"node": "check", "pin": "then"}, "to": {"node": "done", "pin": "then"}},
+    {"from": {"node": "check", "pin": "state"}, "to": {"node": "done", "pin": "state"}}
+  ]
+}

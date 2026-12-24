@@ -64,21 +64,27 @@ type Resolver interface {
 
 // Zones reaches the DNS providers through the root tenant's connections.
 type Zones interface {
-	// List is the connections of a type implementing dns.zone@1.
+	// List is the connections of a type implementing the contract.
 	List(args features.ServiceArgs) ([]connections.View, error)
-	// Call runs a dns.zone operation on one.
+	// Call runs one of the contract's operations on one.
 	Call(args features.ServiceArgs, connection, op string, in json.RawMessage) (json.RawMessage, error)
 }
 
-// Bus is Zones over the connector bus.
-type Bus struct{ connections.Deps }
-
-// List is the root tenant's DNS connections.
-func (b Bus) List(args features.ServiceArgs) ([]connections.View, error) {
-	return connections.List(args, b.Deps, "", dns.ContractRef)
+// Bus is Zones over the connector bus, for dns.zone@1 unless it names
+// another contract.
+type Bus struct {
+	connections.Deps
+	Contract string
 }
 
-// Call runs a dns.zone operation on a connection. One the provider refused
+func (b Bus) contract() string { return or(b.Contract, dns.ContractRef) }
+
+// List is the root tenant's connections for the contract.
+func (b Bus) List(args features.ServiceArgs) ([]connections.View, error) {
+	return connections.List(args, b.Deps, "", b.contract())
+}
+
+// Call runs an operation on a connection. One the provider refused
 // before is tried again first: a new account can take minutes to be known,
 // and nobody should have to say that it is.
 func (b Bus) Call(args features.ServiceArgs, connection, op string, in json.RawMessage) (json.RawMessage, error) {
@@ -93,7 +99,7 @@ func (b Bus) Call(args features.ServiceArgs, connection, op string, in json.RawM
 			return nil, r.Error
 		}
 	}
-	out, e := b.Dispatcher.Call(args, connectors.Call{Contract: dns.ContractRef, Operation: op, Connection: connection, Args: in})
+	out, e := b.Dispatcher.Call(args, connectors.Call{Contract: b.contract(), Operation: op, Connection: connection, Args: in})
 	if e != nil {
 		return nil, e
 	}
@@ -331,12 +337,15 @@ func Add(args features.ServiceArgs, d Deps, name, connection string) (Domain, er
 	}
 	res := d.command(r, "record.create", id, map[string]any{"values": map[string]any{
 		"name": name, "connection": connection, "state": New, "attention": 0, "nextAt": d.now()}})
-	if res.Common.Code >= 300 && !problemOf(res, "record_exists") {
+	if res.Common.Code >= 300 {
+		// Somebody else may have added it at the same moment
+		_ = d.Records.Projections.Settle(args.Context(), features.RootTenantID, "records.record")
+		if cur, ok, err := read(r, d, id); err == nil && ok {
+			return cur, nil
+		}
 		return Domain{}, refuse("domain_refused", "cannot add %s: %s", name, said(res))
 	}
-	if res.Common.Code < 300 {
-		_, _ = d.Records.Projections.WaitFor(args.Context(), features.RootTenantID, "records.record", Entity+"."+id, res.Seq, 5*time.Second)
-	}
+	_, _ = d.Records.Projections.WaitFor(args.Context(), features.RootTenantID, "records.record", Entity+"."+id, res.Seq, 5*time.Second)
 	log.Info(args.Context(), "%s is looked after from now on", name)
 	if err := d.ask(r, id); err != nil {
 		return Domain{}, err
