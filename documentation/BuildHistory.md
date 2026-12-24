@@ -2534,3 +2534,7 @@ Administration › Tenants › Members says when every account is already a memb
 ### Forge 099-041
 
 A tab in the background is `display: none`, where a virtual list and its rows measure 0. A list of measured rows spreads `keptWhileHidden` (`frontend/common/src/components/hiddenList.ts`) into its `useVirtualizer` options, so it keeps its place; the chat's transcript does, and puts the reader back at the row they were reading, or at the bottom (2026-12-24).
+
+### Forge 23h-1 to 23h-3: receiving mail, and phones and mail programs (2026-12-24)
+
+`mailservice` receives (`receive.go`, `front.go`: the MX need, device passwords, unknown addresses, lockouts, storage limits, clearing out), `mailstore` gains `Prepare`, `Size`, `Clear`, `Sweep` and `pop3store`, `features/mailfront` (`axiomd mail`, `axiomd-mail.service`) is the server that faces the internet, and `mailfront/wire` the sessions between them on `ctl.mail.>`. `wiring.StartMail`, `Env.MailStore`, `MailFront`, `MailIMAP` and `MailSubmit` join them; Forge gives the last two ([MailService.md](../MailService.md)).

@@ -444,3 +444,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **Port forwarding** (forge 23g-1, 23g-2, `documentation/ControlPlane.md` › *Port forwarding*): a host's TCP port reaches a container only through an `infraForward`, made with `forwards.Add` or the `forward.*` tools and opened to the internet with `forwards.Reachable`, never by an LXD proxy device or an nginx stream; what a host's daemon must apply without waiting for its containers goes in `Daemon.Early`.
+
+
+**Receiving mail** (forge 23h, `documentation/MailService.md` › *Receiving*): what faces the internet for mail is only `axiomd mail` (`features/mailfront`), which keeps nothing and may only speak on `ctl.mail.>` (`mailfront/wire`); whatever decides (an address, a password, a limit, what is stored) goes in `mailservice.Front`, never in the server. Port 25 must never reach a session that sends. A device password is shown once by the live call `mailbox.addPassword` and never passes through a tool, a page's state or a command's arguments.
