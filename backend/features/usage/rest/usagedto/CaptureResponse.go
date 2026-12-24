@@ -14,12 +14,17 @@ type CaptureResponse struct {
 	Time     time.Time         `json:"time,omitzero"`
 	System   string            `json:"system,omitempty"`
 	Messages []CapturedMessage `json:"messages,omitempty"`
+	Tools    json.RawMessage   `json:"tools,omitempty"` // [{name, description, parameters}]
 	Reply    string            `json:"reply,omitempty"`
 }
 
 type CapturedMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
+	// The calls an assistant message made, [{name, args}], and what a tool
+	// message carries, [{name, result}]
+	ToolCalls json.RawMessage `json:"toolCalls,omitempty"`
+	Results   json.RawMessage `json:"results,omitempty"`
 }
 
 // CaptureResponseFrom converts the service's CaptureResponse; its code is
@@ -32,5 +37,8 @@ func CaptureResponseFrom(resp usageservice.CaptureResponse) CaptureResponse {
 	}
 	out.RecordID, out.Time, out.System, out.Reply = c.RecordID, c.CreatedAt, c.System, c.Reply
 	_ = json.Unmarshal([]byte(c.Messages), &out.Messages)
+	if c.Tools != "" {
+		out.Tools = json.RawMessage(c.Tools)
+	}
 	return out
 }

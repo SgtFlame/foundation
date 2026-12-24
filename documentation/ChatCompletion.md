@@ -239,6 +239,16 @@ Forge's part 15h ([forge 015h-ModeBuilder.md](../../forge/documentation/plans/ar
 - A `CallHost` (Run mode) adds nothing: it talks to no person.
 - Tests: `conversation/settings/you_test.go`, `conversationservice/impl/person_test.go`.
 
+## Changed in forge 15k
+**Default sends its everyday tools and finds the rest** (`Tools.md` › *Changed in forge 15k*): `kb.`, `chronicle.`, `web.`, `time.`, `workbench.`, `chat.askChoice`, `chat.askForm` and `workspace.switch` are *Always sent* by its *Tools* node, and its instructions tell it to search with `tools.find` before saying it cannot do something. "Hello there" went from 370 KB to 13 KB. A tenant with its own published copy of the graph still sends every tool until *Always sent* is set there. A new mode that offers more than a couple of dozen tools sets *Always sent* too.
+
+## Changed in forge 15l: debugging a round
+**`POST /conversation/round/debug {roundId}`** (`conversationservice.DebugRound`) gives everything one of the caller's own rounds did: its model calls (usage records, `Usage.md` › *Changed in forge 15l*), each with its text while Debug capture keeps it, its tool calls, and its runs with their steps. It needs **`conversation.debug`** (`RBAC.md` › *Changed in forge 15l*). Long values past 4 MiB in all are left out, marked `{"$truncated": n}` as the engine marks them. A conversation stays its owner's: nobody debugs another person's round.
+- **The Debug round tab** (`src/editors/round/`, kind `round`, `workbench:round/<id>`, restorable) opens from the bug icon in a reply's hover footer, shown by `useCan()`. It shows what filled the round's input (tools, instructions and context, messages, tool results), each model call with the same split, the picked call's instructions, messages, tools by size and reply, and the steps of every graph that ran. The provider counts tokens for the whole input only, so a part's tokens are its share by size.
+- **Without a capture** a call's text is put together from its node's step in the trace and the tool calls made before it (`editors/round/view.ts`), so it works for a round nobody planned to debug, for as long as Cognition keeps runs. With Debug capture on it is exact.
+- `ReplyArgs.RunID` and `NodeID` name the run and node a reply's calls belong to.
+- Tests: `impl/DebugRound_test.go`, `src/editors/round/view.test.ts`.
+
 ## Changed in forge 15m
 **A person's chats have names they choose, a history, and branches** (2026-12-24, [forge 015m-ChatHistory.md](../../forge/documentation/plans/archive/015m-ChatHistory.md)):
 - **`Rename`** (`POST /conversation/rename {conversationId, title}`, at most 120 characters; `empty_title`, `title_too_long`, `conversation_not_found`) keeps the name for good: `Conversation.Renamed` makes the host's `SetTitle` leave it alone, so no mode graph replaces a person's name.

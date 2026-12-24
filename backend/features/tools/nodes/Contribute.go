@@ -604,6 +604,7 @@ func Resolve(x *cognition.Exec, set []tools.Spec, server, client []tools.Tool) [
 			if s.Title != "" {
 				t.Title = s.Title
 			}
+			t.Deferred = s.Deferred
 			out = append(out, t)
 		}
 	}
@@ -620,7 +621,7 @@ func graphTool(x *cognition.Exec, s tools.Spec) tools.Tool {
 	}
 	t := tools.Tool{
 		Descriptor: extensions.Descriptor{ID: s.Name, Source: "graph:" + s.Graph}, Title: s.Title, Description: s.Description,
-		Input: s.Input, Effect: effect, Timeout: time.Duration(s.TimeoutSeconds) * time.Second,
+		Input: s.Input, Effect: effect, Timeout: time.Duration(s.TimeoutSeconds) * time.Second, Deferred: s.Deferred,
 	}
 	if s.Asks != nil {
 		asks := *s.Asks

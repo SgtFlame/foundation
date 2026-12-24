@@ -44,6 +44,15 @@ type Record struct {
 	// with commas, and Fallback the model the policy moved it from
 	Classes  string
 	Fallback string
+	// What a chat call's input was made of (forge 15l), in bytes as sent:
+	// the system prompt, the messages with the calls they made, the tools'
+	// results, and the ToolCount tools' names, descriptions and schemas.
+	// The provider counts tokens for the whole input alone. Zero before 15l.
+	SystemBytes  int
+	MessageBytes int
+	ResultBytes  int
+	ToolBytes    int
+	ToolCount    int
 }
 
 // TableName keeps the plan's name for the table.
@@ -57,7 +66,8 @@ type Capture struct {
 	db.Tenanted
 	RecordID uint64 `gorm:"uniqueIndex"` // the Record of the call
 	System   string
-	Messages string // JSON: [{role, content}]
+	Messages string // JSON: [{role, content, toolCalls, results}]
+	Tools    string // JSON: [{name, description, parameters}], what it could call (forge 15l)
 	Reply    string
 }
 

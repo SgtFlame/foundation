@@ -31,6 +31,21 @@ type Spec struct {
 	// Summary is a graph tool's card line, a template over its outputs.
 	Summary        string `json:"summary,omitempty"`
 	TimeoutSeconds int    `json:"timeoutSeconds,omitempty"`
+	// Deferred tools are not sent to the model until it finds them
+	// (forge 15k; Tool.Deferred).
+	Deferred bool `json:"deferred,omitempty"`
+}
+
+// MarshalJSON leaves out a deferred server or client tool's description
+// and schema: the model is not sent them, and a run's trace, which keeps
+// every pin's value, would hold hundreds. Such a tool is found again by
+// its name.
+func (s Spec) MarshalJSON() ([]byte, error) {
+	type plain Spec
+	if s.Deferred && s.Source != SourceGraph {
+		s.Description, s.Input = "", nil
+	}
+	return json.Marshal(plain(s))
 }
 
 // SpecOf is a server or client tool as a Spec.

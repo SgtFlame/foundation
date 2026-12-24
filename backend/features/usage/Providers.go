@@ -56,6 +56,7 @@ func (c *chatProvider) record(ctx context.Context, in chatservice.ChatInput, out
 	rec := newRecord(ctx, "chat", c.name, in.Model, err, start)
 	rec.Temperature = in.Temperature
 	rec.InputTokens, rec.CachedTokens, rec.OutputTokens, rec.ThinkingTokens = u.InputTokens, u.CachedTokens, u.OutputTokens, u.ThinkingTokens
+	sizeInput(&rec, in)
 	tokens := aisettings.Tokens{Input: u.InputTokens, Cached: u.CachedTokens, Output: u.OutputTokens, Thinking: u.ThinkingTokens}
 	if !c.recorder.Capturing(ctx) {
 		c.recorder.Record(ctx, rec, tokens)
@@ -74,7 +75,36 @@ func (c *chatProvider) record(ctx context.Context, in chatservice.ChatInput, out
 		b, _ := json.Marshal(calls)
 		reply += "\n\ntool calls: " + string(b)
 	}
-	c.recorder.RecordCaptured(ctx, rec, tokens, Capture{System: in.System, Messages: string(encoded), Reply: reply})
+	offered := make([]capturedTool, len(in.Tools))
+	for i, t := range in.Tools {
+		offered[i] = capturedTool(t)
+	}
+	toolsJSON, _ := json.Marshal(offered)
+	c.recorder.RecordCaptured(ctx, rec, tokens, Capture{System: in.System, Messages: string(encoded), Tools: string(toolsJSON), Reply: reply})
+}
+
+// sizeInput notes what the call's input was made of (forge 15l).
+func sizeInput(rec *Record, in chatservice.ChatInput) {
+	rec.SystemBytes, rec.ToolCount = len(in.System), len(in.Tools)
+	for _, m := range in.Messages {
+		rec.MessageBytes += len(m.Content)
+		for _, c := range m.ToolCalls {
+			rec.MessageBytes += len(c.Name) + len(c.Args)
+		}
+		for _, r := range m.Results {
+			rec.ResultBytes += len(r.Name) + len(r.Result)
+		}
+	}
+	for _, t := range in.Tools {
+		rec.ToolBytes += len(t.Name) + len(t.Description) + len(t.Parameters)
+	}
+}
+
+// capturedTool is one tool in Capture.Tools.
+type capturedTool struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Parameters  json.RawMessage `json:"parameters,omitempty"`
 }
 
 // capturedMessage is one message in Capture.Messages, with the tool calls

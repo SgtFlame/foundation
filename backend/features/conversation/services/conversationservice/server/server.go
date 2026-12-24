@@ -15,6 +15,7 @@ func Ops(svc conversationservice.Service) map[string]services.Handler {
 	return map[string]services.Handler{
 		"List":             services.Unary(svc.List),
 		"Rounds":           services.Unary(svc.Rounds),
+		"DebugRound":       services.Unary(svc.DebugRound),
 		"Send":             services.Streamed(svc.Send),
 		"Feedback":         services.Unary(svc.Feedback),
 		"ContextProviders": services.Unary(svc.ContextProviders),
