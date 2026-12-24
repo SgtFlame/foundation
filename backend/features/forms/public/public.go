@@ -226,6 +226,8 @@ type view struct {
 	Pages  []pageView
 	Errors []problemView
 	Done   bool
+	// Next is where a confirmation goes on to
+	Next *forms.Redirect
 	// Multipart is set when the form has a file field
 	Multipart bool
 }
@@ -569,21 +571,15 @@ func (s *Server) post(c *gin.Context) {
 	s.render(c, http.StatusUnprocessableEntity, d, p, values, probs, msg)
 }
 
-// confirm shows the form's confirmation, or goes to its redirect.
+// confirm shows the form's confirmation. With a redirect the page counts
+// its seconds down and goes there (page.js; a refresh without scripts):
+// never a 303, which form-action 'self' stops when it leaves this site.
 func (s *Server) confirm(c *gin.Context, p published) {
-	var conf struct {
-		Message  string `json:"message"`
-		Redirect string `json:"redirect"`
-	}
-	_ = json.Unmarshal(p.form["confirmation"], &conf)
-	if u, err := url.Parse(conf.Redirect); err == nil && conf.Redirect != "" && (u.Scheme == "https" || (u.Scheme == "" && u.Host == "" && strings.HasPrefix(conf.Redirect, "/"))) {
-		c.Redirect(http.StatusSeeOther, conf.Redirect)
-		return
-	}
+	conf := forms.ConfirmationOf(p.form["confirmation"])
 	if conf.Message == "" {
 		conf.Message = "Thank you. Your answers were sent."
 	}
-	page(c, http.StatusOK, view{Title: p.def.Title, Message: conf.Message, Done: true})
+	page(c, http.StatusOK, view{Title: p.def.Title, Message: conf.Message, Done: true, Next: conf.Next(), Script: script})
 }
 
 // answersOf reads a form body into answers by field id, by each field's

@@ -34,7 +34,7 @@ The Forms library app (forge iteration 45, `forge/documentation/plans/045-Forms.
   - The page sends a strict CSP and `no-store`.
 - **Submitting** (`POST /f/<token>`, at most 256 KiB): answers are read by kind (a checkbox is true or false, a `number` a number, several choices a list) and sent as `form.submit` by the **submitter principal** `features.SubmitterPrincipal(tenant, form)` (kind `submitter`, `submitter:<form>`).
   - `authz.Check` allows it `form.submit` on `authz.SubmitResource` and nothing else, with or without a policy. `form.submit` refuses it for any other form, and for any form that is not public.
-  - Hidden fields come from the link's query string. A refusal re-draws the page (422) with the answers kept. Success shows the form's `confirmation.message`, or redirects to its `confirmation.redirect` (an `https` URL or a path on this site).
+  - Hidden fields come from the link's query string. A refusal re-draws the page (422) with the answers kept. Success shows the form's `confirmation.message` and then goes to its `confirmation.redirect`, if any (*Built in forge 45g*).
 - **Spam**: each page carries a stamp, the render time and a nonce signed with the tenant's key (KV `forms_keys_<tenant>`, made once and shared by every process).
   - A submission is thanked and dropped when the honeypot field `website` is filled, the stamp is forged, it comes sooner than 3 s or later than 6 h after the render, or the nonce was used before (KV `forms_nonces_<tenant>`, created once, with a TTL).
   - Rate limits are token buckets by compare-and-set in KV `forms_rates_<tenant>`: 5 a minute per visitor per form, and 50 a second per form. Past them the visitor gets 429 with `Retry-After`.
@@ -100,3 +100,13 @@ The Forms library app (forge iteration 45, `forge/documentation/plans/045-Forms.
 - **The public address** is the forms section's new `publicUrl` (*Public address*, per tenant, for a tenant's own forms domain), else the connector hooks' `publicBaseUrl`, else `serve --public-url` (`$FOUNDATION_PUBLIC_URL`); `wiring/forms.go`'s `formsBase` reads them as the tenant's service.
 - QR codes are drawn by `features/ui/qrcode` (`SVG`, `DataURL`), shared with the *QR code* node (`ServerUI.md` › *Built in forge 45e-2*).
 - Test: `TestShare` (internal, public, no address, replaced link, unpublished); `TestSVG` in `ui/qrcode`.
+
+## Built in forge 45g: go to another page after the confirmation
+- A form's **`confirmation`** is `{message, redirect, site, seconds}` (`Confirmation.go`, `ConfirmationOf`), read from the form as it is now, not from its published definition. `Next()` is where it goes, or nothing:
+  - `redirect` is an https address, one without a scheme (taken as https) or a path on this site. `http:`, `javascript:`, `//host`, a `\` or a user in the address is never followed.
+  - `site` is the name shown, else the host without `www.`; `seconds` is 5 when left out, 0 to 60.
+  - `CheckConfirmation`'s problems (`confirmation.redirect`, `confirmation.seconds`) are among `forms.definition`'s, and `form.publish` refuses them.
+- **The public page** draws *Redirecting to <site> in <n> seconds. Click here to go there now.* under the message. `page.js` counts down and replaces the page, so Back returns to the form; without scripts a refresh in a `noscript` does it. It never answers with a 303: Chrome applies `form-action 'self'` to where a post's redirect leads, so one to another site was refused.
+- **Embedded**, the page asks its parent to go (`{type: 'axiom-form-redirect', url}`), and `embed.js` moves the whole page, to https or the form's own site only. In a bare `iframe` the frame then tries to move the page itself; where the browser refuses, the link (`target="_top"`) stays.
+- **In the app**, `forms.fill` gives `next {url, site, seconds}` and `draft`, and `form.fill` shows *Continue to <site>* (a new tab), or in a preview what the public page does (`nextText`); it never leaves the workbench by itself.
+- Tests: `TestConfirmation`, `TestRedirect`, `TestEmbed`; `fill.test.ts`.

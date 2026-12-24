@@ -338,3 +338,46 @@ func TestSubmitterPrincipal(t *testing.T) {
 		t.Errorf("record.create as a visitor: %d", r.Common.Code)
 	}
 }
+
+// A confirmation with a redirect says where it goes and in how many
+// seconds, with a link, and goes there without scripts too; an address a
+// form may not send people to leaves the message alone.
+func TestRedirect(t *testing.T) {
+	f := setup(t)
+	token, ids := f.form("public")
+	path := public.Path + token
+	n := 0
+	done := func(conf map[string]any) string {
+		t.Helper()
+		f.ok("record.update", f.formID(token), map[string]any{"entity": forms.EntityForm, "set": map[string]any{"confirmation": conf}})
+		f.all(forms.EntityForm)
+		stamp := f.stamp(path)
+		f.wait(time.Minute)
+		n++
+		code, body := f.post(path, url.Values{"_stamp": {stamp}, ids["email"]: {fmt.Sprintf("dana%d@ledgerly.test", n)}})
+		if code != 200 || !strings.Contains(body, "on the list") {
+			t.Fatalf("submit %d %s", code, body)
+		}
+		return body
+	}
+	body := done(map[string]any{"message": "You're on the list.", "redirect": "https://www.trafnoai.com/?a=1&b=2", "seconds": 8})
+	for _, want := range []string{`Redirecting to trafnoai.com in <span id="count">8 seconds</span>. Click <a id="go" href="https://www.trafnoai.com/?a=1&amp;b=2" target="_top">here</a> to go there now.`,
+		`<noscript><meta http-equiv="refresh" content="8;url=https://www.trafnoai.com/?a=1&amp;b=2"></noscript>`, `data-seconds="8"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no %s in %s", want, body[:strings.Index(body, "<script>")])
+		}
+	}
+	if body := done(map[string]any{"message": "You're on the list.", "redirect": "/p/1/thanks", "site": "<b>Us</b>", "seconds": 1}); !strings.Contains(body, `Redirecting to &lt;b&gt;Us&lt;/b&gt; in <span id="count">1 second</span>`) {
+		t.Errorf("a named path: %s", body)
+	}
+	if body := done(map[string]any{"message": "You're on the list.", "redirect": "javascript:alert(1)"}); strings.Contains(body, "Redirecting to") || strings.Contains(body, "alert(1)") {
+		t.Errorf("a script address: %s", body)
+	}
+	if n := len(f.all("contact")); n != 3 {
+		t.Errorf("%d contacts", n)
+	}
+	// Publishing refuses such an address, saying where
+	if res := f.exec(forms.PublishID, f.formID(token), map[string]any{}); res.Common.Code < 400 || len(res.Problems) != 1 || res.Problems[0].Path != "confirmation.redirect" {
+		t.Errorf("publish: %+v", res)
+	}
+}

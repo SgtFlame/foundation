@@ -14,7 +14,9 @@ import (
 // which puts an iframe of the form where the script tag is, passes the
 // page's own query (utm_* and the like, for hidden fields) to it, and
 // resizes it to the form's height, which the form's page posts to its
-// parent. The form's page allows any frame ancestor.
+// parent. A form with a redirect after its confirmation asks the script to
+// move the whole page there (forge 45g). The form's page allows any frame
+// ancestor.
 
 // embedScript is embed.js; {{origin}} and {{token}} are filled per form.
 const embedScript = `(function () {
@@ -33,6 +35,9 @@ const embedScript = `(function () {
     var m = e.data
     if (m && m.type === 'axiom-form-height' && typeof m.height === 'number' && m.height > 0 && m.height < 100000) {
       frame.style.height = Math.ceil(m.height) + 'px'
+    }
+    if (m && m.type === 'axiom-form-redirect' && typeof m.url === 'string' && (/^https:\/\//.test(m.url) || m.url.indexOf(origin + '/') === 0)) {
+      location.assign(m.url)
     }
   })
 })()

@@ -1,7 +1,7 @@
 // node --test src/**/*.test.ts (yarn test in frontend/common)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, missing, problemsOf, shown, stepOf, steps, type FillField } from './fill.ts'
+import { initial, missing, nextText, problemsOf, shown, stepOf, steps, type FillField } from './fill.ts'
 
 const ed = (id: string, type = 'text') => ({ id, name: id, type })
 const fields: FillField[] = [
@@ -41,4 +41,13 @@ test('defaults under given values; problems by field', () => {
   assert.deepEqual(initial(f, { a: 'z' }), { a: 'z' })
   const p = problemsOf([{ path: 'answers.a', message: 'A is required' }, { path: 'args.values.b.x', message: 'bad' }, { path: 'args.form', message: 'not open' }, { path: 'answers.a', message: 'second' }])
   assert.deepEqual(p, { byField: { a: 'A is required', b: 'bad' }, error: 'not open' })
+})
+
+test('the page after the confirmation: a link in the app, what the public page does in a preview', () => {
+  const next = { url: 'https://trafnoai.com', site: 'trafnoai.com', seconds: 5 }
+  const say = (seconds: number, draft: boolean) => { const t = nextText({ ...next, seconds }, draft); return t.before + next.site + t.after }
+  assert.equal(say(5, false), 'Continue to trafnoai.com.')
+  assert.equal(say(5, true), 'The public page then goes to trafnoai.com after 5 seconds.')
+  assert.equal(say(1, true), 'The public page then goes to trafnoai.com after 1 second.')
+  assert.equal(say(0, true), 'The public page then goes to trafnoai.com at once.')
 })

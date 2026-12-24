@@ -174,7 +174,7 @@ func TestEmbed(t *testing.T) {
 	f := setup(t)
 	token, _ := f.form("public")
 	code, body := f.get(public.Path + token + "/embed.js")
-	if code != 200 || !strings.Contains(body, "'/f/' + token") || !strings.Contains(body, "'"+token+"'") || !strings.Contains(body, "axiom-form-height") {
+	if code != 200 || !strings.Contains(body, "'/f/' + token") || !strings.Contains(body, "'"+token+"'") || !strings.Contains(body, "axiom-form-height") || !strings.Contains(body, "axiom-form-redirect") {
 		t.Fatalf("embed %d %s", code, body)
 	}
 	if code, _ := f.get(public.Path + "nonsense/embed.js"); code != 404 {

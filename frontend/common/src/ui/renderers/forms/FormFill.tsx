@@ -6,12 +6,12 @@
 // error and done. The logic is forms/fill.ts.
 
 import { useMemo, useState } from 'react'
-import { Alert, Box, Button, Stack, Typography } from '@mui/material'
+import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material'
 import type { RendererProps } from '../../points.ts'
 import type { Field } from '../record/fields.ts'
 import { FieldInput } from '../record/FieldEditor.tsx'
 import type { Answers } from '../../../forms/conditions.ts'
-import { initial, isEmpty, isLayout, missing, problemsOf, shown, stepOf, steps, type FillField, type FillView } from '../../../forms/fill.ts'
+import { initial, isEmpty, isLayout, missing, nextText, problemsOf, shown, stepOf, steps, type FillField, type FillView } from '../../../forms/fill.ts'
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 
@@ -58,9 +58,11 @@ function Filling(p: RendererProps & { view: FillView }) {
   const { ids } = shown(view.fields, values)
 
   if (done) {
+    const next = view.next && { ...view.next, ...nextText(view.next, !!view.draft) }
     return (
       <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
         <Alert severity="success" sx={{ alignSelf: 'stretch' }}>{view.confirmation || 'Thanks, your answers were sent.'}</Alert>
+        {next && <Typography variant="body2">{next.before}<Link href={next.url} target="_blank" rel="noopener">{next.site}</Link>{next.after}</Typography>}
         {p.handles('again') && (
           <Button variant="outlined" onClick={() => {
             setValues(initial(view.fields, p.props.values as Answers | undefined))

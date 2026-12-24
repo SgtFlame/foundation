@@ -48,7 +48,7 @@
       "id": "confirmation",
       "name": "Confirmation",
       "type": "json",
-      "description": "After submitting: {message} or {redirect}"
+      "description": "After submitting: {message, redirect, site, seconds}. message is what the page shows; redirect (optional) is the page to go to next, an https address or a path on this site; site is its name in \"Redirecting to <site>\" (its host when left out); seconds is how long the message stays first (5 when left out, 0 to go at once, at most 60)"
     },
     {
       "id": "audience",
