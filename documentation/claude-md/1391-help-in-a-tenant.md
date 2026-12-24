@@ -1,0 +1,2 @@
+
+**Help in a tenant** (forge 77b-4, `documentation/MultiTenant.md` › *Changed in forge 77b-4*): someone let into a tenant to find a defect (`identity.KindHelper`, the *Support* role, grants marked `Helping`) signs in there but is no member: ask `kind = member` or `authz.IsMember` for who belongs to a tenant, and `kind <> guest` only for who may sign in. What shows how something ran, without a role in the app it ran for, leaves out what it handled, as `jobs.trace` does.

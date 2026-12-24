@@ -425,3 +425,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **Preview, then apply** (forge 77b-1, `documentation/Live.md` › *Changed in forge 77b-1*): a program that changes things for a person shows them first with `change.preview` and commits with `change.apply`, never with commands of its own. So a command must decide the same way twice: make ids with `features.NewTSID` and times from the clock only, never a random number or choice, and give every command a description and arguments a model can read, since `change.commands` lists it. Taking one back (forge 77b-2) is `change.takeBack`, worked out from the change's own events, never by sending the old values yourself; so an event that changes a record keeps what it replaced (`Change.Old`), and only `change.apply` sends `record.putBack`.
+
+
+**Help in a tenant** (forge 77b-4, `documentation/MultiTenant.md` › *Changed in forge 77b-4*): someone let into a tenant to find a defect (`identity.KindHelper`, the *Support* role, grants marked `Helping`) signs in there but is no member: ask `kind = member` or `authz.IsMember` for who belongs to a tenant, and `kind <> guest` only for who may sign in. What shows how something ran, without a role in the app it ran for, leaves out what it handled, as `jobs.trace` does.

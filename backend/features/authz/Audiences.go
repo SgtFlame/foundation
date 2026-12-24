@@ -56,7 +56,7 @@ func HoldsRole(ctx context.Context, p features.Principal, role string) bool {
 }
 
 // IsMember tells whether p is a person who is a member of their tenant,
-// not a guest (forge 68a-2): an audience of "members" holds them. In the
+// not a guest (forge 68a-2) nor someone helping it (forge 77b-4): an audience of "members" holds them. In the
 // global tenant, which has no members (forge 68e-1), it is every Axiom
 // member: a person who is a member of some tenant, as SetMembersAnywhere
 // answers, so a global space's members audience is every Axiom member.
@@ -68,7 +68,7 @@ func IsMember(p features.Principal) bool {
 		f := anywhere.Load()
 		return f != nil && (*f)(context.Background(), p.UserID)
 	}
-	return !p.Guest
+	return !p.Guest && !Helping(p)
 }
 
 // MemberAnywhere tells whether a user is a member (not a guest) of any

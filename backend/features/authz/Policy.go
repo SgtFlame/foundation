@@ -347,6 +347,9 @@ func (pol *Policy) grantsFor(p features.Principal, roles map[uint64]Role) ([]Rol
 	if err != nil || p.Kind != features.PrincipalUser {
 		return grants, err
 	}
+	if helping, err := pol.helps(p.UserID, p.TenantID); err != nil || helping {
+		return grants, err
+	}
 	return append(slices.Clip(grants), MemberGrants(roles, p.TenantID, p.Guest)...), nil
 }
 

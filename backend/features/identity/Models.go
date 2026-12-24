@@ -85,6 +85,9 @@ type Membership struct {
 const (
 	KindMember = ""
 	KindGuest  = "guest"
+	// KindHelper is someone helping the tenant for a while (forge 77b-4,
+	// Help.go): they sign in to it, and are not one of its members.
+	KindHelper = "helper"
 	// ViaSpace marks a guest who joined a space (forge 68c-2).
 	ViaSpace = "space"
 )
@@ -113,7 +116,7 @@ type SigningKey struct {
 
 // Models are identity's tables, for the application database.
 func Models() []any {
-	return []any{&Tenant{}, &User{}, &Membership{}, &RefreshToken{}, &SigningKey{}, &Invitation{}}
+	return []any{&Tenant{}, &User{}, &Membership{}, &RefreshToken{}, &SigningKey{}, &Invitation{}, &Help{}}
 }
 
 // The guest digest's frequencies (forge 68d-2).
