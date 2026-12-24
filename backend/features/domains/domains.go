@@ -78,10 +78,20 @@ func (b Bus) List(args features.ServiceArgs) ([]connections.View, error) {
 	return connections.List(args, b.Deps, "", dns.ContractRef)
 }
 
-// Call runs a dns.zone operation on a connection.
+// Call runs a dns.zone operation on a connection. One the provider refused
+// before is tried again first: a new account can take minutes to be known,
+// and nobody should have to say that it is.
 func (b Bus) Call(args features.ServiceArgs, connection, op string, in json.RawMessage) (json.RawMessage, error) {
 	if b.Dispatcher == nil {
 		return nil, connectors.Errorf(connectors.CodeUnavailable, "there is no connector bus here")
+	}
+	if c, ok, err := connections.Get(args.Context(), b.Projections, args.Principal.TenantID, connection); err == nil && ok && c.Status == connections.StatusError {
+		switch r, err := connections.Test(args, b.Deps, connection); {
+		case err != nil:
+			return nil, err
+		case r.Error != nil:
+			return nil, r.Error
+		}
 	}
 	out, e := b.Dispatcher.Call(args, connectors.Call{Contract: dns.ContractRef, Operation: op, Connection: connection, Args: in})
 	if e != nil {

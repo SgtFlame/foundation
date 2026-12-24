@@ -186,13 +186,19 @@ func (d Deps) sync(args features.ServiceArgs, cur Domain) (synced, error) {
 		}
 		out.records = append(out.records, f)
 	}
+	// One in the way is shown beside what it blocks, not again
+	shown := func(r dns.Record, v string) bool {
+		return slices.ContainsFunc(out.records, func(f Found) bool {
+			return f.State == Blocked && f.Name == r.Name && slices.Contains(f.Found, v)
+		})
+	}
 	for _, r := range got.Records {
 		if (r.Type == "NS" || r.Type == "SOA") && r.Name == dns.Apex {
 			continue
 		}
 		values := []string{}
 		for _, v := range r.Values {
-			if !needed(cur.Wants, r, v) {
+			if !needed(cur.Wants, r, v) && !shown(r, v) {
 				values = append(values, v)
 			}
 		}
