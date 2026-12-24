@@ -72,7 +72,7 @@ func (h *host) AddContext(system string, items []conversation.ContextItem, heade
 	start := len(h.r.segments)
 	h.mu.Unlock()
 	n := start
-	out, cited := conversation.Prompt(system, items, header, cite, func(retrieval.Scored) int { n++; return n })
+	out, cited := conversation.Prompt(withPerson(system, h.s.aboutPerson(h.args.ServiceArgs)), items, header, cite, func(retrieval.Scored) int { n++; return n })
 	retrieval.Hold(h.args.Context(), cited) // forge 64f-2
 	segments := h.s.storeSegments(h.args, h.r, cited)
 	if len(segments) > 0 {
