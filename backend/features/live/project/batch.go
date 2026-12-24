@@ -126,3 +126,14 @@ func IsBusy(err error) bool {
 	var apiErr *jetstream.APIError
 	return errors.As(err, &apiErr) && apiErr.ErrorCode == ErrCodeTooManyInflight
 }
+
+// errCodeDuplicate is the server's refusal of a batch holding a message id
+// it has stored already.
+const errCodeDuplicate jetstream.ErrorCode = 10201
+
+// IsDuplicate reports whether a batch was refused because its message ids
+// are stored already: it was committed before (forge 77b-1).
+func IsDuplicate(err error) bool {
+	var apiErr *jetstream.APIError
+	return errors.As(err, &apiErr) && apiErr.ErrorCode == errCodeDuplicate
+}

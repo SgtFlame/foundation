@@ -30,3 +30,8 @@ func NewTSID() uint64 {
 	tsidLast = id
 	return id
 }
+
+// TSIDTime is when a TSID was made.
+func TSIDTime(id uint64) time.Time {
+	return tsidEpoch.Add(time.Duration(id>>tsidRandomBits) * time.Millisecond)
+}

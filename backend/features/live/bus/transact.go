@@ -52,7 +52,7 @@ func (b *Bus) Transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 	start := time.Now()
 	ctx, step := metrics.Begin(r.Context(), metrics.KindCommand, "transaction")
 	r.Ctx = ctx
-	res := b.transact(r, ops, dryRun)
+	res := b.transact(r, ops, dryRun, nil)
 	if dryRun {
 		step.End("ok")
 		return res
@@ -61,7 +61,7 @@ func (b *Bus) Transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 	return res
 }
 
-func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
+func (b *Bus) transact(r Request, ops []live.Op, dryRun bool, check func(Plan) *live.Problem) TransactResult {
 	if r.ID == "" {
 		return TransactResult{Result: rejected(live.Problem{Path: "id", Message: "a transaction needs an id"})}
 	}
@@ -216,6 +216,10 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 			once[key] = v.Value
 			return v.Value, nil
 		}
+		// before is what each value that changes was before the first op
+		// that changes it (forge 77b-1: a preview's before and after)
+		before := map[string]json.RawMessage{}
+		var changed []Changed
 		// raw is a projected value of a target already on the branch
 		raw := func(projector string, t live.Target) (json.RawMessage, error) {
 			if v, ok := over[overlayKey(projector, t.Key())]; ok {
@@ -329,7 +333,12 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 						failed = &res
 						break
 					}
-					over[overlayKey(pr.ID, e.Target.Key())] = next
+					ok := overlayKey(pr.ID, e.Target.Key())
+					if _, seen := before[ok]; !seen {
+						before[ok] = cur
+						changed = append(changed, Changed{Projector: pr.ID, Target: e.Target, Op: i, Before: cur})
+					}
+					over[ok] = next
 				}
 				if failed != nil {
 					break
@@ -346,11 +355,33 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 			return *failed
 		}
 		out := TransactResult{Result: Result{Common: features.OK(), Stream: streamName, RequestID: r.RequestID}, Ops: decided}
+		if len(all) > project.MaxBatch && (!dryRun || check != nil) {
+			return TransactResult{Result: rejected(live.Problem{Code: "batch_too_large", Message: fmt.Sprintf("a transaction commits at most %d events, not %d", project.MaxBatch, len(all)), Fix: "split it into smaller batches"}), Ops: decided}
+		}
+		if check != nil {
+			pl := Plan{Area: area, Read: read, Changed: changed}
+			for i := range pl.Changed {
+				pl.Changed[i].After = over[overlayKey(pl.Changed[i].Projector, pl.Changed[i].Target.Key())]
+				if live.IsRemoved(pl.Changed[i].After) {
+					pl.Changed[i].After = nil
+				}
+			}
+			for i, p := range plan {
+				for j, ne := range p.events {
+					data, _ := json.Marshal(ne.Data)
+					e := PlannedEvent{Op: i, Command: p.command, Type: ne.Type, Target: *ne.Target, Data: data}
+					if j == p.opAt {
+						e.Logged, e.Jobs = p.op, p.jobs
+					}
+					pl.Events = append(pl.Events, e)
+				}
+			}
+			if problem := check(pl); problem != nil {
+				return TransactResult{Result: rejected(*problem), Ops: decided}
+			}
+		}
 		if dryRun || len(all) == 0 {
 			return out
-		}
-		if len(all) > project.MaxBatch {
-			return TransactResult{Result: rejected(live.Problem{Code: "batch_too_large", Message: fmt.Sprintf("a transaction commits at most %d events, not %d", project.MaxBatch, len(all)), Fix: "split it into smaller batches"}), Ops: decided}
 		}
 		// Build the batch: each op's first event carries it, and each
 		// target's first event expects it as it was read
@@ -411,6 +442,10 @@ func (b *Bus) transact(r Request, ops []live.Op, dryRun bool) TransactResult {
 			try--
 			time.Sleep(time.Duration(busy*5+rand.IntN(20)) * time.Millisecond)
 			continue
+		}
+		if project.IsDuplicate(err) {
+			// Another try with this id committed it, perhaps in another process
+			return TransactResult{Result: Result{Common: *r.Fail(http.StatusConflict, log.Code("already_committed").Errorf("the request %s is committed already", r.RequestID))}}
 		}
 		if err != nil {
 			return TransactResult{Result: Result{Common: *r.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot commit the transaction"))}}

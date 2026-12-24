@@ -329,3 +329,24 @@ A connection keeps its principal while it is open, whatever happens to its sessi
 - **An account switched off, or taken out of the tenant, is cut off within 10 seconds.** Its connections close with the reason (`this account is switched off`, `this account is no longer in this tenant`), and no other opens, though its access token may read well for 15 minutes more. Until then a removed member with a page open could go on reading what every member may read, such as the People app's profiles, since such roles need no grant. `liveservice.SetBarred` is given who decides (`identity.AccessEnded`, wired in `features/wiring/cutoff.go`).
 - **`Client.Actor`** names a program working as the user, such as `claude-code`, in the history of each command that names none itself.
 - **`Client.InTenant(ctx, tenant)`** gives a new session in another of the account's tenants and leaves the client in its own, so one account works in several tenants at once.
+
+## Changed in forge 77b-1: see a change, then apply exactly that
+
+`features/live/changes` lets a client show someone what commands would do, and then do that and nothing else. It is built for a program working as a person (Claude Code through forge's `preview` and `apply`), but it is any client's. Three live calls, each ending with one `result` event:
+
+| Call | What it does |
+|---|---|
+| `change.commands {command?, search?}` | The commands a preview may hold, with one's arguments and examples when it is named |
+| `change.preview {title, commands: [{command, target?, args}], irreversible?}` | Decides the commands in turn, each seeing what the ones before it did, and commits nothing. Gives what each thing would be made, changed or deleted, by name with before and after; what starts by itself; a summary line beginning with the tenant; and an id |
+| `change.apply {preview, summary}` | Commits it as one request, `chg-<id>`. Takes no commands, only the id and the summary word for word |
+
+- **The bus's part.** `Bus.Plan` decides a batch as `Transact` does and returns the events, what was read with its position, and each projection before and after. `Bus.TransactIf` is `Transact` with a check of the plan just before the commit, inside the locks. `Bus.FindCommit` finds a request's commit on the stream.
+- **Apply decides again.** It compares what it is about to commit with what was shown: the same events on the same targets, over the same positions, else `preview_stale` and nothing is written. Ids and times made while deciding differ by nature, so an id made during the preview stands for one made now, one to one, and a time moves with the clock. A command that decides something else each time is refused at the preview (`different_each_time`).
+- **Once.** A second apply, also from another process at the same moment, answers with the first commit (`already`). A message id JetStream has seen is `409 already_committed`, no longer a 500.
+- **Kept** compressed in the tenant's KV bucket `change_previews_<tenant>`, under the caller's own key, for 30 minutes, up to 512 KB. Only who made it can apply it, only in that tenant.
+- **Named by the server.** Names shown in the summary are quoted, and whatever the caller may not read is shown as hidden.
+- **What starts by itself** (`follows`): installed apps' triggers on these events and jobs the commands enqueue, with what their graphs, and the graphs and jobs those name, may send out, look up outside, notify or ask a model. It says what they *can* do. The events that this work commits in turn are not followed.
+- **Refused in a preview**: the root tenant (`root_tenant`), a mix of definitions and records (`mixed_areas`), internal commands (`internal_command`), commands with secrets (`carries_secrets`, before anything is decided, since deciding one would store the secret), what cannot be taken back unless `irreversible` is true (`cannot_be_taken_back`, and then the summary says so).
+- **A command naming no target makes something new.** An app's command that takes a new record's id as its target, such as `forms.form.create`, gets one here, as the app's page would give it.
+
+A new effect node that can send something out of Axiom without a connector belongs in `Follow`'s list (`follow.go`, `reach`), or previews will not mention it.

@@ -1,0 +1,365 @@
+// Package changes lets a client see what commands would do before they are
+// sent, and then commit exactly that (forge 77b-1, documentation/Live.md ›
+// Changed in forge 77b-1): change.preview decides them without committing
+// and keeps the result for half an hour; change.apply commits a kept
+// preview, only if deciding it again gives the same events from the same
+// state.
+package changes
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/SgtFlame/foundation/backend/features/live/bus"
+	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/records/data"
+	"github.com/nats-io/nats.go/jetstream"
+)
+
+var log = logging.In("changes")
+
+// Keep is how long a preview can be applied.
+const Keep = 30 * time.Minute
+
+// Error codes a caller may act on.
+const (
+	CodeStale      = "preview_stale"          // something moved since: preview again
+	CodeEnded      = "preview_ended"          // no such preview of this account in this tenant
+	CodeSummary    = "summary_changed"        // the summary is not the preview's, word for word
+	CodeAreas      = "mixed_areas"            // commands of several areas cannot commit as one
+	CodeSecret     = "carries_secrets"        // a command whose arguments may be secret
+	CodeInternal   = "internal_command"       // one only the server sends
+	CodeFinal      = "cannot_be_taken_back"   // not marked irreversible
+	CodeRepeatable = "different_each_time"    // it decides something else each time
+	CodeTooLarge   = "preview_too_large"      // too much to keep: split it
+	CodeRoot       = "root_tenant"            // never the Infrastructure tenant
+	maxShown       = 200                      // the changes an answer lists
+	maxCommands    = 1000                     // the commands one preview takes
+	finalWords     = "cannot be taken back"   // in the summary of an irreversible change
+	outsideWords   = "may send something out" // in the summary when something may leave Axiom
+)
+
+// Deps are what previews need, made after the registry.
+type Deps struct {
+	Bus     *bus.Bus
+	Records data.Deps
+	Reg     *extensions.Registry
+	// JetStream is a tenant's, for the kept previews.
+	JetStream func(ctx context.Context, tenant uint64) (jetstream.JetStream, error)
+	// TenantName names the tenant a summary begins with.
+	TenantName func(ctx context.Context, tenant uint64) string
+}
+
+// Command is one command to preview.
+type Command struct {
+	Command string          `json:"command"`
+	Target  string          `json:"target,omitempty"`
+	Args    json.RawMessage `json:"args,omitempty"`
+}
+
+// PreviewArgs are change.preview's.
+type PreviewArgs struct {
+	Title    string    `json:"title"`
+	Commands []Command `json:"commands"`
+	// Irreversible allows commands that nothing takes back, such as
+	// publishing an app; without it they are refused.
+	Irreversible bool `json:"irreversible,omitempty"`
+	// Actor is who asks for the user, kept on the events (claude-code).
+	Actor string `json:"actor,omitempty"`
+}
+
+// Preview is what the commands would do.
+type Preview struct {
+	// Status is ready (it can be applied), nothing (the commands change
+	// nothing) or refused (Problems say why).
+	Status  string    `json:"status"`
+	ID      string    `json:"preview,omitempty"`
+	Tenant  string    `json:"tenant"`
+	Title   string    `json:"title,omitempty"`
+	Summary string    `json:"summary,omitempty"`
+	EndsAt  time.Time `json:"endsAt,omitzero"`
+	Changes []Item    `json:"changes,omitempty"`
+	// More is how many changes Changes leaves out; the summary counts them.
+	More int `json:"more,omitempty"`
+	// Follows is what starts by itself once it is applied.
+	Follows []Follow `json:"follows,omitempty"`
+	// Final are the commands nothing takes back, and why.
+	Final    []string       `json:"cannotBeTakenBack,omitempty"`
+	Problems []live.Problem `json:"problems,omitempty"`
+}
+
+// ApplyArgs are change.apply's: nothing else, so a change is made only as
+// it was previewed.
+type ApplyArgs struct {
+	Preview string `json:"preview"`
+	Summary string `json:"summary"`
+}
+
+// Applied is a preview's commit.
+type Applied struct {
+	Request string `json:"request"` // the request its events carry
+	Seq     uint64 `json:"seq,string"`
+	Summary string `json:"summary"`
+	Title   string `json:"title,omitempty"`
+	// Already is set when it had been applied before: nothing was done
+	// again.
+	Already bool `json:"already,omitempty"`
+}
+
+func refused(tenant string, a PreviewArgs, problems ...live.Problem) Preview {
+	for i := range problems {
+		problems[i].Path = strings.Replace(problems[i].Path, "ops.", "commands.", 1)
+	}
+	return Preview{Status: "refused", Tenant: tenant, Title: a.Title, Problems: problems}
+}
+
+func at(i int, code, message, fix string) live.Problem {
+	return live.Problem{Code: code, Path: fmt.Sprintf("commands.%d", i), Message: message, Fix: fix}
+}
+
+// check refuses what no preview may hold, before anything is decided: a
+// command that keeps secrets would store them even in a trial.
+func check(args features.ServiceArgs, deps Deps, a PreviewArgs) []live.Problem {
+	if len(a.Commands) == 0 {
+		return []live.Problem{{Path: "commands", Message: "name at least one command"}}
+	}
+	if len(a.Commands) > maxCommands {
+		return []live.Problem{{Code: CodeTooLarge, Path: "commands", Message: fmt.Sprintf("a preview takes at most %d commands, not %d", maxCommands, len(a.Commands)), Fix: "split them into several previews"}}
+	}
+	var problems []live.Problem
+	areas := map[live.Area][]string{}
+	var order []live.Area
+	for i, c := range a.Commands {
+		cmd, ok := deps.Bus.CommandFor(args, c.Command)
+		switch {
+		case !ok:
+			problems = append(problems, at(i, "unknown_command", fmt.Sprintf("there is no command %q in this tenant", c.Command), "change.commands lists them"))
+			continue
+		case cmd.Seal != nil:
+			problems = append(problems, at(i, CodeSecret, fmt.Sprintf("%s may carry a secret, which must not pass through here", c.Command), "a person does this in Axiom"))
+		case cmd.Internal || cmd.NoTool:
+			problems = append(problems, at(i, CodeInternal, fmt.Sprintf("%s is not a command to send this way", c.Command), ""))
+		}
+		if _, ok := areas[cmd.Area]; !ok {
+			order = append(order, cmd.Area)
+		}
+		areas[cmd.Area] = append(areas[cmd.Area], fmt.Sprint(i))
+	}
+	if len(order) > 1 && len(problems) == 0 {
+		var parts []string
+		for _, area := range order {
+			parts = append(parts, fmt.Sprintf("%s (commands %s)", areaName(area), strings.Join(areas[area], ", ")))
+		}
+		problems = append(problems, live.Problem{Code: CodeAreas, Path: "commands", Message: "these commands cannot be applied as one, since they change " + strings.Join(parts, " and "),
+			Fix: "preview and apply each part by itself, definitions before the records that need them"})
+	}
+	return problems
+}
+
+func areaName(a live.Area) string {
+	switch a {
+	case live.AreaDefinitions:
+		return "definitions"
+	case live.AreaRecords:
+		return "records"
+	}
+	if app, ok := strings.CutPrefix(string(a), "app_"); ok {
+		return "the " + app + " app's own data"
+	}
+	return "the " + string(a) + " area"
+}
+
+func ops(a PreviewArgs) []live.Op {
+	out := make([]live.Op, len(a.Commands))
+	for i, c := range a.Commands {
+		out[i] = live.Op{Command: c.Command, Target: c.Target, Args: c.Args}
+	}
+	return out
+}
+
+// barred refuses the Infrastructure tenant, whose records run the
+// deployment.
+func barred(args features.ServiceArgs) *features.ServiceResponse {
+	if args.Principal.TenantID == features.RootTenantID {
+		return args.Fail(http.StatusForbidden, log.Code(CodeRoot).New("the Infrastructure tenant is not changed this way; a person does it in Axiom"))
+	}
+	return nil
+}
+
+func (d Deps) tenant(args features.ServiceArgs) string {
+	if d.TenantName != nil {
+		if n := oneLine(d.TenantName(args.Context(), args.Principal.TenantID), 60); n != "" {
+			return n
+		}
+	}
+	return fmt.Sprintf("tenant %d", args.Principal.TenantID)
+}
+
+// Show decides the commands and keeps what they would do.
+func Show(args features.ServiceArgs, deps Deps, a PreviewArgs) (Preview, *features.ServiceResponse) {
+	if fail := barred(args); fail != nil {
+		return Preview{}, fail
+	}
+	tenant := deps.tenant(args)
+	if problems := check(args, deps, a); len(problems) > 0 {
+		return refused(tenant, a, problems...), nil
+	}
+	list := ops(a)
+	// An app's command that makes something takes its new id as the target,
+	// which a person's page makes; here it is made for a command naming none
+	fresh := map[int]bool{}
+	for i := range list {
+		if cmd, _ := deps.Bus.CommandFor(args, list[i].Command); list[i].Target == "" && cmd.NewTarget == nil && cmd.NewTargetFor == nil {
+			list[i].Target, fresh[i] = strconv.FormatUint(features.NewTSID(), 10), true
+		}
+	}
+	started := time.Now()
+	id := newID()
+	r := bus.Request{ServiceArgs: args, ID: "chg-" + id, RequestID: "chg-" + id, Actor: a.Actor}
+	plan, res := deps.Bus.Plan(r, list) // it names the targets of commands that make theirs
+	if res.Common.Code >= 300 {
+		if len(res.Problems) > 0 {
+			var i int
+			if _, err := fmt.Sscanf(res.Problems[0].Path, "ops.%d", &i); err == nil && fresh[i] {
+				res.Problems = append(res.Problems, at(i, "", fmt.Sprintf("%s was taken to make something new, since it names no target", list[i].Command), "if it changes something that exists, give that thing's id as target"))
+			}
+			return refused(tenant, a, res.Problems...), nil
+		}
+		return Preview{}, &res.Common
+	}
+	if len(plan.Events) == 0 {
+		return Preview{Status: "nothing", Tenant: tenant, Title: a.Title, Summary: fmt.Sprintf("In %s: changes nothing", tenant)}, nil
+	}
+	p := Preview{Status: "ready", ID: id, Tenant: tenant, Title: a.Title}
+	for _, e := range plan.Events {
+		if e.Logged != nil && e.Logged.Irreversible != "" {
+			p.Final = append(p.Final, fmt.Sprintf("%s: %s", e.Command, e.Logged.Irreversible))
+			if !a.Irreversible {
+				return refused(tenant, a, at(e.Op, CodeFinal, fmt.Sprintf("%s cannot be taken back: %s", e.Command, e.Logged.Irreversible), "if the person wants that, preview again with irreversible: true")), nil
+			}
+		}
+	}
+	// A second trial shows what differs each time, such as a random token:
+	// that part cannot be held to
+	again, res := deps.Bus.Plan(r, list)
+	if res.Common.Code >= 300 {
+		return refused(tenant, a, live.Problem{Code: CodeStale, Message: "it changed while it was being worked out", Fix: "preview it again"}), nil
+	}
+	kept := kept{User: args.Principal.UserID, Title: a.Title, Actor: a.Actor, Ops: list, Events: plan.Events, Read: moved(plan.Read), At: started, Until: time.Now()}
+	loose, ok := kept.loosen(again.Events)
+	if !ok {
+		return refused(tenant, a, live.Problem{Code: CodeRepeatable, Message: "these commands decide something else each time, so they cannot be held to a preview", Fix: "a person does this in Axiom"}), nil
+	}
+	kept.Loose = loose
+	d := &describer{args: args, deps: deps, plan: plan, ops: list}
+	items := d.items()
+	p.Follows = d.follows()
+	p.Summary = summarize(tenant, items, p.Follows, len(p.Final) > 0)
+	if len(items) > maxShown {
+		p.More = len(items) - maxShown
+		items = items[:maxShown]
+	}
+	p.Changes = items
+	kept.Summary = p.Summary
+	if err := deps.put(args, id, kept); err != nil {
+		if errors.Is(err, errTooLarge) {
+			return refused(tenant, a, live.Problem{Code: CodeTooLarge, Message: "that is too much for one preview", Fix: "split it into several"}), nil
+		}
+		return Preview{}, args.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot keep the preview"))
+	}
+	p.EndsAt = time.Now().Add(Keep).UTC().Truncate(time.Second)
+	return p, nil
+}
+
+// Apply commits a kept preview. A second apply, from this process or
+// another, answers with the first one's commit.
+func Apply(args features.ServiceArgs, deps Deps, a ApplyArgs) (Applied, *features.ServiceResponse) {
+	if fail := barred(args); fail != nil {
+		return Applied{}, fail
+	}
+	k, ok, err := deps.get(args, a.Preview)
+	if err != nil {
+		return Applied{}, args.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot read the preview"))
+	}
+	if !ok {
+		return Applied{}, args.Fail(http.StatusNotFound, log.Code(CodeEnded).New("there is no such preview of yours in this tenant; one lasts 30 minutes. Preview the change again"))
+	}
+	if a.Summary != k.Summary {
+		return Applied{}, args.Fail(http.StatusUnprocessableEntity, log.Code(CodeSummary).New("the summary is not the preview's. Give the preview's summary word for word, so that the person approving sees what it does"))
+	}
+	request := "chg-" + a.Preview
+	if k.Applied != 0 {
+		return Applied{Request: request, Seq: k.Applied, Summary: k.Summary, Title: k.Title, Already: true}, nil
+	}
+	done := func(seq uint64, already bool) (Applied, *features.ServiceResponse) {
+		k.Applied = seq
+		if err := deps.put(args, a.Preview, k); err != nil {
+			// The stream has it all the same: a second apply finds it there
+			log.Warn(args.Context(), "cannot note that the preview was applied: %v", err)
+		}
+		return Applied{Request: request, Seq: seq, Summary: k.Summary, Title: k.Title, Already: already}, nil
+	}
+	list := append([]live.Op{}, k.Ops...)
+	now := time.Now()
+	res := deps.Bus.TransactIf(bus.Request{ServiceArgs: args, ID: request, RequestID: request, Actor: k.Actor}, list, func(p bus.Plan) *live.Problem {
+		if why := k.differs(p, now); why != "" {
+			return &live.Problem{Code: CodeStale, Message: "nothing was changed: " + why + " since the preview", Fix: "preview it again"}
+		}
+		return nil
+	})
+	if res.Common.Code < 300 {
+		return done(res.Seq, false)
+	}
+	// Another try of the same preview may have won: its request is on the
+	// subjects of a target it changes
+	mark := k.mark()
+	if seq, found, err := deps.Bus.FindCommit(args.Context(), args.Principal.TenantID, mark, k.Read[mark.Key()], request); err == nil && found {
+		return done(seq, true)
+	}
+	if len(res.Problems) == 0 {
+		return Applied{}, &res.Common
+	}
+	p := res.Problems[0]
+	if p.Code != CodeStale {
+		// What was accepted then is refused now: it moved
+		p = live.Problem{Code: CodeStale, Message: "nothing was changed: it is refused now, " + p.Message}
+	}
+	return Applied{}, args.Fail(http.StatusConflict, log.Code(CodeStale).Errorf("%s. Preview it again", strings.TrimSuffix(p.Message, ".")))
+}
+
+// call is a live call that answers with one result event.
+func call[A, R any](reg *extensions.Registry, deps func() Deps, id, title, description string, run func(features.ServiceArgs, Deps, A) (R, *features.ServiceResponse)) {
+	live.Calls.Register(reg, live.Call{
+		Descriptor: extensions.Descriptor{ID: id, Source: "live"}, Title: title, Description: description + " Ends with one result event.",
+		Run: func(c live.CallRun) *features.ServiceResponse {
+			var a A
+			if err := json.Unmarshal(c.Args, &a); err != nil {
+				return c.Fail(http.StatusBadRequest, log.Code("invalid_args").New(err.Error()))
+			}
+			res, fail := run(c.ServiceArgs, deps(), a)
+			if fail == nil {
+				c.Emit("result", res)
+			}
+			return fail
+		},
+	})
+}
+
+// Contribute registers the calls.
+func Contribute(reg *extensions.Registry, deps func() Deps) {
+	call(reg, deps, "change.commands", "Commands to preview",
+		"Lists the commands change.preview takes in this tenant, the installed apps' among them, or, given a command, describes its arguments.", Commands)
+	call(reg, deps, "change.preview", "Preview changes",
+		"Decides commands in order as one request, committing nothing, and gives what they would make, change and delete by name, what would start by itself, a one-line summary, and an id that change.apply takes for 30 minutes.", Show)
+	call(reg, deps, "change.apply", "Apply a preview",
+		"Commits a preview of the caller's as one request, exactly as previewed or not at all: given its id and its summary word for word. Refused when anything it read has moved since (preview_stale). Applying it again gives the first commit.", Apply)
+}
