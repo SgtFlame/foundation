@@ -1,0 +1,29 @@
+{
+  "id": "infraDomain",
+  "owner": "app:infrastructure",
+  "name": "Domain",
+  "description": "An internet domain whose DNS Axiom looks after (forge 23k-2): its zone at a DNS provider, the records Axiom keeps there and what the last check found. Written only by Axiom, through the domain.* tools of a super administrator; its id is the name with dots as underscores",
+  "titleField": "name",
+  "fields": [
+    {"id": "name", "name": "Name", "type": "text", "description": "The domain, such as example.com", "required": true, "searchable": true},
+    {"id": "connection", "name": "DNS connection", "type": "text", "description": "The root tenant's connection, of a type implementing dns.zone@1, its zone is kept through"},
+    {"id": "state", "name": "State", "type": "enum", "description": "new until its first check; waiting while its registrar names other name servers than the zone's; live once the world sees the zone; problem when the last check failed, note saying why", "options": [
+      {"id": "new", "name": "New"}, {"id": "waiting", "name": "Waiting for the name servers"}, {"id": "live", "name": "Live"}, {"id": "problem", "name": "Problem"}], "default": "new"},
+    {"id": "note", "name": "Note", "type": "longText", "description": "What the last check could not do, in plain words"},
+    {"id": "nameServers", "name": "Name servers", "type": "json", "description": "The zone's name servers, which the domain's registrar must name"},
+    {"id": "seenServers", "name": "Name servers seen", "type": "json", "description": "The name servers the world sees for the domain now"},
+    {"id": "wants", "name": "Records needed", "type": "json", "description": "The records Axiom keeps: [{name, type, ttl, values, by, take}], by who needs one (person, or a feature such as mail)"},
+    {"id": "gone", "name": "Records to remove", "type": "json", "description": "Records no longer needed that the next check removes: [{name, type, values, take}]"},
+    {"id": "records", "name": "Records", "type": "json", "description": "What the last check found of each needed record: [{key, name, type, ttl, values, by, state: right, blocked or missing, found, why}]"},
+    {"id": "others", "name": "Other records", "type": "json", "description": "The zone's records nobody asked Axiom for, made by hand or by a script: [{key, name, type, ttl, values}]"},
+    {"id": "attention", "name": "Need a person", "type": "number", "description": "How many needed records are blocked by one made by hand, or missing", "default": 0},
+    {"id": "checkedAt", "name": "Checked", "type": "dateTime", "description": "When it was last checked"},
+    {"id": "nextAt", "name": "Next check", "type": "dateTime", "description": "When it is checked next"},
+    {"id": "liveAt", "name": "Live since", "type": "dateTime", "description": "When the world was first seen to use the zone"}
+  ],
+  "access": {
+    "create": "false",
+    "update": "false",
+    "delete": "false"
+  }
+}

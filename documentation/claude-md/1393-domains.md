@@ -1,0 +1,2 @@
+
+**Domains** (forge 23k-2, `documentation/Domains.md`): a domain's DNS is changed only through `features/domains`: a feature that needs records asks with `domains.SetNeeds`, never by calling `dns.zone@1` or a provider itself, so a record made by hand is never changed without a person's yes; a new DNS provider is a `dns.Backend` that passes `dns/contracttest`, tried against the DNS test server `dnstest.zones`. Azure Resource Manager is called only through `features/azure/arm`.
