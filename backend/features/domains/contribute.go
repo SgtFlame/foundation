@@ -4,6 +4,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/cognition"
@@ -11,6 +12,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/infra"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
 	"github.com/SgtFlame/foundation/backend/features/tools"
+	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
 )
 
 //go:embed domains-check.json
@@ -47,11 +49,91 @@ func Contribute(reg *extensions.Registry, deps func() Deps) error {
 			return cognition.Values{"state": dom.State, "attention": float64(dom.Attention)}, cognition.Then, nil
 		},
 	})
+	cognition.Nodes.Register(reg, changeNode(deps))
 	for i, t := range toolsOf(deps) {
 		t.Order, t.Source = 720+i, source
 		infra.RegisterToolAndCall(reg, t)
 	}
 	return nil
+}
+
+// changeNode does what the domain.* tools do, for a page's button: the
+// person who pressed it is checked as the tools check them.
+func changeNode(deps func() Deps) cognition.NodeType {
+	runs := map[string]func(tools.Call) (tools.Result, error){}
+	ids := []string{}
+	for _, t := range toolsOf(deps) {
+		id := strings.TrimPrefix(t.ID, "domain.")
+		runs[id], ids = t.Run, append(ids, id)
+	}
+	options, _ := json.Marshal(ids)
+	opt := func(id, name, typ, description string) cognition.Pin {
+		return cognition.Pin{ID: id, Name: name, Type: typ, Optional: true, Description: description}
+	}
+	return cognition.NodeType{
+		Descriptor: extensions.Descriptor{ID: "domains.change", Order: 1101, Source: source}, Title: "Change domain", Category: "Infrastructure",
+		Description: "Does with a domain what a super administrator asks, as the run's person, who must be one: add, setRecord, removeRecord, takeOver (put a needed record in place of one made by hand), check now, remove (stop looking after it; its zone stays) or show, as the domain.* tools do. Continues by Failed with why when it is refused.",
+		Example:     "Change domain from a page's Add button, with action add and the name typed",
+		Tags:        []string{"infrastructure", "domain", "dns"},
+		Kinds:       []string{uinodes.KindHandler, livenodes.KindAction}, External: true, Effects: true,
+		Sample: cognition.Values{"domain": map[string]any{"name": "example.com", "id": "example_com", "state": Waiting}, "message": ""},
+		Pins: cognition.Pins{
+			In: []cognition.Pin{cognition.ExecPin(cognition.Then, ""),
+				cognition.DataPin("action", "Action", "string", "What to do: one of "+string(options)),
+				cognition.DataPin("domain", "Domain", "string", "The domain, such as example.com"),
+				opt("connection", "Connection", "string", "add: the DNS connection to keep it through; the only one when empty"),
+				opt("name", "Name", "string", "A record's name in the domain; @ or empty for the domain itself"),
+				opt("type", "Type", "string", "A record's type, such as A or MX"),
+				opt("values", "Values", "json", "setRecord: the record's values, a list, or a text with one on each line"),
+				opt("ttl", "Seconds", "number", "setRecord: how long the world may remember it"),
+				opt("take", "Replace", "bool", "Replace, or remove, one made by hand"),
+				opt("seen", "Seen", "json", "The values the person was shown of the one made by hand")},
+			Out: []cognition.Pin{cognition.ExecPin(cognition.Then, "Then"), cognition.ExecPin("failed", "Failed"),
+				cognition.DataPin("domain", "Domain", "json", "The domain now, as domain.show gives it; empty after remove"),
+				cognition.DataPin("message", "Message", "string", "Why it was refused")},
+		},
+		Run: func(x *cognition.Exec, in cognition.Values) (cognition.Values, string, error) {
+			action, _ := cognition.Get[string](in, "action")
+			var a toolArgs
+			a.Domain, _ = cognition.Get[string](in, "domain")
+			a.Connection, _ = cognition.Get[string](in, "connection")
+			a.Name, _ = cognition.Get[string](in, "name")
+			a.Type, _ = cognition.Get[string](in, "type")
+			a.Take, _ = cognition.Get[bool](in, "take")
+			ttl, _ := cognition.Get[float64](in, "ttl")
+			a.TTL, a.Values, a.Seen = int(ttl), lines(in["values"]), lines(in["seen"])
+			run, ok := runs[action]
+			var err error = refuse("bad_action", "there is no action %q: it is one of %s", action, options)
+			var res tools.Result
+			if ok {
+				raw, _ := json.Marshal(a)
+				res, err = run(tools.Call{ServiceArgs: x.ServiceArgs, ID: "domain." + action, Name: "domain." + action, Args: raw})
+			}
+			if err != nil {
+				return cognition.Values{"domain": nil, "message": err.Error()}, "failed", nil
+			}
+			return cognition.Values{"domain": res.Content["domain"], "message": ""}, cognition.Then, nil
+		},
+	}
+}
+
+// lines are a list of texts, or a text's lines that say something; nil
+// when none was given.
+func lines(v any) []string {
+	var out []string
+	switch v := v.(type) {
+	case string:
+		for _, l := range strings.Split(v, "\n") {
+			if l = strings.TrimSpace(l); l != "" {
+				out = append(out, l)
+			}
+		}
+	case nil:
+	default:
+		raw, _ := json.Marshal(v)
+		_ = json.Unmarshal(raw, &out)
+	}
+	return out
 }
 
 const (
