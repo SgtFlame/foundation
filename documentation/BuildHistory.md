@@ -2494,3 +2494,7 @@ An account let into a tenant for a while to find a defect's cause, which leaves 
 Administration › Tenants › Members says when every account is already a member, in place of an empty list and a disabled *Add*, and has *New user…*, the Users editor's dialog (now `editors/users/UserDialog.tsx`) with the tenant ticked.
 
 - **Forge 15i** (2026-12-24): the *Personal* chat mode is called *Default*, its id still `personal`; stored `chat.modes` settings are migrated to the new name (`ChatCompletion.md` › *Changed in forge 15i*).
+
+### Forge 89f: settings in their own tab (2026-12-24)
+
+`editors/settings` (a section, or one item of a list in it, in a tab), `rebase` and `changeable` in `settings/schema.ts`, `settings/access.ts`; Settings shows only the levels and settings the user may change; the `notifications` section got its scopes ([Configuration.md](../Configuration.md) › *Changed in forge 89f*). A new section must declare `Scopes`, or it shows nowhere.
