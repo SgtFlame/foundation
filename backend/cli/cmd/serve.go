@@ -1148,7 +1148,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 			return chatimpl.CreateService(chatimpl.WithProvider(chatProviders), chatimpl.WithConfig(configService))
 		})
 		// The Cognition Engine runs the graphs, such as each chat round's
-		// mode graph (Personal, by default)
+		// mode graph (Default, unless changed)
 		cognitionEngine := engine.New(traces.In(gdb), registry, configService)
 		for _, g := range cognitionEngine.Graphs() {
 			for _, p := range cognitionEngine.Resolve(g).Problems {

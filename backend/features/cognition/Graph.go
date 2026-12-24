@@ -10,7 +10,7 @@ import "encoding/json"
 
 // Graph kinds.
 const (
-	KindMode       = "mode"       // a chat mode, such as Personal
+	KindMode       = "mode"       // a chat mode, such as Default
 	KindAgent      = "agent"      // a persona callable from other graphs
 	KindFunction   = "function"   // a sub-graph
 	KindSummarizer = "summarizer" // a Chronicle custom type's summarizing mode

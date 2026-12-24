@@ -1,7 +1,7 @@
 // Package chroniclecontext pairs Chronicle memory with chat
 // (documentation/Chronicle.md): the chronicle chat.contextProvider holds
 // the conversation's Chronicles settings, which the browser's Chronicles
-// control (id chronicle) edits and the Personal mode graph's Chronicle
+// control (id chronicle) edits and the Default mode graph's Chronicle
 // nodes read (forge 06i: the mode graph, not the provider, chooses the
 // entries and updates memory); the chronicle chat.roundFollower flags what
 // a 🚫 ignored round changed.

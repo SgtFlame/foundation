@@ -117,13 +117,13 @@ func TestPersonalIsValid(t *testing.T) {
 	f := newFixture(t)
 	g, ok := f.engine.Graph(f.args(), PersonalID)
 	if !ok {
-		t.Fatal("Personal is not registered")
+		t.Fatal("Default is not registered")
 	}
 	if res := f.engine.Resolve(g); len(res.Problems) > 0 {
-		t.Errorf("Personal has problems: %+v", res.Problems)
+		t.Errorf("Default has problems: %+v", res.Problems)
 	}
 	if b, _ := f.engine.BuiltIn(PersonalID); !b.Editable {
-		t.Error("Personal is not an editable built-in")
+		t.Error("Default is not an editable built-in")
 	}
 }
 
@@ -141,7 +141,7 @@ func TestPersonalSeedsTheDefaultPrompts(t *testing.T) {
 	}
 }
 
-// host is a chat round as Personal's chat nodes see it.
+// host is a chat round as Default's chat nodes see it.
 type host struct {
 	turn      conversation.Turn
 	settings  map[string]string
@@ -197,12 +197,12 @@ func (f *fixture) round(t *testing.T, h *host) engine.Result {
 		Inputs: cognition.Values{conversationnodes.PinText: h.turn.Round.Text, conversationnodes.PinWindow: h.turn.Window, conversationnodes.PinSettings: all,
 			conversationnodes.PinTitle: h.turn.Conversation.Title, conversationnodes.PinRound: h.turn.Round}})
 	if err != nil {
-		t.Fatalf("Personal failed on %s: %v", res.FailedNode, err)
+		t.Fatalf("Default failed on %s: %v", res.FailedNode, err)
 	}
 	return res
 }
 
-// A round in Personal chooses entries as the steps do, adds them with the
+// A round in Default chooses entries as the steps do, adds them with the
 // workbench to the chat's system prompt, replies with the tools, names the
 // conversation and updates the entries it used.
 func TestPersonalRunsARound(t *testing.T) {
@@ -283,7 +283,7 @@ func TestPersonalWithMemoryOff(t *testing.T) {
 	}
 }
 
-// Forge 15b: Run mode runs Personal inside a function graph on a headless
+// Forge 15b: Run mode runs Default inside a function graph on a headless
 // host: it gives the reply and the passages it numbered, stores no round
 // and changes no memory entry.
 func TestRunModeRunsPersonalHeadless(t *testing.T) {
@@ -295,7 +295,7 @@ func TestRunModeRunsPersonalHeadless(t *testing.T) {
 	f.chat.replies["run-mode"] = "Ada and Byron built the Engine [1]."
 	cfg := sections{
 		"chat":              `{"systemPrompt": "Be kind.", "titleLevel": "fast"}`,
-		"chat.modes":        `{"modes": [{"id": "personal", "label": "Personal", "graphRef": "personal", "default": true}]}`,
+		"chat.modes":        `{"modes": [{"id": "personal", "label": "Default", "graphRef": "personal", "default": true}]}`,
 		aisettings.LevelsID: `{"levels": [{"id": "fast"}, {"id": "standard", "default": true}]}`,
 		aisettings.ModelsID: `{"models": []}`,
 	}

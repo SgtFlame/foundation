@@ -5,7 +5,7 @@ import type { ChatMode } from '../../services/Conversation.ts'
 import { matchMode, modeMatchMessage, normalizeModeName, whereOffered } from './modeMatch.ts'
 
 const mode = (id: string, label: string, extra: Partial<ChatMode> = {}): ChatMode => ({ id, label, graphRef: id, ...extra })
-const personal = mode('personal', 'Personal', { icon: '💬', default: true, description: 'Chat with memory' })
+const personal = mode('personal', 'Default', { icon: '💬', default: true, description: 'Chat with memory' })
 const agents = mode('forge-agent-builder', 'Agent Builder', { icon: '🤖', focus: { kinds: ['app:*'], offerOnly: true }, description: 'Make an agent' })
 const apps = mode('forge-builder', 'App Builder', { icon: '🛠️', focus: { kinds: ['prefab', 'blueprint'], subjects: ['prefab'] } })
 const all = [personal, agents, apps]
@@ -30,6 +30,7 @@ test('an id matches', () => {
 test('a unique prefix is enough', () => {
   assert.deepEqual(matchMode('agent', [personal, agents], all), { kind: 'found', mode: agents })
   assert.deepEqual(matchMode('pers', [personal, agents], all), { kind: 'found', mode: personal })
+  assert.deepEqual(matchMode('default', [personal, agents], all), { kind: 'found', mode: personal })
 })
 
 test('a prefix of two offered modes is ambiguous', () => {
@@ -65,7 +66,7 @@ test('an unknown name lists the modes here with their descriptions', () => {
   const text = modeMatchMessage('nothing', m, offered, kindName)
   assert.match(text, /There is no mode `nothing`/)
   assert.match(text, /`\/mode agent builder`: 🤖 Agent Builder, Make an agent/)
-  assert.match(text, /`\/mode personal`: 💬 Personal, Chat with memory/)
+  assert.match(text, /`\/mode default`: 💬 Default, Chat with memory/)
 })
 
 test('where a mode is offered, from its focus', () => {
