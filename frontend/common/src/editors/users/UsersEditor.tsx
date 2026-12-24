@@ -36,6 +36,7 @@ import { Tenants, type TenantSummary } from '../../services/Tenants.ts'
 import { Users, type UserSummary } from '../../services/Users.ts'
 import { useCan } from '../../session/permissions.ts'
 import { useSession } from '../../session/session.ts'
+import { inviteAsk } from './askToInvite.ts'
 import InvitationsTab from './InvitationsTab.tsx'
 import InviteDialog from './InviteDialog.tsx'
 
@@ -163,6 +164,7 @@ function UsersEditor() {
   const [person, setPerson] = useState<UserSummary>()
   const [tab, setTab] = useState<'users' | 'invitations'>('users')
   const [inviting, setInviting] = useState(false)
+  const asked = inviteAsk.use() // someone to invite, from another part of Axiom (forge 88h)
   const can = useCan()
   // As the server checks it: an invitation makes a tenant and offers it applications
   const mayInvite = s.status !== 'singleUser' && can('user.invite', 'app') && can('tenant.create', 'app') && can('appCatalog.offer', 'app')
@@ -206,6 +208,11 @@ function UsersEditor() {
       {error && (
         <Alert severity="error" onClose={() => setError(undefined)} sx={{ m: 1 }}>
           {error}
+        </Alert>
+      )}
+      {asked && !mayInvite && (
+        <Alert severity="info" onClose={inviteAsk.done} sx={{ m: 1 }}>
+          {asked.name || asked.email} is not invited: only a Super Administrator who has signed in may invite people.
         </Alert>
       )}
       {mayInvite && tab === 'invitations' && <InvitationsTab onChanged={load} />}
@@ -267,13 +274,20 @@ function UsersEditor() {
           </TableBody>
         </Table>
       </TableContainer>
-      {inviting && (
+      {mayInvite && (inviting || asked) && (
         <InviteDialog
-          onClose={() => setInviting(false)}
+          key={asked?.email ?? ''}
+          who={asked}
+          onClose={() => {
+            setInviting(false)
+            inviteAsk.done()
+          }}
           onInvited={() => {
             setInviting(false)
+            inviteAsk.done()
             setTab('invitations')
             load()
+            Promise.resolve(asked?.onInvited?.()).catch(fail)
           }}
         />
       )}

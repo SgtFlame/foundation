@@ -8,6 +8,7 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import DeleteIcon from '@mui/icons-material/DeleteOutlined'
 import SearchIcon from '@mui/icons-material/Search'
 import { Invitations, type InvitePlan, type OptionsResponse, type Pin } from '../../services/Invitations.ts'
+import type { InviteAsk } from './askToInvite.ts'
 import { iconOf, useMenuSections } from '../../pages/workbench/menuEntries.ts'
 import { appOfPin, broughtBy, changed, choiceOf, choose, movePin, noPlan, pinOffers, planOf, type AppChoice } from './invitePlan.ts'
 
@@ -124,10 +125,10 @@ function PinsList({ options, plan, onChange }: { options: OptionsResponse; plan:
 }
 
 // Invites someone to a tenant of their own (forge 88g): who, the kind of
-// tenant, and what the inviter changes of it.
-export default function InviteDialog({ onClose, onInvited }: { onClose: () => void; onInvited: () => void }) {
+// tenant, and what the inviter changes of it. Given who, it starts filled in.
+export default function InviteDialog({ who, onClose, onInvited }: { who?: InviteAsk; onClose: () => void; onInvited: () => void }) {
   const [options, setOptions] = useState<OptionsResponse>()
-  const [form, setForm] = useState({ email: '', name: '', note: '' })
+  const [form, setForm] = useState({ email: who?.email ?? '', name: who?.name ?? '', note: '' })
   const [named, setNamed] = useState<string>() // the tenant's name once typed
   const [presetId, setPresetId] = useState('')
   const [plan, setPlan] = useState<InvitePlan>(noPlan)
@@ -140,10 +141,15 @@ export default function InviteDialog({ onClose, onInvited }: { onClose: () => vo
       (o) => {
         setOptions(o)
         setMail(o.mail)
+        const start = o.presets.find((p) => p.id === who?.preset)
+        if (start) {
+          setPresetId(start.id)
+          setPlan(planOf(start))
+        }
       },
       (err: Error) => setError(err.message),
     )
-  }, [])
+  }, [who?.preset])
 
   const preset = useMemo(() => options?.presets.find((p) => p.id === presetId), [options, presetId])
   const tenantName = named ?? (form.name.trim() ? `${form.name.trim()}'s workspace` : '')
