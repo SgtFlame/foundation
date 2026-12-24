@@ -2460,3 +2460,8 @@ Live connections close within 10 seconds of their account being switched off or 
 ### Forge 77b-1: see a change, then apply exactly that (2026-12-24)
 
 `features/live/changes`: the live calls `change.commands`, `change.preview` and `change.apply`, over the bus's new `Plan`, `TransactIf` and `FindCommit` (`Live.md` › *Changed in forge 77b-1*). A request sent twice in two processes answers 409 `already_committed` instead of 500.
+
+
+### Forge 77b-2: taking a change back (2026-12-24)
+
+`change.list` and `change.takeBack` (`features/live/changes/takeback.go`): what an account applied in the last 30 days, and a preview of putting one of them back (`Live.md` and `Records.md` › *Changed in forge 77b-2*). Records come back through the internal `record.putBack` over `data.WalkBack`, the first way to make a deleted record again; definitions through `ops.PlanUndo`. New on the bus: `Bus.Commit` and `Bus.Since`.
