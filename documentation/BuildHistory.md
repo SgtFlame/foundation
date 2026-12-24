@@ -2492,3 +2492,5 @@ An account let into a tenant for a while to find a defect's cause, which leaves 
 ### Forge 099-038: adding a user where everyone is a member (2026-12-24)
 
 Administration › Tenants › Members says when every account is already a member, in place of an empty list and a disabled *Add*, and has *New user…*, the Users editor's dialog (now `editors/users/UserDialog.tsx`) with the tenant ticked.
+
+- **Forge 15i** (2026-12-24): the *Personal* chat mode is called *Default*, its id still `personal`; stored `chat.modes` settings are migrated to the new name (`ChatCompletion.md` › *Changed in forge 15i*).
