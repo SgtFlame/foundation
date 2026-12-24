@@ -422,3 +422,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **A client that stays signed in** (forge 77a-1, `documentation/Live.md` › *Changed in forge 77a-1*): a Go program talks to a server through `liveclient`, which renews its session, reconnects and sends a command again under its id; never refresh a session yourself, since a refresh token used twice ends it for everyone who shares it (`liveclient.Keeper`), and report `ErrUnknown` rather than sending again under a new id.
+
+
+**Preview, then apply** (forge 77b-1, `documentation/Live.md` › *Changed in forge 77b-1*): a program that changes things for a person shows them first with `change.preview` and commits with `change.apply`, never with commands of its own. So a command must decide the same way twice: make ids with `features.NewTSID` and times from the clock only, never a random number or choice, and give every command a description and arguments a model can read, since `change.commands` lists it.
