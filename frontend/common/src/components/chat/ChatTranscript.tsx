@@ -9,6 +9,7 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import type { ChatMode, Conversation } from '../../services/Conversation.ts'
 import type { ChatLevel } from './levels.ts'
 import { untitled } from './chatHistory.ts'
+import { keptWhileHidden } from '../hiddenList.ts'
 import RenameField from './RenameField.tsx'
 import RoundView, { type RoundActions } from './RoundView.tsx'
 import type { ChatRound, ChatThread, WorkspacesChange } from './useChatStream.ts'
@@ -215,7 +216,10 @@ function ConversationDivider({ thread, current, onEnd, places, onRename, onOpenC
 
 // The continuous scroll of conversations, virtualized. It follows the reply
 // while the view is at the bottom, and loads earlier conversations when
-// scrolled to the top, keeping the view where it was.
+// scrolled to the top, keeping the view where it was. A tab in the background
+// has no layout, so the view's place is kept while it is hidden and put back
+// when it shows again: the bottom, or the row that was at the top (forge
+// 099-041).
 function ChatTranscript({
   threads,
   more,
@@ -255,6 +259,8 @@ function ChatTranscript({
   const scroller = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
   const fromBottom = useRef<number | undefined>(undefined) // set while earlier conversations load
+  const place = useRef<{ key: string; into: number } | undefined>(undefined) // the row at the top of the view, and how far into it the view starts
+  const [shown, setShown] = useState(true) // false while the tab is in the background
   const zone = useViewerZone()
   const rows = rowsOf(threads, more, !!tail, zone)
   // The project does not use the React Compiler, which is what this warns about
@@ -264,6 +270,7 @@ function ChatTranscript({
     getScrollElement: () => scroller.current,
     estimateSize: () => 120,
     getItemKey: (i) => rows[i].key,
+    ...keptWhileHidden,
     overscan: 4,
   })
 
@@ -273,18 +280,41 @@ function ChatTranscript({
   // The reply's length and its tool calls' statuses: either grows the last round
   const growth = last ? `${last.reply.length}:${last.toolCalls?.map((c) => c.status).join(',') ?? ''}` : ''
 
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setShown(el.clientHeight > 0))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  // Shown again: back to the bottom, or to the row read, wherever it is now.
+  // A row that is gone (another chat was opened) leaves the bottom.
+  const wasShown = useRef(true)
+  useLayoutEffect(() => {
+    const back = shown && !wasShown.current
+    wasShown.current = shown
+    if (!back || rows.length === 0) return
+    const index = atBottom.current ? -1 : rows.findIndex((r) => r.key === place.current?.key)
+    const start = index < 0 ? undefined : virtualizer.getOffsetForIndex(index, 'start')?.[0]
+    if (start === undefined) {
+      atBottom.current = true
+      virtualizer.scrollToIndex(rows.length - 1, { align: 'end' })
+    } else virtualizer.scrollToOffset(start + (place.current?.into ?? 0))
+  }, [shown, rows, virtualizer])
+
   // Keeps the view in place when earlier conversations are prepended
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el || fromBottom.current === undefined) return
-    el.scrollTop = el.scrollHeight - fromBottom.current
+    if (el.clientHeight > 0) el.scrollTop = el.scrollHeight - fromBottom.current
     fromBottom.current = undefined
   }, [firstKey])
 
   // Follows new rounds, the streaming reply and its tool calls while at the bottom
   useEffect(() => {
-    if (atBottom.current && rows.length > 0) virtualizer.scrollToIndex(rows.length - 1, { align: 'end' })
-  }, [rows.length, growth, virtualizer])
+    if (shown && atBottom.current && rows.length > 0) virtualizer.scrollToIndex(rows.length - 1, { align: 'end' })
+  }, [rows.length, growth, shown, virtualizer])
 
   // A scroll too short to scroll loads earlier conversations itself, since
   // no scroll event would ask for them (forge 16d: a workspace's own chat
@@ -292,15 +322,18 @@ function ChatTranscript({
   const totalSize = virtualizer.getTotalSize()
   useEffect(() => {
     const el = scroller.current
-    if (!el || !more || loading || el.scrollHeight > el.clientHeight + 80) return
+    if (!el || !shown || el.clientHeight === 0 || !more || loading || el.scrollHeight > el.clientHeight + 80) return
     fromBottom.current = el.scrollHeight - el.scrollTop
     onLoadEarlier()
-  }, [more, loading, totalSize, onLoadEarlier])
+  }, [more, loading, totalSize, shown, onLoadEarlier])
 
   const onScroll = () => {
     const el = scroller.current
-    if (!el) return
+    if (!el || !shown || el.clientHeight === 0) return
     atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+    // Not the row that asks for earlier conversations: it goes once they came
+    const top = virtualizer.getVirtualItems().find((v) => v.end > el.scrollTop && rows[v.index]?.kind !== 'more')
+    place.current = top && { key: rows[top.index].key, into: el.scrollTop - top.start }
     if (el.scrollTop < 80 && more && !loading) {
       fromBottom.current = el.scrollHeight - el.scrollTop
       onLoadEarlier()
