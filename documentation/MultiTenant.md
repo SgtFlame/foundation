@@ -86,7 +86,7 @@ What was decided while building, beyond the answers to questions 2 to 5.
 - `RequireSession` guards `/workbench`, sending the browser to `/login?next=…`, and starts log forwarding once there is a session.
 - `/login` signs in, and `/setup` (or `/login` while there are no accounts) sets up. Both load the next page afresh.
 - The **account menu** at the foot of the side bar shows who is signed in. It holds the tenant switcher (which reloads the page), *Account…* and *Sign out*. In single-user mode it offers *Set up accounts…*.
-- **Editors**: Account (profile, password, tenants), and Administration › Tenants and Users, shown only to administrators (`when` sees `{ admin, tenantId }`). The Users editor also turns on full logging for one user.
+- **Editors**: Account (profile, password, tenants), and Administration › Tenants and Users, shown only to administrators (`when` sees `{ admin, tenantId }`). The Users editor also turns on full logging for one user. In Tenants, *Add a user…* offers the accounts that are not in the tenant yet; when there are none the page says so, and ***New user…*** makes an account that joins the tenant at once (forge 099-038).
 
 **Verified**: Go tests for passwords, tokens, rotation and reuse, ending a session, leaving a tenant, `TenantFor`, the interim `authz` rules, the LanceDB move and per-user log levels; a curl walkthrough of every route; and headless Chromium for setup, Tenants, Users, a second user signing in (wrong password first) and seeing no admin commands or Volumes, the Account page, and signing out.
 

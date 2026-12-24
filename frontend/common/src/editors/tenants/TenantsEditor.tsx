@@ -38,6 +38,7 @@ import { useCan } from '../../session/permissions.ts'
 import type { EditorRegistry } from '../../pages/workbench/EditorRegistry.ts'
 import { useContributions } from '../../workbench/extensions/index.ts'
 import ApplicationsTab from './ApplicationsTab.tsx'
+import UserDialog from '../users/UserDialog.tsx'
 import HelpDialog from './HelpDialog.tsx'
 import GroupsTab from './groups/GroupsTab.tsx'
 import PersonAccess from './groups/PersonAccess.tsx'
@@ -100,6 +101,7 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
   const [guesting, setGuesting] = useState(false)
   const [helping, setHelping] = useState(false)
   const [person, setPerson] = useState<Member>()
+  const [making, setMaking] = useState(false)
   const resource = `tenant:${tenant.id}`
   const mayGroups = can('tenant.manageGroups', resource)
   const changed = useQuery(mayGroups ? 'groups.list' : undefined, { tenant: tenant.id }).data
@@ -194,28 +196,55 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
           }}
         />
       )}
+      {users.length > 0 && others.length === 0 && (
+        <Typography variant="body2" color="text.secondary">
+          Everyone with an account is already a member.
+        </Typography>
+      )}
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', display: users.length ? undefined : 'none' }}>
-        <Select size="small" displayEmpty value={adding} onChange={(e) => setAdding(e.target.value)} sx={{ minWidth: 200 }} inputProps={{ 'aria-label': 'User to add' }}>
-          <MenuItem value="">
-            <em>Add a user…</em>
-          </MenuItem>
-          {others.map((u) => (
-            <MenuItem key={u.id} value={u.id}>
-              {u.displayName} ({u.username})
-            </MenuItem>
-          ))}
-        </Select>
-        <Button
-          startIcon={<AddIcon />}
-          disabled={!adding}
-          onClick={() => void run(async () => {
-            await Tenants.addMember(tenant.id, adding)
-            setAdding('')
-          })}
-        >
-          Add
-        </Button>
+        {others.length > 0 && (
+          <>
+            <Select size="small" displayEmpty value={adding} onChange={(e) => setAdding(e.target.value)} sx={{ minWidth: 200 }} inputProps={{ 'aria-label': 'User to add' }}>
+              <MenuItem value="">
+                <em>Add a user…</em>
+              </MenuItem>
+              {others.map((u) => (
+                <MenuItem key={u.id} value={u.id}>
+                  {u.displayName} ({u.username})
+                </MenuItem>
+              ))}
+            </Select>
+            <Button
+              startIcon={<AddIcon />}
+              disabled={!adding}
+              onClick={() => void run(async () => {
+                await Tenants.addMember(tenant.id, adding)
+                setAdding('')
+              })}
+            >
+              Add
+            </Button>
+          </>
+        )}
+        {can('user.create', 'app') && (
+          <Button startIcon={<PersonAddAltIcon />} onClick={() => setMaking(true)}>
+            New user…
+          </Button>
+        )}
       </Stack>
+      {making && (
+        <UserDialog
+          tenants={[tenant]}
+          tenantIds={[tenant.id]}
+          self={false}
+          onClose={() => setMaking(false)}
+          onSaved={() => {
+            setMaking(false)
+            load()
+            onChange()
+          }}
+        />
+      )}
     </Stack>
   )
 }
