@@ -1461,6 +1461,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				return err
 			}
 			wiring.StartAlerts(ctx, wiringEnv, process) // forge 72d-1
+			wiring.StartMail(ctx, wiringEnv)            // forge 23h-1
 			// forge 20c-3: the root tenant's script signing key, kept with
 			// the deployment's keys (else in the data directory)
 			var scriptStore ctl.KeyStore = natsauth.DirKeys(dataDir)

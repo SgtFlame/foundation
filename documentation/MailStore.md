@@ -12,3 +12,6 @@
 - **Fenced**: only `features/mailstore` may import JetStream for it (`db/guard`'s allow list).
 
 Not built: removing raw messages no folder uses any more (they stay in the object store), quotas, and a migration of POP3 accounts' mail into the store (forge 26c-3).
+
+## Changed in forge 23h-1
+It also keeps the mailboxes of [the mail service](MailService.md), each under the mailbox's id. `Account.Prepare` makes the usual folders once (`Defaults`), `Size` adds up what the folders hold, `Clear` removes a mailbox's mail for good, and `Store.Sweep` removes messages' text no folder holds, marking it one day and removing it the next. `mailstore/pop3store` serves one account over POP3 once somebody signed in.

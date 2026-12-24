@@ -1,0 +1,2 @@
+
+**Receiving mail** (forge 23h, `documentation/MailService.md` › *Receiving*): what faces the internet for mail is only `axiomd mail` (`features/mailfront`), which keeps nothing and may only speak on `ctl.mail.>` (`mailfront/wire`); whatever decides (an address, a password, a limit, what is stored) goes in `mailservice.Front`, never in the server. Port 25 must never reach a session that sends. A device password is shown once by the live call `mailbox.addPassword` and never passes through a tool, a page's state or a command's arguments.

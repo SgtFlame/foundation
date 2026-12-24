@@ -3,6 +3,7 @@ package mailservice
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -34,6 +35,8 @@ type Domain struct {
 	StorageMB    int    `json:"storageMB"`
 	HourlyLimit  int    `json:"hourlyLimit"`
 	Mailboxes    int    `json:"mailboxes"`
+	// Unknown is the mailbox mail for addresses nobody has goes to.
+	Unknown string `json:"unknown,omitempty"`
 }
 
 // View is what the caller may see of their tenant's mail: its domains, and
@@ -44,24 +47,31 @@ type View struct {
 	Mailboxes []Shown  `json:"mailboxes"`
 	// Mine are the caller's own, which they may connect.
 	Mine []Shown `json:"mine"`
+	// Host is the mail server's name, for a phone or a mail program.
+	Host string `json:"host,omitempty"`
 }
 
 // Look works out the caller's view.
 func Look(args features.ServiceArgs, d Deps) (View, error) {
-	v := View{Manager: MayManage(args) == nil, Domains: []Domain{}, Mailboxes: []Shown{}, Mine: []Shown{}}
+	v := View{Manager: MayManage(args) == nil, Domains: []Domain{}, Mailboxes: []Shown{}, Mine: []Shown{}, Host: d.settings(args.Context()).Host}
 	all, err := Of(args, d, args.Principal.TenantID)
 	if err != nil {
 		return v, err
 	}
 	me := strconv.FormatUint(args.Principal.UserID, 10)
 	for _, s := range all {
-		v.Domains = append(v.Domains, Domain{Domain: s.Domain, Sending: s.Sending, Receiving: s.Receiving, State: s.State, Note: s.Note,
+		unknown := ""
+		if i := slices.IndexFunc(s.Mailboxes, func(m Mailbox) bool { return m.ID == s.CatchAll }); i >= 0 {
+			unknown = s.Mailboxes[i].Address
+		}
+		v.Domains = append(v.Domains, Domain{Unknown: unknown, Domain: s.Domain, Sending: s.Sending, Receiving: s.Receiving, State: s.State, Note: s.Note,
 			MailboxLimit: s.MailboxLimit, StorageMB: s.StorageMB, HourlyLimit: s.HourlyLimit, Mailboxes: len(s.Mailboxes)})
 		for _, m := range s.Mailboxes {
 			x := stateOf(s, m)
 			if u, err := strconv.ParseUint(m.Person, 10, 64); err == nil && d.Person != nil {
 				x.PersonName = d.Person(args.Context(), u)
 			}
+			x.Passwords = d.PasswordsOf(args.Context(), s, m.ID)
 			mine := args.Principal.Kind == features.PrincipalUser && m.Person == me
 			if mine {
 				v.Mine = append(v.Mine, x)
@@ -83,7 +93,7 @@ func (f rootFeed) Args() features.ServiceArgs { return root(f.Feed.Args()) }
 func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: Query, Source: source}, Title: "Mail on Axiom's servers",
-		Description: "The caller's tenant's mail on Axiom's own servers: {manager (whether they may make mailboxes), domains: [{domain, sending, receiving, state (new, preparing, ready, problem, off), note, mailboxLimit, storageMB, hourlyLimit, mailboxes}], mailboxes: [{id, address, aliases, name, person (a user's id, absent for a shared one), personName, on, madeAt, domain, state (ready, waiting, off, problem), note}], mine}. mailboxes are all for a mail administrator and the caller's own for others; mine are the caller's own. No domains when a super administrator turned it on for none.",
+		Description: "The caller's tenant's mail on Axiom's own servers: {manager (whether they may make mailboxes), domains: [{domain, sending, receiving, state (new, preparing, ready, problem, off), note, mailboxLimit, storageMB, hourlyLimit, mailboxes, unknown (the mailbox that gets mail for addresses nobody has)}], mailboxes: [{id, address, aliases, name, person (a user's id, absent for a shared one), personName, on, madeAt, domain, state (ready, waiting, off, problem), note, passwords: [{id, name, createdAt, usedAt}] (its device passwords, never what they are)}], mine, host (the mail server for phones and mail programs)}. mailboxes are all for a mail administrator and the caller's own for others; mine are the caller's own. No domains when a super administrator turned it on for none.",
 		Params:      json.RawMessage(`{"type":"object","properties":{}}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{}`)},
 		Run: func(f live.Feed) error {

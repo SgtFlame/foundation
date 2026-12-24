@@ -3,6 +3,7 @@ package wiring
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -12,13 +13,18 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	"github.com/SgtFlame/foundation/backend/features/connectors/connections"
+	"github.com/SgtFlame/foundation/backend/features/controlplane"
 	"github.com/SgtFlame/foundation/backend/features/domains"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/identity"
+	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/mailfront/wire"
 	"github.com/SgtFlame/foundation/backend/features/mailhosting"
 	mailazure "github.com/SgtFlame/foundation/backend/features/mailhosting/azure"
 	"github.com/SgtFlame/foundation/backend/features/mailhosting/hosttest"
 	"github.com/SgtFlame/foundation/backend/features/mailservice"
+	"github.com/SgtFlame/foundation/backend/features/mailstore"
+	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -78,6 +84,16 @@ func (e *Env) MailService() mailservice.Deps {
 			return e.JetStreamFor(ctx, foundation.RootTenantID)
 		}
 	}
+	d.Store, d.IMAP, d.Submit = e.MailStore(), e.MailIMAP, e.MailSubmit
+	d.Drilled = func(ctx context.Context) bool {
+		// A restore drill that passed, of any host (forge 23d-7d)
+		args := foundation.ServiceArgs{Ctx: ctx, Principal: foundation.ServicePrincipal(foundation.RootTenantID)}
+		res, err := data.Find(args, e.RecordDeps(), data.Query{Entity: controlplane.EntityBackupSettings, Limit: 100})
+		return err == nil && slices.ContainsFunc(res.Records, func(r data.Record) bool {
+			at := string(r["drilledAt"])
+			return at != "" && at != "null" && at != `""`
+		})
+	}
 	if e.Identity == nil {
 		return d
 	}
@@ -97,6 +113,46 @@ func (e *Env) MailService() mailservice.Deps {
 		d.TenantsChanged = GrantChanges(nc)
 	}
 	return d
+}
+
+// MailStore is where mailboxes are kept, nil before the server has
+// JetStream.
+func (e *Env) MailStore() *mailstore.Store {
+	if e == nil || e.JetStreamFor == nil {
+		return nil
+	}
+	e.mailOnce.Do(func() {
+		e.mailStore = mailstore.New(e.JetStreamFor)
+		e.mailFront = &mailservice.Front{Deps: e.MailService}
+	})
+	return e.mailStore
+}
+
+// MailFront answers the mail server that faces the internet, nil before
+// the server has JetStream.
+func (e *Env) MailFront() *mailservice.Front {
+	if e.MailStore() == nil {
+		return nil
+	}
+	return e.mailFront
+}
+
+// StartMail has this process answer the mail server (forge 23h) over the
+// control account, once a restored server's work is released: until then it
+// is told to try again.
+func StartMail(ctx context.Context, env *Env) {
+	f := env.MailFront()
+	if f == nil || env.Control == nil {
+		return
+	}
+	go func() {
+		if !env.Work.Wait(ctx) {
+			return
+		}
+		if err := wire.Serve(ctx, env.Control.Conn(), f); err != nil && ctx.Err() == nil {
+			logging.In("mail").Error(ctx, err, "the mail server is not answered by this process")
+		}
+	}()
 }
 
 // MailRelay is the deployment's own mail connection (identity.mail) with

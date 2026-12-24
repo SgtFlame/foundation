@@ -30,6 +30,7 @@ package wiring
 
 import (
 	"context"
+	"net"
 	"os"
 	"slices"
 	"strings"
@@ -54,6 +55,9 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
 	"github.com/SgtFlame/foundation/backend/features/logging"
 	"github.com/SgtFlame/foundation/backend/features/logs/services/logsservice"
+	"github.com/SgtFlame/foundation/backend/features/mailfront/wire"
+	"github.com/SgtFlame/foundation/backend/features/mailservice"
+	"github.com/SgtFlame/foundation/backend/features/mailstore"
 	"github.com/SgtFlame/foundation/backend/features/monitoring/figures"
 	recordsdata "github.com/SgtFlame/foundation/backend/features/records/data"
 	recordsfiles "github.com/SgtFlame/foundation/backend/features/records/files"
@@ -175,6 +179,14 @@ type Env struct {
 	// with (forge 23g-2: opening a forwarded port), filled once its parts
 	// are made.
 	Infra *infra.Deps
+	// MailIMAP is a session with a mailbox on Axiom's servers that needs no
+	// password, and MailSubmit sends what its person's mail program handed
+	// over (forge 23h), both of Forge's mail types; nil where there are none.
+	MailIMAP   func(ctx context.Context, tenant uint64, account string) (net.Conn, error)
+	MailSubmit func(ctx context.Context, tenant uint64, mailbox string, e wire.Envelope, raw []byte) error
+	mailFront  *mailservice.Front
+	mailStore  *mailstore.Store
+	mailOnce   sync.Once
 	// Figures reads the store of figures (forge 72c-1), set where the
 	// process knows one.
 	Figures *figures.Store

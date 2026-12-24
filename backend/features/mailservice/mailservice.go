@@ -16,7 +16,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/samber/oops"
+	"maps"
+	"net"
 	"net/http"
 	"slices"
 	"strconv"
@@ -31,9 +32,12 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/logging"
+	"github.com/SgtFlame/foundation/backend/features/mailfront/wire"
 	"github.com/SgtFlame/foundation/backend/features/mailhosting"
+	"github.com/SgtFlame/foundation/backend/features/mailstore"
 	"github.com/SgtFlame/foundation/backend/features/records/data"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/samber/oops"
 )
 
 var log = logging.In("mail").Tags("service")
@@ -101,7 +105,13 @@ type Service struct {
 	CheckedAt    *time.Time          `json:"checkedAt"`
 	NextAt       *time.Time          `json:"nextAt"`
 	CountedOn    string              `json:"countedOn"`
-	CreatedAt    time.Time           `json:"_createdAt"`
+	// CatchAll is the mailbox (its id) that gets mail for addresses that do
+	// not exist; empty when it is refused.
+	CatchAll string `json:"catchAll"`
+	// Passwords are the mailboxes' device passwords, by mailbox id: only
+	// their hashes, and not shown with the service.
+	Passwords map[string][]Password `json:"passwords,omitempty"`
+	CreatedAt time.Time             `json:"_createdAt"`
 }
 
 // Defaults and limits of the deployment, the mail.service section.
@@ -116,6 +126,11 @@ type Settings struct {
 	Mailboxes    int `json:"mailboxes"`
 	StorageMB    int `json:"storageMB"`
 	TenantHourly int `json:"tenantHourly"`
+	// Host is the mail server's name, such as mail.example.com: every
+	// domain's MX record and everybody's phone names it. Address is its
+	// IPv4 address. Without Host no mail is received.
+	Host    string `json:"host"`
+	Address string `json:"address"`
 }
 
 // DefaultSettings are a new Azure subscription's limits.
@@ -145,6 +160,16 @@ type Deps struct {
 	OwnDomain func(ctx context.Context) string
 	// JetStream keeps the shares of the hour.
 	JetStream func(ctx context.Context) (jetstream.JetStream, error)
+	// Drilled says whether bringing a backup back was ever tried and worked:
+	// mail cannot be made again, so none is received before.
+	Drilled func(ctx context.Context) bool
+	// Submit sends a message a person's mail program handed over, from a
+	// mailbox of a tenant, as that mailbox may (nil: none is taken).
+	Submit func(ctx context.Context, tenant uint64, mailbox string, e wire.Envelope, raw []byte) error
+	// Store keeps the mailboxes, and IMAP is a session with one of them
+	// that needs no password (Forge's imapstore).
+	Store *mailstore.Store
+	IMAP  func(ctx context.Context, tenant uint64, account string) (net.Conn, error)
 	// Count writes a usage record: op, how much, as the tenant's.
 	Count func(args features.ServiceArgs, op string, quantity int64)
 	Now   func() time.Time
@@ -314,13 +339,24 @@ func clean(s string) string { return strings.TrimSuffix(strings.ToLower(strings.
 // what there is.
 type Limits struct {
 	Sending     *bool `json:"sending,omitempty"`
+	Receiving   *bool `json:"receiving,omitempty"`
 	Mailboxes   *int  `json:"mailboxes,omitempty"`
 	StorageMB   *int  `json:"storageMB,omitempty"`
 	HourlyLimit *int  `json:"hourlyLimit,omitempty"`
+	// Force turns receiving on though no backup was ever brought back.
+	Force bool `json:"force,omitempty"`
 }
 
-func (l Limits) values() (map[string]any, error) {
+func (d Deps) values(ctx context.Context, l Limits) (map[string]any, error) {
 	out := map[string]any{}
+	if l.Receiving != nil {
+		if *l.Receiving {
+			if err := d.mayReceive(ctx, l.Force); err != nil {
+				return nil, err
+			}
+		}
+		out["receiving"] = *l.Receiving
+	}
 	if l.Sending != nil {
 		out["sending"] = *l.Sending
 	}
@@ -358,7 +394,7 @@ func Enable(args features.ServiceArgs, d Deps, domain string, tenant uint64, l L
 	if name == "" || tenant == features.GlobalTenantID {
 		return Service{}, refuse("tenant_not_found", "there is no tenant %d", tenant)
 	}
-	values, err := l.values()
+	values, err := d.values(args.Context(), l)
 	if err != nil {
 		return Service{}, err
 	}
@@ -420,7 +456,7 @@ func Change(args features.ServiceArgs, d Deps, domain string, l Limits) (Service
 	if err != nil {
 		return cur, err
 	}
-	values, err := l.values()
+	values, err := d.values(args.Context(), l)
 	if err != nil {
 		return cur, err
 	}
@@ -467,6 +503,9 @@ func Remove(args features.ServiceArgs, d Deps, domain string) error {
 		if _, err := domains.SetNeeds(root(args), d.Domains, cur.Domain, By, nil); err != nil {
 			return err
 		}
+	}
+	if _, err := domains.SetNeeds(root(args), d.Domains, cur.Domain, ByReceiving, nil); err != nil {
+		return err
 	}
 	res := d.command(args, "record.delete", cur.ID, map[string]any{"expect": cur.Seq})
 	if res.Common.Code >= 300 && !problemOf(res, "record_not_found") {
@@ -657,7 +696,8 @@ func ChangeMailbox(args features.ServiceArgs, d Deps, address string, e Edit) (S
 }
 
 // RemoveMailbox removes a mailbox: its addresses send no more and are free
-// for others.
+// for others, its passwords open nothing, and its mail is removed after
+// keepRemoved.
 func RemoveMailbox(args features.ServiceArgs, d Deps, address string) (Service, error) {
 	if err := MayManage(args); err != nil {
 		return Service{}, err
@@ -671,7 +711,20 @@ func RemoveMailbox(args features.ServiceArgs, d Deps, address string) (Service, 
 		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"mailboxes": slices.Delete(slices.Clone(cur.Mailboxes), i, i+1)}, nil
+		m := cur.Mailboxes[i]
+		if err := d.noteRemoved(args.Context(), cur, m); err != nil {
+			return nil, err
+		}
+		set := map[string]any{"mailboxes": slices.Delete(slices.Clone(cur.Mailboxes), i, i+1)}
+		if len(cur.Passwords[m.ID]) > 0 {
+			left := maps.Clone(cur.Passwords)
+			delete(left, m.ID)
+			set["passwords"] = left
+		}
+		if cur.CatchAll == m.ID {
+			set["catchAll"] = ""
+		}
+		return set, nil
 	})
 }
 
@@ -746,6 +799,8 @@ type Shown struct {
 	Note  string `json:"note,omitempty"`
 	// PersonName is how the person it is for is named.
 	PersonName string `json:"personName,omitempty"`
+	// Passwords are its device passwords, never what they are.
+	Passwords []Password `json:"passwords,omitempty"`
 }
 
 func stateOf(s Service, m Mailbox) Shown {
@@ -764,6 +819,8 @@ func stateOf(s Service, m Mailbox) Shown {
 	switch {
 	case !m.On:
 		out.State, out.Note = Off, "Turned off."
+	case !s.Sending && s.Receiving:
+		out.Note = "It receives; sending from " + s.Domain + " is turned off."
 	case !s.Sending:
 		out.State, out.Note = Off, "Sending from "+s.Domain+" is turned off."
 	case len(missing) > 0 && why != "":
