@@ -69,7 +69,7 @@ pool's inboundPorts).`,
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), wait+5*time.Minute)
 			defer cancel()
-			lc, err := signedIn(ctx, server, username)
+			lc, err := SignedIn(ctx, server, username)
 			if err != nil {
 				return err
 			}
