@@ -18,6 +18,9 @@ type selectConfig struct {
 	// NoAsking leaves out the tools that ask first (writes), for a run
 	// that cannot ask.
 	NoAsking bool `json:"noAsking"`
+	// Always, when set, are the tools always sent to the model; it finds
+	// the other selected ones with tools.find (forge 15k).
+	Always []string `json:"always"`
 }
 
 // describeConfig is a Describe tool node's config.
@@ -71,13 +74,14 @@ func contributeToolSets(reg *extensions.Registry, deps func() Deps) {
 	node(310, cognition.NodeType{
 		Descriptor:  extensions.Descriptor{ID: SelectID},
 		Title:       "Tools",
-		Description: "Selects tools into a tool set by name or prefix (forge.): from the set joined to From, else from the server's tools the Tools settings leave on and, in a chat round, the browser's. Enabled false gives an empty set.",
+		Description: "Selects tools into a tool set by name or prefix (forge.): from the set joined to From, else from the server's tools the Tools settings leave on and, in a chat round, the browser's. Enabled false gives an empty set. With Always sent, only those go to the model with every step, and it finds the other selected tools with tools.find when it needs one: use it whenever the selection is large, since each tool's schema is input the model is billed for.",
 		Example:     "Tools including forge., workbench. and chat., with Enabled from the conversation's tools setting, into Stream reply",
-		Examples:    []json.RawMessage{json.RawMessage(`{"type":"tools.select","config":{"include":["kb.","chronicle."],"exclude":["kb.edit"]}}`)},
+		Examples:    []json.RawMessage{json.RawMessage(`{"type":"tools.select","config":{"include":["kb.","chronicle."],"exclude":["kb.edit"]}}`), json.RawMessage(`{"type":"tools.select","config":{"always":["kb.","time.now"]}}`)},
 		Tags:        []string{"tools", "function calling"},
 		Config: json.RawMessage(`{"type":"object","properties":{
 			"include":{"type":"array","title":"Include","items":{"type":"string"},"description":"Tool names, or prefixes ending in a dot (forge.); empty takes every tool"},
 			"exclude":{"type":"array","title":"Exclude","items":{"type":"string"},"description":"Tool names or prefixes left out"},
+			"always":{"type":"array","title":"Always sent","items":{"type":"string"},"description":"Tool names or prefixes sent to the model with every step; it finds the other selected tools with tools.find. Empty sends every selected tool"},
 			"noAsking":{"type":"boolean","title":"Leave out writes","description":"Leave out the tools that ask the user first, for a run that cannot ask"}}}`),
 		Pins: cognition.Pins{
 			In: []cognition.Pin{
@@ -128,6 +132,9 @@ func contributeToolSets(reg *extensions.Registry, deps func() Deps) {
 				case tools.Matches(s.Name, c.Exclude):
 				case c.NoAsking && (s.Asks != nil && *s.Asks || s.Asks == nil && s.Effect.Asks()):
 				default:
+					if len(c.Always) > 0 {
+						s.Deferred = !tools.Matches(s.Name, c.Always)
+					}
 					out = append(out, s)
 				}
 			}

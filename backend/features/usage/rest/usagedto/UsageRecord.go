@@ -31,6 +31,14 @@ type UsageRecord struct {
 	Captured       bool      `json:"captured,omitempty"` // POST /usage/capture has its text, until it expires
 	Classes        string    `json:"classes,omitempty"`  // the data classes the call held, comma separated
 	Fallback       string    `json:"fallback,omitempty"` // the model the policy moved the call from
+	RunID          uint64    `json:"runId,string,omitempty"`
+	NodeID         string    `json:"nodeId,omitempty"`
+	// What the input was made of, in bytes (forge 15l)
+	SystemBytes  int `json:"systemBytes,omitempty"`
+	MessageBytes int `json:"messageBytes,omitempty"`
+	ResultBytes  int `json:"resultBytes,omitempty"`
+	ToolBytes    int `json:"toolBytes,omitempty"`
+	ToolCount    int `json:"toolCount,omitempty"`
 }
 
 func UsageRecordFrom(r usage.Record) UsageRecord {
@@ -40,5 +48,7 @@ func UsageRecordFrom(r usage.Record) UsageRecord {
 		InputTokens: r.InputTokens, CachedTokens: r.CachedTokens, OutputTokens: r.OutputTokens, ThinkingTokens: r.ThinkingTokens,
 		EmbedTokens: r.EmbedTokens, Estimated: r.Estimated, CostMicros: r.CostMicros, Currency: r.Currency,
 		LatencyMs: r.LatencyMs, Status: r.Status, Captured: r.Captured, Classes: r.Classes, Fallback: r.Fallback,
+		RunID: r.RunID, NodeID: r.NodeID,
+		SystemBytes: r.SystemBytes, MessageBytes: r.MessageBytes, ResultBytes: r.ResultBytes, ToolBytes: r.ToolBytes, ToolCount: r.ToolCount,
 	}
 }

@@ -3,7 +3,9 @@
 // send as a live call
 
 import { live } from '../live/LiveConnection.ts'
+import type { Run, Step } from './Cognition.ts'
 import { http, type ResponseStatus, ServiceError } from './http/client.ts'
+import type { CaptureResponse, UsageRecord } from './Usage.ts'
 
 export { ServiceError } from './http/client.ts'
 
@@ -96,6 +98,27 @@ export interface Round {
   toolCalls?: ToolCall[] // in the order the model made them
   followed?: Followed[] // what the round followers did, as the reply streamed (not stored)
   retry?: Retry // the last busy provider's retry, as the reply streamed (not stored)
+}
+
+export interface DebugRoundRequest {
+  roundId: string
+}
+
+// One call to a model a round made, with its text while Debug capture
+// keeps it
+export interface ModelCall extends UsageRecord {
+  capture?: CaptureResponse
+}
+
+// One of a round's runs with its steps
+export interface DebugRun extends Run {
+  trace?: Step[]
+}
+
+export interface DebugRoundResponse extends ResponseStatus {
+  round?: Round // with its tool calls
+  calls?: ModelCall[] // oldest first
+  runs?: DebugRun[] // oldest first
 }
 
 // What the pre-mode decided for a round (forge 15f)
@@ -316,6 +339,13 @@ export const Conversations = {
 
   async rounds(request: RoundsRequest): Promise<RoundsResponse> {
     const response = await http.post<RoundsResponse>('/conversation/rounds', request)
+    return response.data
+  },
+
+  // Everything one of the caller's rounds did (forge 15l); needs
+  // conversation.debug on the tenant
+  async debugRound(request: DebugRoundRequest): Promise<DebugRoundResponse> {
+    const response = await http.post<DebugRoundResponse>('/conversation/round/debug', request)
     return response.data
   },
 

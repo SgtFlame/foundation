@@ -21,6 +21,8 @@ import { openWorkbenchLink, parseWorkbenchLink } from '../../workbench/links.ts'
 import { useContributions } from '../../workbench/extensions/index.ts'
 import { editors, type EditorProps } from '../../workbench/points.ts'
 import type { ChatObject } from './ChatObject.ts'
+import { RoundObject } from '../round/RoundObject.ts'
+import { useCan } from '../../session/permissions.ts'
 import { PendingActivity } from '../../activity/ActivityLines.tsx'
 import ActivityIndicator from '../../activity/ActivityIndicator.tsx'
 import { chatClientTools, chatCommands, type ChatCommandContext, type ChatCommandContribution } from './points.ts'
@@ -41,6 +43,7 @@ interface ChronicleChanges {
 function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
   // Only the tab's workspace's conversations (forge 16d)
   const ws = useWorkspace()
+  const can = useCan()
   const workspaceId = ws.current?.id
   const chat = useChatStream(workspaceId, ws.loaded)
   const places = useMemo(
@@ -237,6 +240,7 @@ function ChatEditor({ tabId, registry }: EditorProps<ChatObject>) {
         onFeedback={(round, feedback) => void chat.setFeedback(round, feedback)}
         onAnswerTool={chat.answerTool}
         onUndoSwitch={chat.pending ? undefined : undoSwitch}
+        onDebug={can('conversation.debug') ? (round) => registry.edit(new RoundObject(round.id)) : undefined}
         clientTools={clientTools}
         onOpenLink={(href) => {
           if (!parseWorkbenchLink(href)) return false

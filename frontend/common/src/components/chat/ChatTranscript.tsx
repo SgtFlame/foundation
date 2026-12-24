@@ -169,6 +169,7 @@ function ChatTranscript({
   onUndoSwitch,
   clientTools,
   onOpenLink,
+  onDebug,
   tail,
   places,
 }: RoundActions & {
@@ -270,7 +271,7 @@ function ChatTranscript({
                 {row.kind === 'divider' && <ConversationDivider thread={row.thread} current={row.current} onEnd={onNewConversation} places={places} />}
                 {row.kind === 'tail' && tail}
                 {row.kind === 'day' && <Box sx={{ px: 2 }}><DayDivider value={row.time} /></Box>}
-                {row.kind === 'round' && <RoundView round={row.round} levels={levels} modes={modes} switched={row.switched} onOpenSegment={onOpenSegment} onFeedback={onFeedback} onAnswerTool={onAnswerTool} onUndoSwitch={onUndoSwitch} clientTools={clientTools} onOpenLink={onOpenLink} />}
+                {row.kind === 'round' && <RoundView round={row.round} levels={levels} modes={modes} switched={row.switched} onOpenSegment={onOpenSegment} onFeedback={onFeedback} onAnswerTool={onAnswerTool} onUndoSwitch={onUndoSwitch} clientTools={clientTools} onOpenLink={onOpenLink} onDebug={onDebug} />}
               </Box>
             )
           })}
