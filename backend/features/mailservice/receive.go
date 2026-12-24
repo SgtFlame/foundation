@@ -44,7 +44,7 @@ func (d Deps) mayReceive(ctx context.Context, force bool) error {
 		return refuse("no_mail_server", "this Axiom has no mail server that receives yet: set one up first (scripts/mail-server.sh), which fills in Settings > System > Mail > Mail servers")
 	}
 	if !force && (d.Drilled == nil || !d.Drilled(ctx)) {
-		return refuse("no_restore_tried", "no backup was brought back yet, and mail that is lost cannot be made again: run a restore drill first, or say force")
+		return refuse("no_restore_tried", "no backup was brought back yet, and mail that is lost cannot be made again: run a restore drill first, or say that it may go on without one")
 	}
 	return nil
 }

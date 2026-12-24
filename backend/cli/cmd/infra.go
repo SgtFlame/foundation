@@ -22,5 +22,6 @@ func init() {
 	infraCmd.AddCommand(infracli.RunCommand("run"))
 	infraCmd.AddCommand(infracli.ContactsCommand("contacts"))      // forge 72d-2
 	infraCmd.AddCommand(infracli.MailSenderCommand("mail-sender")) // forge 23k-1
+	infraCmd.AddCommand(infracli.MailServerCommand("mail-server")) // forge 23h-5
 	rootCmd.AddCommand(infraCmd)
 }

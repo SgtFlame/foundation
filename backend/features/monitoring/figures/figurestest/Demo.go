@@ -211,7 +211,7 @@ func (d *Demo) At(t time.Time) []byte {
 		name        string
 		cpu, memory float64
 		unit        string
-	}{{"axiom", 0.55, 2.1, "axiom-serve"}, {"nats", 0.2, 0.62, "nats-server"}, {"postgres", 0.17, 1.35, "postgresql@16-main"}, {"monitor", 0.06, 0.58, ""}, {"vault", 0.02, 0.21, "vault"}} {
+	}{{"axiom", 0.55, 2.1, "axiom-serve"}, {"nats", 0.2, 0.62, "nats-server"}, {"postgres", 0.17, 1.35, "postgresql@16-main"}, {"monitor", 0.06, 0.58, ""}, {"vault", 0.02, 0.21, "vault"}, {"mail", 0.01, 0.06, "axiomd-mail"}} {
 		if silent(c.name) {
 			continue
 		}
@@ -441,14 +441,14 @@ func (d *Demo) At(t time.Time) []byte {
 // Parts are what Broken may name.
 func Parts() []string {
 	out := []string{"behind"}
-	for _, p := range []string{"axiom", "monitor", "nats", "postgres", "vault", "web"} {
+	for _, p := range []string{"axiom", "mail", "monitor", "nats", "postgres", "vault", "web"} {
 		out = append(out, p, "silent:"+p)
 	}
 	slices.Sort(out)
 	return out
 }
 
-var unitMemory = map[string]float64{"axiom-serve": 1.6e9, "nats-server": 4.2e8, "postgresql@16-main": 9e8, "vault": 1.4e8, "victoria-metrics": 2.6e8, "victoria-logs": 2.2e8, "axiomd-gate": 3.1e7, "nginx": 4e7}
+var unitMemory = map[string]float64{"axiom-serve": 1.6e9, "nats-server": 4.2e8, "postgresql@16-main": 9e8, "vault": 1.4e8, "victoria-metrics": 2.6e8, "victoria-logs": 2.2e8, "axiomd-gate": 3.1e7, "axiomd-mail": 2.8e7, "nginx": 4e7}
 
 var routes = []struct {
 	name             string

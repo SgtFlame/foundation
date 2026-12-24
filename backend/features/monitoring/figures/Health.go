@@ -215,6 +215,11 @@ var services = []service{
 		detail: `sum(` + heard(`axiom_store_size_bytes`) + `)`, detailUnit: Bytes, detailWord: "stored",
 	},
 	{
+		id: "mail", title: "Mail server", icon: "mail", group: "bottom", page: "/machines",
+		beat: heard(`axiom_up{unit="axiomd-mail"}`), up: `min(` + heard(`axiom_up{unit="axiomd-mail"}`) + `)`,
+		detail: `max(` + heard(`axiom_unit_uptime_seconds{unit="axiomd-mail"}`) + `)`, detailUnit: Seconds, detailWord: "since it started",
+	},
+	{
 		id: "machines", title: "Machines", icon: "dns", group: "bottom", page: "/machines",
 		beat: `max(` + heard(`axiom_machine_uptime_seconds`) + `) by (machine)`,
 		rules: []rule{

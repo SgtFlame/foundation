@@ -58,7 +58,7 @@ What is sent is counted as usage of the tenant's with no price (feature `mail`):
 ## Receiving
 Built in forge 23h-1. A super administrator turns it on per domain (`mailService.change {receiving: true}`), which is refused until
 
-1. the deployment has a mail server: its public name and address are `host` and `address` in the `mail.service` section;
+1. the deployment has a mail server: its public name and address are `host` and `address` in the `mail.service` section (`cli infra mail-server`, forge 23h-5);
 2. a backup was brought back once and worked (`infraBackupSettings.drilledAt`), since mail that is lost cannot be made again. `force: true` skips this one.
 
 The next checks then give the domain its MX record (`domains.SetNeeds`, as `mail-in`; the mail server's own address record as `mail-host`). Every domain's MX names the **one** host, so there is one certificate and one name to type into a phone. Turned off, the MX record goes and sending stays.
@@ -84,10 +84,12 @@ A session is a stream of bytes over NATS, each piece answered once it was taken 
 - SPF, DKIM and DMARC. A message its domain's DMARC policy of `quarantine` or `reject` disowns goes to *Junk* with the reason in `X-Axiom-Junk`; so does one with no readable author or two, one whose domain has no policy but whose SPF forbids the server, and one from an address on the DNS blocklist when one is named (`--blocklist`). Nothing is refused for these, since forwarded mail often fails them. What cannot be looked up now counts for nothing either way.
 - Limits: 25 MB and 100 people a message; 1,000 connections, 30 from one address, 500 messages an hour from one; 10 addresses that are not here end a connection's guessing; 5 minutes of silence end it; 50 servers passed is a loop.
 
-Behind the port forwarder it reads whom a connection is for from the PROXY header (`--proxy-from`), which those addresses must send. Its certificate is read again when the file changes.
+Behind the port forwarder it reads whom a connection is for from the PROXY header (`--proxy-from`), which those addresses must send. Its certificate is read again when the file changes. Forge's deploy makes its container (`forge/documentation/Deployment.md` › *Receiving mail*); *Monitoring* lists it as *Mail server* when there is one.
 
 ## Phones and mail programs
 A **device password** opens one mailbox for reading and sending. Axiom makes it (120 random bits), shows it once and keeps only its SHA-256. `mailbox.addPassword` is a live call and never a tool, so no model sees one. A personal mailbox's are made by its person alone, a shared one's by the mail administrators; either may remove them, which signs the device out within 15 seconds, as turning the mailbox off does.
+
+A page shows them with the `mail.devices` component (forge 23h-4), bound to a mailbox of the `mail.service` query. It asks for the password itself, with `live.call` and its `secret` set, whose answer DevTools' Live tab does not record, and shows it once beside the server names and ports to type.
 
 - **Lockouts**: 10 wrong passwords for a mailbox from one address, or 50 from an address, lock it out for 15 minutes; counted in JetStream, so a restart forgets none.
 - **IMAP** is Axiom's own IMAP server (Forge's `imapstore`), **POP3** `mailstore/pop3store`: the INBOX as it was at sign-in, a deletion moving to *Trash* on `QUIT`.

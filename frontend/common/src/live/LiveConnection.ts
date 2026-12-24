@@ -154,6 +154,7 @@ export class LiveConnection {
   private readonly commands = new Map<string, PendingCommand>() // in the order sent
   private readonly subs = new Map<string, Subscription>()
   private readonly calls = new Map<string, Call>()
+  private secretCalls = new Set<string>()
   private readonly presence = new Map<string, unknown>()
   // by presenceKey (the tenant and the object)
   // holdPresence's holders: presenceKey → holder → its state
@@ -327,9 +328,12 @@ export class LiveConnection {
 
   // Runs a call, giving each event to onEvent, until it ends; aborting
   // cancels it. A connection lost mid-call fails it with status 0. tenant
-  // names the tenant it runs in (a guest's, forge 68g-2).
-  call(call: string, args: unknown, onEvent: (event: string, data: unknown) => void, signal?: AbortSignal, tenant?: string): Promise<void> {
+  // names the tenant it runs in (a guest's, forge 68g-2). secret is for a
+  // call that answers with one (a mailbox's device password, forge 23h-4):
+  // DevTools' Live tab records that it answered, never what.
+  call(call: string, args: unknown, onEvent: (event: string, data: unknown) => void, signal?: AbortSignal, tenant?: string, secret = false): Promise<void> {
     const id = newId('k')
+    if (secret) this.secretCalls.add(id)
     return new Promise<void>((resolve, reject) => {
       if (signal?.aborted) {
         reject(new DOMException('aborted', 'AbortError'))
@@ -491,7 +495,7 @@ export class LiveConnection {
     } catch {
       return
     }
-    recordFrame('in', frame.type, text)
+    recordFrame('in', frame.type, this.secretCalls.has(String(frame.id)) ? JSON.stringify({ type: frame.type, id: frame.id, data: '•••' }) : text)
     switch (frame.type) {
       case 'pong':
         this.lastPong = Date.now()
@@ -545,6 +549,7 @@ export class LiveConnection {
         const c = this.calls.get(String(frame.id))
         if (!c) return
         this.calls.delete(String(frame.id))
+        this.secretCalls.delete(String(frame.id))
         const code = Number(frame.code)
         if (code >= 300) c.reject(new ServiceError(code, String(frame.message ?? ''), frame.errorCode as string | undefined))
         else c.resolve()
