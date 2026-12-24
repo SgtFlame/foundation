@@ -1,6 +1,8 @@
 package tenantdto
 
 import (
+	"time"
+
 	"github.com/SgtFlame/foundation/backend/features/identity/rest/identitydto"
 	"github.com/SgtFlame/foundation/backend/features/identity/services/tenantservice"
 	"github.com/SgtFlame/foundation/backend/features/rest"
@@ -49,6 +51,9 @@ type MemberUser struct {
 	Roles []string `json:"roles"`
 	// Guest tells that they are a guest of the tenant (forge 26j-4a).
 	Guest bool `json:"guest,omitempty"`
+	// HelpingUntil is set for an account that helps the tenant for a while
+	// rather than being a member (forge 77b-4).
+	HelpingUntil *time.Time `json:"helpingUntil,omitempty"`
 }
 
 type MembersResponse struct {
@@ -60,6 +65,9 @@ func MembersResponseFrom(resp tenantservice.MembersResponse) MembersResponse {
 	out := MembersResponse{Status: rest.StatusFrom(resp.Common), Users: make([]MemberUser, len(resp.Users))}
 	for i, u := range resp.Users {
 		out.Users[i] = MemberUser{User: identitydto.UserFrom(u), Roles: resp.Roles[u.ID], Guest: resp.Guests[u.ID]}
+		if until, ok := resp.Until[u.ID]; ok {
+			out.Users[i].HelpingUntil = &until
+		}
 		if out.Users[i].Roles == nil {
 			out.Users[i].Roles = []string{}
 		}

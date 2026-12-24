@@ -2,6 +2,7 @@ package impl
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
@@ -43,5 +44,13 @@ func (s *service) Members(args tenantservice.MembersArgs) tenantservice.MembersR
 	for _, id := range guestIDs {
 		guests[id] = true
 	}
-	return tenantservice.MembersResponse{Common: features.OK(), Users: users, Roles: roles, Guests: guests}
+	helps, err := s.helps(args.ServiceArgs, args.TenantID)
+	if err != nil {
+		return tenantservice.MembersResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
+	}
+	until := map[uint64]time.Time{}
+	for _, h := range helps {
+		until[h.UserID] = h.Until
+	}
+	return tenantservice.MembersResponse{Common: features.OK(), Users: users, Roles: roles, Guests: guests, Until: until}
 }

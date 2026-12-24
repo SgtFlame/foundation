@@ -24,6 +24,7 @@ type GrantArgs struct {
 	Resource  string
 	By        uint64
 	ExpiresAt *time.Time
+	Helping   bool // the grantee helps the tenant and is not a member (forge 77b-4)
 }
 
 // Grant gives a role on a resource, inside tx (nil: the policy's database;
@@ -65,7 +66,7 @@ func (pol *Policy) Grant(ctx context.Context, tx *gorm.DB, args GrantArgs) (Role
 	if len(existing) > 0 {
 		return existing[0], nil
 	}
-	g := RoleGrant{UserID: user, AgentID: args.AgentID, RoleID: args.RoleID, Resource: resource, GrantedBy: args.By, ExpiresAt: args.ExpiresAt}
+	g := RoleGrant{UserID: user, AgentID: args.AgentID, RoleID: args.RoleID, Resource: resource, GrantedBy: args.By, ExpiresAt: args.ExpiresAt, Helping: args.Helping}
 	if err := tx.Create(&g).Error; err != nil {
 		return RoleGrant{}, err
 	}

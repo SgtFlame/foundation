@@ -1,6 +1,9 @@
 package tenantservice
 
 import (
+	"context"
+	"time"
+
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/identity"
 )
@@ -27,6 +30,20 @@ type Service interface {
 	AddGuest(args AddGuestArgs) AddGuestResponse
 	// RemoveMember ends the user's sessions in the tenant.
 	RemoveMember(args RemoveMemberArgs) RemoveMemberResponse
+	// Help lets an account into a tenant for a while to find the cause of a
+	// defect (forge 77b-4), with the Support role and the tenant's app roles
+	// named. The caller needs tenant.help and to be allowed to grant each
+	// role. It ends by itself; the Owners are told.
+	Help(args HelpArgs) HelpResponse
+	// EndHelp ends an account's help now. Whoever may remove members may.
+	EndHelp(args EndHelpArgs) EndHelpResponse
+	// Helping is who helps a tenant now, and for someone who may start help
+	// the app roles there are to give.
+	Helping(args HelpingArgs) HelpingResponse
+	// SweepHelp ends what is over and tells the Owners of what is new; every
+	// process asks for it now and then, and doing it twice is harmless.
+	//svc:local
+	SweepHelp(args SweepHelpArgs) SweepHelpResponse
 }
 
 // Summary is a tenant with its member count.
@@ -82,8 +99,9 @@ type MembersArgs struct {
 type MembersResponse struct {
 	Common features.ServiceResponse
 	Users  []identity.User
-	Roles  map[uint64][]string // the role names each member holds on the tenant
-	Guests map[uint64]bool     // the users who are guests there (forge 26j-4a)
+	Roles  map[uint64][]string  // the role names each member holds on the tenant
+	Guests map[uint64]bool      // the users who are guests there (forge 26j-4a)
+	Until  map[uint64]time.Time // the users who help there, and until when (forge 77b-4)
 }
 
 type AddMemberArgs struct {
@@ -125,4 +143,59 @@ type RemoveMemberArgs struct {
 
 type RemoveMemberResponse struct {
 	Common features.ServiceResponse
+}
+
+type HelpArgs struct {
+	features.ServiceArgs
+	TenantID uint64
+	UserID   uint64
+	RoleIDs  []uint64      // the tenant's app roles to give beside Support
+	For      time.Duration // identity.HelpDefault when 0
+}
+
+type HelpResponse struct {
+	Common features.ServiceResponse
+	Help   identity.Help
+}
+
+type EndHelpArgs struct {
+	features.ServiceArgs
+	TenantID uint64
+	UserID   uint64
+}
+
+type EndHelpResponse struct {
+	Common features.ServiceResponse
+}
+
+type HelpingArgs struct {
+	features.ServiceArgs
+	TenantID uint64
+}
+
+// HelpRole is an app role that may be given with help.
+type HelpRole struct {
+	ID          uint64
+	App         string
+	Name        string
+	Description string
+}
+
+type HelpingResponse struct {
+	Common features.ServiceResponse
+	Helps  []identity.Help
+	Roles  []HelpRole
+}
+
+type SweepHelpArgs struct {
+	features.ServiceArgs
+	// Tell gives the tenant's Owners the news of a help that began; it is
+	// asked again while it fails.
+	Tell func(ctx context.Context, h identity.Help, account string, owners []uint64) error
+}
+
+type SweepHelpResponse struct {
+	Common features.ServiceResponse
+	Ended  int
+	Told   int
 }

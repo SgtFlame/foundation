@@ -366,3 +366,9 @@ For Nexus spaces (`Nexus.md` › *Changed in forge 68x*), usable by any feature 
 - A role's DTO carries `pinned`. **Administration › Roles** offers the role on that tenant alone, and lists who holds it; asked by anyone but a Super Administrator the list is empty.
 
 Test: `TestGlobalSpacesAdministrator`.
+
+## Changed in forge 77b-4: someone helping a tenant
+
+- **The contributed role *Support*** (`authz.RoleSupport`, 121, on a tenant) is for finding the cause of a defect. It holds `tenant.read`, `role.read`, `logs.read`, `job.read`, `job.readAll`, `connector.read`, `connection.read` (settings, never secrets), and the reads of definitions: `app`, `cognition`, `prefabs`, `records`, `ui`, `guide`. It writes nothing and opens no records, Volumes, conversations or usage. What an app holds is opened by a role of that app beside it.
+- **`RoleGrant.Helping`** marks the grants of someone who helps a tenant for a while ([MultiTenant.md](MultiTenant.md#changed-in-forge-77b-4-help-in-a-tenant)). `authz.Helping(p)` tells whether they do, and such a person is **not a member**: `authz.IsMember` is false for them, and they hold no app role that every member holds (`members: true`). An expired grant still counts for this until it is taken away, so nobody turns into a member between the end of the help and its clearing.
+- `authz.HoldsAppRole(p, app)` tells whether a person was given a role of an app.

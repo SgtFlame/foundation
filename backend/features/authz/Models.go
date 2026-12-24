@@ -51,6 +51,10 @@ type RoleGrant struct {
 	Resource  string `gorm:"index;not null"` // "app", "tenant:1", "tenant:1/volume:42"
 	GrantedBy uint64 // 0: the system (setup, migration)
 	ExpiresAt *time.Time
+	// Helping marks the grants of a person helping a tenant for a while
+	// (forge 77b-4), who is in it without being one of its members: what
+	// every member holds, they do not (IsMember, MemberGrants).
+	Helping bool `gorm:"not null;default:false"`
 	// A grant worked out from a group's access (forge 88c, groupGrants) has
 	// no row of its own (ID 0) and names the group and the role held in it.
 	// One with no RoleID says only that they are in the group: groupsOf

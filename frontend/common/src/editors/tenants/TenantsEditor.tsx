@@ -26,6 +26,7 @@ import DeleteIcon from '@mui/icons-material/Delete'
 import EditIcon from '@mui/icons-material/Edit'
 import PersonAddAltIcon from '@mui/icons-material/PersonAddAlt'
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove'
+import SupportIcon from '@mui/icons-material/SupportAgent'
 import NameDialog from '../../components/folders/NameDialog.tsx'
 import ToolbarAction from '../../components/folders/ToolbarAction.tsx'
 import ShareDialog from '../../components/share/ShareDialog.tsx'
@@ -37,8 +38,10 @@ import { useCan } from '../../session/permissions.ts'
 import type { EditorRegistry } from '../../pages/workbench/EditorRegistry.ts'
 import { useContributions } from '../../workbench/extensions/index.ts'
 import ApplicationsTab from './ApplicationsTab.tsx'
+import HelpDialog from './HelpDialog.tsx'
 import GroupsTab from './groups/GroupsTab.tsx'
 import PersonAccess from './groups/PersonAccess.tsx'
+import { TimeStamp } from '../../time/TimeStamp.tsx'
 import { tenantActions, type TenantActionContribution } from './points.ts'
 
 const defaultTenant = '1'
@@ -95,6 +98,7 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
   const [adding, setAdding] = useState('')
   const [sharing, setSharing] = useState(false)
   const [guesting, setGuesting] = useState(false)
+  const [helping, setHelping] = useState(false)
   const [person, setPerson] = useState<Member>()
   const resource = `tenant:${tenant.id}`
   const mayGroups = can('tenant.manageGroups', resource)
@@ -125,6 +129,11 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
         <Button size="small" startIcon={<PersonAddAltIcon />} disabled={!can('tenant.addGuest', resource)} onClick={() => setGuesting(true)}>
           Add guest…
         </Button>
+        {can('tenant.help', 'app') && tenant.id !== '2' && tenant.id !== '3' && (
+          <Button size="small" startIcon={<SupportIcon />} onClick={() => setHelping(true)}>
+            Help this tenant…
+          </Button>
+        )}
         <Tooltip title={current ? 'Grant and revoke roles in this tenant' : 'Switch to this tenant to change its roles'}>
           <span>
             <Button size="small" disabled={!current || !can('grant.read', resource)} onClick={() => setSharing(true)}>
@@ -140,22 +149,33 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
             sx={{ pr: 16 }}
             secondaryAction={
               <>
-                {mayGroups && !m.guest && (
+                {mayGroups && !m.guest && !m.helpingUntil && (
                   <Button size="small" aria-label={`Access of ${m.username}`} onClick={() => setPerson(m)} sx={{ mr: 1 }}>
                     Access
                   </Button>
                 )}
-                <Tooltip title="Remove from the tenant">
-                  <IconButton edge="end" aria-label={`Remove ${m.username}`} onClick={() => void run(() => Tenants.removeMember(tenant.id, m.id))}>
-                    <PersonRemoveIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
+                {m.helpingUntil ? (
+                  <Button size="small" aria-label={`End the help of ${m.username}`} onClick={() => void run(() => Tenants.endHelp(tenant.id, m.id))}>
+                    End now
+                  </Button>
+                ) : (
+                  <Tooltip title="Remove from the tenant">
+                    <IconButton edge="end" aria-label={`Remove ${m.username}`} onClick={() => void run(() => Tenants.removeMember(tenant.id, m.id))}>
+                      <PersonRemoveIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                )}
               </>
             }
           >
             <ListItemText
               primary={m.displayName}
-              secondary={`${m.username}${m.guest ? ' · guest' : ''} · ${m.roles.length ? m.roles.join(', ') : 'no role'}${m.superAdmin ? ' · Super Administrator' : ''}${m.disabled ? ' · disabled' : ''}`}
+              secondary={
+                <>
+                  {`${m.username}${m.guest ? ' · guest' : ''} · ${m.roles.length ? m.roles.join(', ') : 'no role'}${m.superAdmin ? ' · Super Administrator' : ''}${m.disabled ? ' · disabled' : ''}`}
+                  {m.helpingUntil && <> · helping until <TimeStamp value={m.helpingUntil} variant="body2" /></>}
+                </>
+              }
             />
           </ListItem>
         ))}
@@ -163,6 +183,7 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
       </List>
       {person && <PersonAccess person={{ id: person.id, name: person.displayName }} tenants={[tenant]} everything={person.superAdmin} onClose={() => setPerson(undefined)} />}
       {guesting && <GuestDialog tenant={tenant} onClose={() => setGuesting(false)} onAdded={() => { load(); onChange() }} fail={fail} />}
+      {helping && <HelpDialog tenant={tenant} users={others} onClose={() => setHelping(false)} onStarted={() => { load(); onChange() }} />}
       {sharing && (
         <ShareDialog
           resource={resource}

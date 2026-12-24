@@ -66,3 +66,22 @@ func (p *Proxy) AddGuest(args tenantservice.AddGuestArgs) tenantservice.AddGuest
 func (p *Proxy) RemoveMember(args tenantservice.RemoveMemberArgs) tenantservice.RemoveMemberResponse {
 	return services.Call[tenantservice.RemoveMemberResponse](p.C, Service, "RemoveMember", args)
 }
+
+func (p *Proxy) Help(args tenantservice.HelpArgs) tenantservice.HelpResponse {
+	return services.Call[tenantservice.HelpResponse](p.C, Service, "Help", args)
+}
+
+func (p *Proxy) EndHelp(args tenantservice.EndHelpArgs) tenantservice.EndHelpResponse {
+	return services.Call[tenantservice.EndHelpResponse](p.C, Service, "EndHelp", args)
+}
+
+func (p *Proxy) Helping(args tenantservice.HelpingArgs) tenantservice.HelpingResponse {
+	return services.Call[tenantservice.HelpingResponse](p.C, Service, "Helping", args)
+}
+
+func (p *Proxy) SweepHelp(args tenantservice.SweepHelpArgs) tenantservice.SweepHelpResponse {
+	if p.Local != nil {
+		return p.Local.SweepHelp(args)
+	}
+	return services.NotServed[tenantservice.SweepHelpResponse](Service, "SweepHelp", services.CodeLocal)
+}

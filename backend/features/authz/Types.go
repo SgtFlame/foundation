@@ -117,6 +117,7 @@ func actionOf(reg *extensions.Registry, permission string) (ResourceType, Action
 
 // Contribute registers authz's own resource types: roles and grants.
 func Contribute(reg *extensions.Registry) {
+	ContributedRoles.Register(reg, ContributedRole{Descriptor: extensions.Descriptor{ID: "authz.support", Source: "authz", Order: int(RoleSupport)}, Role: Support()})
 	ResourceTypes.Register(reg, ResourceType{
 		Descriptor: extensions.Descriptor{ID: "role", Source: "authz"}, Title: "Roles", Parent: "tenant",
 		Actions: []Action{

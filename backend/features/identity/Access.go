@@ -19,6 +19,8 @@ func ContributeAccess(reg *extensions.Registry) {
 			{Name: "addMember", Title: "Add members", Class: authz.ClassAdmin},
 			{Name: "removeMember", Title: "Remove members", Class: authz.ClassAdmin},
 			{Name: "manageGroups", Title: "Make groups, choose their members and what they give", Class: authz.ClassAdmin},
+			// forge 77b-4: with each role's own granting rule beside it
+			{Name: "help", Title: "Let an account into any tenant for a while to find a defect's cause", Class: authz.ClassAdmin, On: authz.OnApp},
 			// forge 26j-4a: guests are shared with, so Share holders add them
 			{Name: "addGuest", Title: "Add guests, who talk to the tenant's bots but never sign in", Class: authz.ClassShare},
 		},

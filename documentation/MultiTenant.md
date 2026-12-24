@@ -226,3 +226,19 @@ In the browser: `services/Invitations.ts`, `editors/users/InviteDialog.tsx` and 
 
 ### Changed in forge 88h: starting an invitation from elsewhere
 `askToInvite(registry, {email, name, preset?, onInvited?})` (`editors/users/askToInvite.ts`) opens Users with the dialog filled in for someone an app already knows. `onInvited` runs only once the invitation is made, so an app marks them invited there; closing the dialog calls nothing. A person who may not invite is told so in Users.
+
+## Changed in forge 77b-4: help in a tenant
+
+An account is let into a tenant for a while to find the cause of a defect: ***Help this tenant…*** on **Administration › Tenants › Members**, with the account, how long (3 days unless changed, 14 at most) and which roles of the tenant's apps, if any.
+
+- **Who may**: `tenant.help` on `app`, and to be allowed to grant *Support* and each chosen role there. In practice a Super Administrator.
+- **What it gives**: a membership of the kind `identity.KindHelper`, the role *Support* and the chosen app roles ([RBAC.md](RBAC.md#changed-in-forge-77b-4-someone-helping-a-tenant)), every grant expiring when the time is up. The account signs in to the tenant and moves to it as to any other, but is not one of its members: no *Editor*, no groups, not counted, not offered applications.
+- **It ends by itself.** The grants stop at that moment whatever happens. Every process also asks every 20 seconds what is over (`tenantservice.SweepHelp`, `wiring/help.go`) and takes the membership away, which ends its sessions and closes its open connections, in that tenant alone. Work held after a restore does not hold this back.
+- ***End now*** in the members list does the same at once. The tenant's own administrators have it too (`tenant.removeMember`).
+- **The tenant's Owners are told** by a notification: who, what they see or which roles they hold, until when, and where to end it. It is sent once, by key, and tried again while it fails. The members list says *helping until*.
+- **Refused**: an account that is in the tenant already, as a member, guest or helper (give a member *Support* in Roles instead), a disabled account, the root tenant and the global tenant. Someone helping is made a member only after the help is ended.
+- **What stays** is the row in `helps` (`identity.Help`, application database): who was let in by whom, with which roles, and when and by whom it was ended.
+
+REST: `POST /identity/tenants/help {tenantId, userId, roleIds, hours}`, `end-help {tenantId, userId}`, `helping {tenantId}` (who helps now, and for who may start help the roles to give). `members` gives `helpingUntil`.
+
+New code that asks who is in a tenant decides which it means: `kind <> guest` is who may sign in there, `kind = member` is who belongs to it.
