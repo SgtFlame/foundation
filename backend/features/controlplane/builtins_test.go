@@ -11,8 +11,10 @@ import (
 	"testing"
 
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/apps"
 	"github.com/SgtFlame/foundation/backend/features/apps/installs"
 	"github.com/SgtFlame/foundation/backend/features/apps/manifests"
+	"github.com/SgtFlame/foundation/backend/features/apps/services/appservice"
 	"github.com/SgtFlame/foundation/backend/features/controlplane"
 	"github.com/SgtFlame/foundation/backend/features/controlplane/ctl"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
@@ -262,4 +264,57 @@ func TestSeedAppUpgrades(t *testing.T) {
 	// The new fields take values
 	id := s.create(controlplane.EntityScript, map[string]any{"title": "Lib", "content": libText, "library": true})
 	until(t, "the library field is kept", func() bool { return s.field(controlplane.EntityScript, id, "library") == "true" })
+}
+
+// TestSeedAppUpgradesFromAnyType: an app installed by a release that had
+// none of the types that name another is upgraded, whatever order the new
+// types' files are in: v0.3.3 had neither monAlert nor the monRule it names,
+// and v0.3.4 could not start over it.
+func TestSeedAppUpgradesFromAnyType(t *testing.T) {
+	doc, err := controlplane.Document()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The older release: only the types that stand alone and are named by none
+	named := map[string]bool{}
+	for _, p := range doc.Parts.Entities {
+		for _, f := range p.Entity.Fields {
+			if f.Relation != nil && f.Relation.Entity != "user" {
+				named[p.ID], named[f.Relation.Entity] = true, true
+			}
+		}
+	}
+	if !named["monAlert"] || !named["monRule"] {
+		t.Fatalf("monAlert no longer names monRule: %v", named)
+	}
+	old := doc
+	old.Parts.Entities = slices.DeleteFunc(slices.Clone(doc.Parts.Entities), func(p apps.EntityPart) bool { return named[p.ID] })
+	old.Manifest.Entities = slices.DeleteFunc(slices.Clone(doc.Manifest.Entities), func(id string) bool { return named[id] })
+	old.Manifest.Roles = slices.Clone(doc.Manifest.Roles)
+	for i := range old.Manifest.Roles {
+		r := &old.Manifest.Roles[i]
+		r.Actions = slices.DeleteFunc(slices.Clone(r.Actions), func(a string) bool {
+			id, _, _ := strings.Cut(strings.TrimPrefix(a, "entity:"), ".")
+			return named[id]
+		})
+	}
+
+	s := newStackAfter(t, func(args features.ServiceArgs, svc appservice.Service, b *bus.Bus) {
+		args = controlplane.RootArgs(args)
+		if resp := svc.Import(appservice.ImportArgs{ServiceArgs: args, Document: old}); resp.Common.Code >= 300 {
+			t.Fatalf("the older release's app: %s %+v", resp.Common.Message, resp)
+		}
+		if res := b.Execute(bus.Request{ServiceArgs: args, ID: "old-install", Type: "app.install", Target: controlplane.AppID, Args: json.RawMessage(`{"version":1}`)}); res.Common.Code >= 300 {
+			t.Fatalf("the older release's install: %s", res.Common.Message)
+		}
+	})
+	in, _ := installs.Get(context.Background(), s.p, features.RootTenantID, controlplane.AppID)
+	if in.Version.Version != 2 {
+		t.Fatalf("the app was upgraded to version %d, not 2", in.Version.Version)
+	}
+	for _, id := range doc.Manifest.Entities {
+		if !slices.Contains(in.Version.Manifest.Entities, id) {
+			t.Errorf("the upgraded app lacks %s", id)
+		}
+	}
 }
