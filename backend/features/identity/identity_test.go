@@ -192,3 +192,33 @@ func TestGuestMemberships(t *testing.T) {
 		}
 	}
 }
+
+// Only a user whose account is switched off is disabled, and one nobody
+// made (a single-user server's) is not (forge 77a-2).
+func TestAccessEnded(t *testing.T) {
+	s, _, u := testSessions(t)
+	ctx := context.Background()
+	var m Membership
+	if err := s.DB.First(&m, "user_id = ?", u.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	ended := func(tenant, user uint64) string { return AccessEnded(ctx, s.DB, tenant, user) }
+	if ended(m.TenantID, u.ID) != "" || ended(0, u.ID) != "" || ended(1, 99) != "" || AccessEnded(ctx, nil, 1, u.ID) != "" {
+		t.Error("nobody's access has ended yet")
+	}
+	if got := ended(777, u.ID); got != "this account is no longer in this tenant" {
+		t.Errorf("in a tenant it is not in: %q", got)
+	}
+	if err := s.DB.Model(&m).Update("kind", KindGuest).Error; err != nil {
+		t.Fatal(err)
+	}
+	if ended(m.TenantID, u.ID) == "" {
+		t.Error("a guest keeps a member's session")
+	}
+	if err := s.DB.Model(&u).Update("disabled", true).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got := ended(0, u.ID); got != "this account is switched off" {
+		t.Errorf("switched off: %q", got)
+	}
+}

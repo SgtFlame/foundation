@@ -23,11 +23,20 @@ import (
 // connection is dropped; the client reconnects and resumes.
 const queueSize = 4096
 
-// Serve runs one live connection until the socket or args.Ctx ends.
+// barredEvery is how often a connection asks whether its user's account
+// was switched off, or taken out of the tenant (forge 77a-2). An access token stays good for up to 15
+// minutes after that, and a connection for as long as it is open.
+var barredEvery = 10 * time.Second
+
+// Serve runs one live connection until the socket or args.Ctx ends, or the
+// user's access does.
 func (s *service) Serve(args liveservice.ServeArgs) liveservice.ServeResponse {
 	ctx, cancel := context.WithCancel(args.Context())
 	defer cancel()
 	args.Ctx = ctx
+	if why := liveservice.Barred(ctx, args.Principal); why != "" {
+		return liveservice.ServeResponse{Common: *args.Fail(http.StatusForbidden, log.Code("access_ended").Public(why).Errorf("user %d is refused a connection: %s", args.Principal.UserID, why))}
+	}
 	c := &conn{
 		svc: s, id: strconv.FormatUint(features.NewTSID(), 10), args: args.ServiceArgs, cancel: cancel, socket: args.Socket,
 		out: make(chan out, queueSize), commands: make(chan liveservice.CommandFrame, 256),
@@ -38,6 +47,7 @@ func (s *service) Serve(args liveservice.ServeArgs) liveservice.ServeResponse {
 	go c.writeLoop(ctx)
 	go c.commandLoop(ctx)
 	go c.presenceLoop(ctx)
+	go c.barredLoop(ctx)
 	c.attach()
 	defer c.close()
 	c.Send(liveservice.HelloFrame{Type: "hello", Connection: c.id, UserID: c.args.Principal.UserID, Color: presence.ColorOf(c.args.Principal.UserID), Guest: c.guests != nil})
@@ -171,6 +181,24 @@ func (c *conn) writeLoop(ctx context.Context) {
 				return
 			}
 			passed("out", len(o.msg))
+		}
+	}
+}
+
+// barredLoop ends the connection once its user may no longer have it.
+func (c *conn) barredLoop(ctx context.Context) {
+	t := time.NewTicker(barredEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if why := liveservice.Barred(ctx, c.args.Principal); why != "" {
+				log.Info(ctx, "live connection %s ended: %s", c.id, why)
+				c.cancel()
+				return
+			}
 		}
 	}
 }

@@ -222,6 +222,23 @@ func (c *Client) Login(ctx context.Context, tenant string) (Session, error) {
 	return s, nil
 }
 
+// InTenant gives a new session in another of the account's tenants,
+// leaving the client in its own (forge 77a-2): the server ends the session
+// a switch is asked with by its refresh token, which is not sent here.
+func (c *Client) InTenant(ctx context.Context, tenant string) (Session, error) {
+	if err := c.ensure(ctx, ""); err != nil {
+		return Session{}, err
+	}
+	other := New(c.Server, "", "")
+	other.use(Session{Access: c.session().Access})
+	if _, err := other.post(ctx, "/identity/switch-tenant", map[string]string{"tenantId": tenant}); err != nil {
+		return Session{}, err
+	}
+	s := other.session()
+	s.RefreshExpires = time.Now().Add(identity.RefreshLifetime).UTC().Truncate(time.Second)
+	return s, nil
+}
+
 // SignOut ends a kept session on its server.
 func SignOut(ctx context.Context, server string, s Session) error {
 	c := New(server, "", "")
