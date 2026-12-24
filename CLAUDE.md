@@ -441,3 +441,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **Chat history** (forge 15m, `documentation/ChatCompletion.md` › *Changed in forge 15m*): code that changes a conversation or its rounds calls the service's `changed`, which `conversation.changes` tells its person's windows; open a conversation in the Chat tab only with `openChat` (or a `workbench:chat/<id>` link), and never replace a title a person chose (`Conversation.Renamed`). A deleted conversation keeps its row for 30 days (forge 15n): read conversations only through the service's `kept`, which leaves deleted ones out, and give a new table that holds what was said in a chat its line in `remove` (`impl/Delete.go`).
+
+
+**Port forwarding** (forge 23g-1, 23g-2, `documentation/ControlPlane.md` › *Port forwarding*): a host's TCP port reaches a container only through an `infraForward`, made with `forwards.Add` or the `forward.*` tools and opened to the internet with `forwards.Reachable`, never by an LXD proxy device or an nginx stream; what a host's daemon must apply without waiting for its containers goes in `Daemon.Early`.

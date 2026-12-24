@@ -2524,4 +2524,9 @@ Administration › Tenants › Members says when every account is already a memb
 
 - **Forge 15m** (2026-12-24): chats are renamed for good, found again in a *Chat history* side view with search, and branched from a round (`Rename`, `Branch`, `List`'s `search` and `allWorkspaces`, the `conversation.changes` query); lists give the latest round first (`ChatCompletion.md` › *Changed in forge 15m*).
 - **Forge 15n** (2026-12-24): chats are deleted, restored for 30 days and then removed for good with everything said in them (`Delete`, `Restore`, `List`'s `deleted`, an hourly sweep in every process); usage records and Chronicle entries stay (`ChatCompletion.md` › *Changed in forge 15n*).
+
+### Forge 23g-1 and 23g-2: port forwarding (2026-12-24)
+
+`features/controlplane/forward` (`axiomd forward`, `axiomd-forward.service`), `infraForward` records resolved into a host's desired state, `hostd.Forwards`, `daemon.Daemon.Early` and `Tell`, `lxd.Client.Address`, and `features/controlplane/forwards` (the `forward.*` tools and calls, opening a port through the infrastructure configuration; `wiring.Env.Infra`) ([ControlPlane.md](../ControlPlane.md) › *Port forwarding*).
+
 - **Forge 45g** (2026-12-24): a form goes on to another page after its confirmation, counting down (`confirmation {message, redirect, site, seconds}`; `Forms.md` › *Built in forge 45g*).
