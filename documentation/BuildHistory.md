@@ -2513,3 +2513,5 @@ Administration › Tenants › Members says when every account is already a memb
 ### Forge 89g: no DevTools tab in a release (2026-12-24)
 
 `tabs/devtools/contributions.ts` contributes the DevTools tab unless the app is built with `VITE_DEVTOOLS=off`, which Forge's release workflow sets. The variable is read at build time, so the tab's code is left out of the bundle too. A development server and a local build have the tab.
+
+- **Forge 15m** (2026-12-24): chats are renamed for good, found again in a *Chat history* side view with search, and branched from a round (`Rename`, `Branch`, `List`'s `search` and `allWorkspaces`, the `conversation.changes` query); lists give the latest round first (`ChatCompletion.md` › *Changed in forge 15m*).
