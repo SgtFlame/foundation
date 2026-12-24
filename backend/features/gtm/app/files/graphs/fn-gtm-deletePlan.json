@@ -1,0 +1,364 @@
+{
+  "id": "fn-gtm-deletePlan",
+  "name": "Delete a plan",
+  "description": "Deletes a plan and every record of it, as the caller, in one commit (gtm.plan.delete), and stops the keeper of its living page, which stays in Docs. Refused while something outside the plan depends on it.",
+  "kind": "function",
+  "version": 1,
+  "owner": "app:gtm",
+  "variables": [
+    {
+      "id": "page",
+      "name": "Page",
+      "type": "string",
+      "description": "The plan's living page"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "call",
+      "type": "event.call",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "plan",
+            "type": "string",
+            "description": "The plan's id"
+          }
+        ]
+      }
+    },
+    {
+      "id": "get",
+      "type": "records.get",
+      "title": "The plan, for its living page",
+      "position": {
+        "x": 340,
+        "y": 0
+      },
+      "config": {
+        "entity": "gtmPlan"
+      }
+    },
+    {
+      "id": "none",
+      "type": "data.expression",
+      "position": {
+        "x": 0,
+        "y": 200
+      },
+      "config": {
+        "expr": "{}",
+        "type": "json"
+      }
+    },
+    {
+      "id": "send",
+      "type": "live.sendCommand",
+      "position": {
+        "x": 1360,
+        "y": 0
+      },
+      "config": {
+        "command": "gtm.plan.delete"
+      }
+    },
+    {
+      "id": "page",
+      "type": "data.setVariable",
+      "title": "Its living page, read before the plan goes",
+      "position": {
+        "x": 1020,
+        "y": 0
+      },
+      "config": {
+        "variable": "page",
+        "type": "string"
+      }
+    },
+    {
+      "id": "pageOf",
+      "type": "data.expression",
+      "position": {
+        "x": 680,
+        "y": 0
+      },
+      "config": {
+        "expr": "string(record?.planPage ?? \"\")",
+        "type": "string"
+      }
+    },
+    {
+      "id": "pageVar",
+      "type": "data.getVariable",
+      "position": {
+        "x": 0,
+        "y": 400
+      },
+      "config": {
+        "variable": "page",
+        "type": "string"
+      }
+    },
+    {
+      "id": "hasPage",
+      "type": "data.expression",
+      "position": {
+        "x": 340,
+        "y": 200
+      },
+      "config": {
+        "expr": "page != \"\"",
+        "type": "bool"
+      }
+    },
+    {
+      "id": "keeper?",
+      "type": "flow.branch",
+      "position": {
+        "x": 1700,
+        "y": 0
+      }
+    },
+    {
+      "id": "stop",
+      "type": "live.sendCommand",
+      "title": "Its Plan keeper stops; the page stays in Docs",
+      "position": {
+        "x": 2040,
+        "y": 0
+      },
+      "config": {
+        "command": "docs.keeper.remove"
+      }
+    },
+    {
+      "id": "ok",
+      "type": "flow.return",
+      "position": {
+        "x": 2380,
+        "y": 0
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "deleted",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "id": "refused",
+      "type": "flow.return",
+      "position": {
+        "x": 1700,
+        "y": 200
+      },
+      "config": {
+        "outputs": [
+          {
+            "id": "error",
+            "type": "string",
+            "description": "Why it was refused"
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "get",
+        "pin": "id"
+      }
+    },
+    {
+      "from": {
+        "node": "get",
+        "pin": "record"
+      },
+      "to": {
+        "node": "pageOf",
+        "pin": "record"
+      }
+    },
+    {
+      "from": {
+        "node": "pageVar",
+        "pin": "value"
+      },
+      "to": {
+        "node": "hasPage",
+        "pin": "page"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "then"
+      },
+      "to": {
+        "node": "page",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageOf",
+        "pin": "value"
+      },
+      "to": {
+        "node": "page",
+        "pin": "value"
+      }
+    },
+    {
+      "from": {
+        "node": "page",
+        "pin": "then"
+      },
+      "to": {
+        "node": "send",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "send",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "send",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "keeper?",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "hasPage",
+        "pin": "value"
+      },
+      "to": {
+        "node": "keeper?",
+        "pin": "condition"
+      }
+    },
+    {
+      "from": {
+        "node": "keeper?",
+        "pin": "true"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "pageVar",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "target"
+      }
+    },
+    {
+      "from": {
+        "node": "none",
+        "pin": "value"
+      },
+      "to": {
+        "node": "stop",
+        "pin": "args"
+      }
+    },
+    {
+      "from": {
+        "node": "stop",
+        "pin": "ok"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "stop",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "keeper?",
+        "pin": "false"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "call",
+        "pin": "plan"
+      },
+      "to": {
+        "node": "ok",
+        "pin": "deleted"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "rejected"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "then"
+      }
+    },
+    {
+      "from": {
+        "node": "send",
+        "pin": "message"
+      },
+      "to": {
+        "node": "refused",
+        "pin": "error"
+      }
+    }
+  ]
+}
