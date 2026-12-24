@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -349,3 +350,19 @@ func TestMintOnlyForOwnInstances(t *testing.T) {
 }
 
 func writeFile(p string, b []byte) error { return os.WriteFile(p, b, 0o600) }
+
+// Facts are read every few seconds, and LXD logs an error each time it is
+// asked about a WireGuard interface: once is enough (forge 099-037).
+func TestNetworksReadOnce(t *testing.T) {
+	l := lxdtest.Start(t)
+	h := &Host{LXD: l.Client(), KVM: func() bool { return false }}
+	for range 3 {
+		got := h.Facts(context.Background())["lxd"].(map[string]any)["networks"]
+		if fmt.Sprint(got) != "[lxdbr0]" {
+			t.Fatalf("networks %v", got)
+		}
+	}
+	if l.OVSAsked != 1 {
+		t.Fatalf("LXD asked Open vSwitch %d times", l.OVSAsked)
+	}
+}

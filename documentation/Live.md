@@ -40,7 +40,7 @@ Decided while building:
   - provides `WaitFor(key, seq, timeout)`, which waits until a value reflects a sequence (read-your-writes for the bus).
 - **`live/bus`** (`bus.Bus.Execute`): finds the command, checks its id, target and `authz` action, checks its args with `tools.CheckArgs`, then decides and commits as above. A rejection is 422 `command_rejected` with `problems [{path, message, fix}]`.
 - **`live/subscribe`** (`subscribe.Subscriptions`): `Open` checks the query's action and params and runs its feed until the context ends, and `Once` is a one-time read.
-- **`live/presence`**: the `presence_<tenant>` bucket (memory storage, keys live 30 seconds), `Set` and `Clear`, and the `live.presence` query (`{object: "<type>.<id>"}`). It returns a list of `{connection, userId, name, color, state, at}`, and a user's colour is picked by their id.
+- **`live/presence`**: the `presence_<tenant>` bucket (memory storage, keys live 30 seconds; NATS loses it when it restarts, so each process looks for the bucket every 10 seconds, makes it again and moves its open watches to the new one, forge 099-036), `Set` and `Clear`, and the `live.presence` query (`{object: "<type>.<id>"}`). It returns a list of `{connection, userId, name, color, state, at}`, and a user's colour is picked by their id.
 - **`services/liveservice`** and **`rest/livehandlers`**: `GET /api/v1/live` upgrades with `coder/websocket`, and `Serve` runs one connection.
   - Text frames are JSON with a `type`; binary frames are a 4-byte channel and a payload.
   - Commands from one connection are decided in order, by a goroutine of their own.

@@ -20,6 +20,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/live"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -61,22 +62,51 @@ type Presence struct {
 	acc      natsd.Accounts
 	userName func(uint64) string
 	mu       sync.Mutex
-	buckets  map[uint64]jetstream.KeyValue
+	buckets  map[uint64]*bucket
 }
+
+// bucket is a tenant's, as this process last found it. It is kept in NATS's
+// memory, so it is gone once NATS has restarted, while this process runs on.
+type bucket struct {
+	mu   sync.Mutex
+	kv   jetstream.KeyValue // another one once the bucket was made again
+	made time.Time          // when NATS made it
+	seen time.Time          // when it was last found there
+}
+
+// lookEvery is how often a bucket in use is looked for again.
+var lookEvery = Refresh
 
 // New makes the presence store; userName names a user for the others.
 func New(js jetstream.JetStream, userName func(uint64) string) *Presence {
 	if userName == nil {
 		userName = func(id uint64) string { return fmt.Sprintf("User %d", id) }
 	}
-	return &Presence{js: js, userName: userName, buckets: map[uint64]jetstream.KeyValue{}}
+	return &Presence{js: js, userName: userName, buckets: map[uint64]*bucket{}}
 }
 
 func (p *Presence) bucket(ctx context.Context, tenant uint64) (jetstream.KeyValue, error) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if kv := p.buckets[tenant]; kv != nil {
-		return kv, nil
+	b := p.buckets[tenant]
+	if b == nil {
+		b = &bucket{}
+		p.buckets[tenant] = b
+	}
+	p.mu.Unlock()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.kv != nil {
+		if time.Since(b.seen) < lookEvery {
+			return b.kv, nil
+		}
+		made, err := madeAt(ctx, b.kv)
+		switch {
+		case err == nil && made.Equal(b.made):
+			b.seen = time.Now()
+			return b.kv, nil
+		case err != nil && !gone(err): // NATS does not answer just now
+			return b.kv, nil
+		}
 	}
 	js, err := natsd.For(ctx, p.acc, p.js, tenant)
 	if err != nil {
@@ -88,8 +118,42 @@ func (p *Presence) bucket(ctx context.Context, tenant uint64) (jetstream.KeyValu
 	if err != nil {
 		return nil, log.Wrapf(err, "cannot make the presence bucket")
 	}
-	p.buckets[tenant] = kv
+	made, err := madeAt(ctx, kv)
+	if err != nil {
+		return nil, log.Wrap(err)
+	}
+	b.kv, b.made, b.seen = kv, made, time.Now()
 	return kv, nil
+}
+
+// again is the tenant's bucket after kv was found gone.
+func (p *Presence) again(ctx context.Context, tenant uint64, kv jetstream.KeyValue) (jetstream.KeyValue, error) {
+	p.mu.Lock()
+	b := p.buckets[tenant]
+	p.mu.Unlock()
+	b.mu.Lock()
+	if b.kv == kv {
+		b.seen = time.Time{}
+	}
+	b.mu.Unlock()
+	return p.bucket(ctx, tenant)
+}
+
+func madeAt(ctx context.Context, kv jetstream.KeyValue) (time.Time, error) {
+	s, err := kv.Status(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	if b, ok := s.(*jetstream.KeyValueBucketStatus); ok {
+		return b.StreamInfo().Created, nil
+	}
+	return time.Time{}, nil
+}
+
+// gone reports whether err says that the bucket is not there. A watch is
+// made through the older nats package, which has an error of its own for it.
+func gone(err error) bool {
+	return errors.Is(err, jetstream.ErrNoStreamResponse) || errors.Is(err, jetstream.ErrStreamNotFound) || errors.Is(err, jetstream.ErrBucketNotFound) || errors.Is(err, nats.ErrStreamNotFound)
 }
 
 // owned holds the object type prefixes whose objects belong to one person:
@@ -169,6 +233,12 @@ func (p *Presence) SetAs(ctx context.Context, principal features.Principal, obje
 	e.UserID, e.Name, e.Color = user, name, ColorOf(user)
 	raw, _ := json.Marshal(e)
 	_, err = kv.Put(ctx, object+"."+conn, raw)
+	if err != nil && gone(err) {
+		if kv, err = p.again(ctx, principal.TenantID, kv); err != nil {
+			return err
+		}
+		_, err = kv.Put(ctx, object+"."+conn, raw)
+	}
 	return log.Wrap(err)
 }
 
@@ -178,7 +248,7 @@ func (p *Presence) Clear(ctx context.Context, tenant uint64, object, conn string
 	if err != nil {
 		return
 	}
-	if err := kv.Delete(ctx, object+"."+conn); err != nil && !errors.Is(err, jetstream.ErrKeyNotFound) {
+	if err := kv.Delete(ctx, object+"."+conn); err != nil && !errors.Is(err, jetstream.ErrKeyNotFound) && !gone(err) {
 		log.Error(ctx, err, "cannot clear presence in %s", object)
 	}
 }
@@ -234,17 +304,24 @@ func (p *Presence) run(f live.Feed) error {
 		return log.Code("forbidden").Errorf("%s is another person's", params.Object)
 	}
 	ctx := f.Context()
-	kv, err := p.bucket(ctx, f.Args().Principal.TenantID)
+	tenant := f.Args().Principal.TenantID
+	kv, err := p.bucket(ctx, tenant)
 	if err != nil {
 		return err
 	}
 	w, err := kv.Watch(ctx, params.Object+".*")
+	if err != nil && gone(err) {
+		if kv, err = p.again(ctx, tenant, kv); err != nil {
+			return err
+		}
+		w, err = kv.Watch(ctx, params.Object+".*")
+	}
 	if err != nil {
 		return log.Wrap(err)
 	}
 	defer func() { _ = w.Stop() }()
 	// Expired keys send no update, so the list is pruned by age as well
-	tick := time.NewTicker(Refresh / 2)
+	tick := time.NewTicker(lookEvery / 2)
 	defer tick.Stop()
 	entries := map[string]Entry{}
 	started := false
@@ -276,13 +353,23 @@ func (p *Presence) run(f live.Feed) error {
 			if pruned && started {
 				send(false)
 			}
+			// A bucket made again (NATS restarted) is watched in place of
+			// the one that is gone; whoever is still here refreshes into it
+			if now, err := p.bucket(ctx, tenant); err == nil && now != kv {
+				if next, err := now.Watch(ctx, params.Object+".*"); err == nil {
+					_ = w.Stop()
+					kv, w = now, next
+				}
+			}
 		case entry, ok := <-w.Updates():
 			if !ok {
 				return nil
 			}
 			if entry == nil {
-				started = true
-				send(true)
+				if !started {
+					started = true
+					send(true)
+				}
 				continue
 			}
 			if entry.Operation() != jetstream.KeyValuePut {

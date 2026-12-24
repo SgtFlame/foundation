@@ -327,10 +327,27 @@ func (c *Client) StoragePools(ctx context.Context) ([]StoragePool, error) {
 	return out, err
 }
 
-func (c *Client) Networks(ctx context.Context) ([]Network, error) {
-	var out []Network
-	_, err := c.do(ctx, http.MethodGet, "/1.0/networks?recursion=1", nil, &out)
+// NetworkNames lists the networks, the machine's own interfaces included.
+// Reading an interface that is no bridge (a WireGuard one) makes LXD run
+// ovs-vsctl, which writes an error to the journal where there is no Open
+// vSwitch; so whoever asks again and again reads each once (Network).
+func (c *Client) NetworkNames(ctx context.Context) ([]string, error) {
+	var urls []string
+	_, err := c.do(ctx, http.MethodGet, "/1.0/networks", nil, &urls)
+	out := make([]string, 0, len(urls))
+	for _, u := range urls {
+		name, bad := url.PathUnescape(u[strings.LastIndex(u, "/")+1:])
+		if bad == nil {
+			out = append(out, name)
+		}
+	}
 	return out, err
+}
+
+func (c *Client) Network(ctx context.Context, name string) (Network, error) {
+	var n Network
+	_, err := c.do(ctx, http.MethodGet, "/1.0/networks/"+url.PathEscape(name), nil, &n)
+	return n, err
 }
 
 // Metrics are the server's own figures of its instances (GET /1.0/metrics),
