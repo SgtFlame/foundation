@@ -310,6 +310,7 @@ var Services = []services.Spec{
 		Ops: []services.OpSpec{
 			{Name: "List"},
 			{Name: "Rounds"},
+			{Name: "DebugRound"},
 			{Name: "Send", Stream: true},
 			{Name: "Feedback"},
 			{Name: "ContextProviders"},

@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 
 	"github.com/SgtFlame/foundation/backend/features"
+	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/conversation"
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/tools"
+	"github.com/SgtFlame/foundation/backend/features/usage"
 )
 
 // Service runs chat conversations for AgentOS › Chat: it keeps each
@@ -16,6 +18,10 @@ import (
 type Service interface {
 	List(args ListArgs) ListResponse
 	Rounds(args RoundsArgs) RoundsResponse
+	// DebugRound is everything one of the principal's own rounds did (forge
+	// 15k): its model calls with what each input was made of, and the
+	// steps of its runs. It needs conversation.debug on the tenant.
+	DebugRound(args DebugRoundArgs) DebugRoundResponse
 	//svc:stream
 	Send(args SendArgs) *SendRequest
 	Feedback(args FeedbackArgs) FeedbackResponse
@@ -87,6 +93,28 @@ type RoundsResponse struct {
 	Rounds    []conversation.Round
 	Segments  []retrieval.RoundSegment // what the rounds injected, by RoundID and Number
 	ToolCalls []tools.ToolCall         // what the rounds' tool calls did, by RoundID, in order
+}
+
+// DebugRoundArgs names the round to look into.
+type DebugRoundArgs struct {
+	features.ServiceArgs
+	RoundID uint64
+}
+
+// ModelCall is one call to a model a round made. Its text is in Capture
+// while Debug capture kept it, else in the inputs of its node's step.
+type ModelCall struct {
+	Record  usage.Record
+	Capture *usage.Capture
+}
+
+type DebugRoundResponse struct {
+	Common    features.ServiceResponse
+	Round     conversation.Round
+	Calls     []ModelCall      // oldest first; recorded within a second or so of the call
+	ToolCalls []tools.ToolCall // in order
+	Runs      []cognition.Run  // the round's mode graph and the graphs its tools ran, oldest first
+	Steps     []cognition.Step // the runs' steps, by run and order
 }
 
 // SendArgs sends one message. Cancelling args.Ctx stops the reply, which is

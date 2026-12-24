@@ -370,6 +370,7 @@ func Contribute(reg *extensions.Registry) {
 				return nil, "", err
 			}
 			args.MaxSteps = int(steps)
+			args.RunID, args.NodeID = x.RunID, x.Node.ID
 			m, err := toolsnodes.ModelSettingsOf(x, in)
 			if err != nil {
 				return nil, "", err

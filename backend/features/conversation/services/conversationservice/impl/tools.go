@@ -150,6 +150,29 @@ func allowed(r *round) map[string]bool {
 	return out
 }
 
+// maxUsedTools bounds how many tools a conversation's rounds keep sending
+// because earlier ones called them.
+const maxUsedTools = 20
+
+// usedTools are the tools the rounds sent as history called, the latest
+// first.
+func (s *service) usedTools(args features.ServiceArgs, r *round) []string {
+	if len(r.history) == 0 {
+		return nil
+	}
+	ids := make([]uint64, len(r.history))
+	for i, h := range r.history {
+		ids[i] = h.ID
+	}
+	var names []string
+	err := s.owned(args).Model(&tools.ToolCall{}).Where("round_id IN ? AND name <> ?", ids, tools.FinderID).
+		Group("name").Order("MAX(id) DESC").Limit(maxUsedTools).Pluck("name", &names).Error
+	if err != nil {
+		log.With("conversationId", r.conversation.ID).Warn(args.Context(), "cannot read the tools the conversation used, so the model finds them again: %v", err)
+	}
+	return names
+}
+
 // checkClientTools rejects client tools the browser may not declare.
 func checkClientTools(args conversationservice.SendArgs) *features.ServiceResponse {
 	if len(args.ClientTools) > maxClientTools {

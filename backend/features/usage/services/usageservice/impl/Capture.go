@@ -19,6 +19,16 @@ func (s *service) Capture(args usageservice.CaptureArgs) usageservice.CaptureRes
 	if err := authz.Check(args.Context(), args.Principal, action, resource).Err(action, resource); err != nil {
 		return usageservice.CaptureResponse{Common: *args.Fail(authz.Status, err)}
 	}
+	// Another person's prompts need the right to see others' usage (forge 15k)
+	var rec usage.Record
+	if err := s.db.WithContext(args.Context()).Scopes(db.InTenant(args.Principal.TenantID)).Limit(1).Find(&rec, args.RecordID).Error; err != nil {
+		return usageservice.CaptureResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
+	}
+	if rec.ID != 0 && rec.UserID != args.Principal.UserID {
+		if err := authz.Check(args.Context(), args.Principal, "usage.viewAll", resource).Err("usage.viewAll", resource); err != nil {
+			return usageservice.CaptureResponse{Common: *args.Fail(authz.Status, err)}
+		}
+	}
 	var c usage.Capture
 	err := s.db.WithContext(args.Context()).Scopes(db.InTenant(args.Principal.TenantID)).Where("record_id = ?", args.RecordID).First(&c).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {

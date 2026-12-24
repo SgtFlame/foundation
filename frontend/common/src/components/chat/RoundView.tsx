@@ -1,4 +1,5 @@
 import { Alert, Box, Button, Chip, CircularProgress, Divider, IconButton, Paper, Stack, Tooltip, Typography } from '@mui/material'
+import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import { roundStopped, type ChatMode, type RoundFeedback, type RoundSegment } from '../../services/Conversation.ts'
 import MarkdownText from '../markdown/MarkdownText.tsx'
@@ -47,6 +48,7 @@ export interface RoundActions {
   onAnswerTool?: (round: ChatRound, callId: string, answer: ToolAnswer) => Promise<void>
   clientTools?: readonly ChatClientToolContribution[] // for their titles and cards
   onOpenLink?: (href: string) => boolean // a click on a reply's link; true when followed (workbench: links)
+  onDebug?: (round: ChatRound) => void // opens what the round did; given only to who may (forge 15k)
   onUndoSwitch?: (round: ChatRound) => void // runs a round the pre-mode switched again in the mode it left (forge 15f)
 }
 
@@ -66,6 +68,7 @@ function RoundView({
   onUndoSwitch,
   clientTools,
   onOpenLink,
+  onDebug,
 }: { round: ChatRound; levels: readonly ChatLevel[]; modes?: readonly ChatMode[]; switched?: boolean } & RoundActions) {
   // the person's own name opens their card (forge 26l-3d)
   const me = useSession().account?.user
@@ -209,6 +212,13 @@ function RoundView({
           )}
           {changedSomething(round) && <RoundUndo round={round} />}
           {round.reply && <TimeStamp value={answeredAt(round)} more={round.latencyMs ? `Answered in ${(round.latencyMs / 1000).toFixed(1)} s` : undefined} />}
+          {onDebug && !round.id.startsWith('local-') && (
+            <Tooltip title="Debug this round: every model call, its prompt and tools">
+              <IconButton className="round-footer" size="small" aria-label="Debug this round" onClick={() => onDebug(round)} sx={{ opacity: 0, transition: 'opacity 120ms', '&:focus-visible': { opacity: 1 } }}>
+                <BugReportOutlinedIcon sx={{ fontSize: 16 }} />
+              </IconButton>
+            </Tooltip>
+          )}
           <Typography className="round-footer" variant="caption" color="text.secondary" sx={{ opacity: 0, transition: 'opacity 120ms' }}>
             {footer(round, levels)}
           </Typography>

@@ -14,6 +14,9 @@ func ContributeAccess(reg *extensions.Registry) {
 		Actions: []authz.Action{
 			{Name: "read", Title: "Read your conversations", Class: authz.ClassSelf},
 			{Name: "write", Title: "Chat", Class: authz.ClassSelf},
+			// Asked on the tenant, so owning the conversation is not enough
+			// (forge 15k): it shows the instructions a mode's author wrote
+			{Name: "debug", Title: "Debug your chat rounds: every model call, its prompt and tools", Class: authz.ClassAdmin},
 		},
 	})
 }

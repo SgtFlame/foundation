@@ -52,7 +52,10 @@ type Loop struct {
 // Messages; Tools and ToolChoice are the loop's.
 type RunArgs struct {
 	chatservice.CompleteArgs
-	Tools    []Tool // what the model may call, already filtered by policy
+	// Tools are what the model may call, already filtered by policy. The
+	// Deferred ones are not sent until it finds them with tools.find, which
+	// the loop then adds (forge 15j).
+	Tools    []Tool
 	Settings toolssettings.Tools
 	// Allowed are the write tools allowed without asking (the
 	// conversation's "Always allow"); an "always" approval adds to it.
@@ -112,11 +115,7 @@ type Outcome struct {
 // steps with calls it must answer.
 func (l Loop) Run(args RunArgs) Outcome {
 	ctx := args.Context()
-	specs, byWire := make([]chatservice.ToolSpec, 0, len(args.Tools)), map[string]Tool{}
-	for _, t := range args.Tools {
-		specs = append(specs, chatservice.ToolSpec{Name: wireName(t.ID), Description: t.Description, Parameters: t.Input})
-		byWire[wireName(t.ID)] = t
-	}
+	offer := offer(args.Tools)
 	if args.Allowed == nil {
 		args.Allowed = map[string]bool{}
 	}
@@ -131,7 +130,7 @@ func (l Loop) Run(args RunArgs) Outcome {
 	for step := 1; ; step++ {
 		req := args.CompleteArgs
 		req.Messages = messages
-		if len(specs) > 0 {
+		if specs := offer.specs(); len(specs) > 0 {
 			req.Tools = specs
 		}
 		final := step > maxSteps
@@ -155,7 +154,7 @@ func (l Loop) Run(args RunArgs) Outcome {
 		if len(resp.Message.ToolCalls) == 0 || final || ctx.Err() != nil {
 			break
 		}
-		results := l.runCalls(args, step, resp.Message.ToolCalls, byWire, &out)
+		results := l.runCalls(args, step, resp.Message.ToolCalls, offer, &out)
 		messages = append(messages, resp.Message, chatservice.Message{Role: chatservice.RoleTool, Results: results})
 		if ctx.Err() != nil {
 			break
@@ -235,11 +234,11 @@ func (l Loop) complete(args RunArgs, req chatservice.CompleteArgs, said bool) ch
 // runCalls runs one step's calls and returns their results in order. Runs
 // of calls that neither ask nor run in the browser go in parallel; the
 // rest one at a time, so the user is asked one thing at once.
-func (l Loop) runCalls(args RunArgs, step int, calls []chatservice.ToolCall, byWire map[string]Tool, out *Outcome) []chatservice.ToolResult {
+func (l Loop) runCalls(args RunArgs, step int, calls []chatservice.ToolCall, offer *offered, out *Outcome) []chatservice.ToolResult {
 	results := make([]chatservice.ToolResult, len(calls))
 	records := make([]ToolCall, len(calls))
 	quiet := func(c chatservice.ToolCall) bool {
-		t, ok := byWire[c.Name]
+		t, ok := offer.byWire[c.Name]
 		return !ok || (!t.Effect.Asks() && !t.Client())
 	}
 	for i := 0; i < len(calls); {
@@ -252,7 +251,7 @@ func (l Loop) runCalls(args RunArgs, step int, calls []chatservice.ToolCall, byW
 		var wg sync.WaitGroup
 		for k := i; k < j; k++ {
 			wg.Go(func() {
-				records[k], results[k] = l.call(args, step, k+1, calls[k], byWire)
+				records[k], results[k] = l.call(args, step, k+1, calls[k], offer)
 			})
 		}
 		wg.Wait()
@@ -263,10 +262,10 @@ func (l Loop) runCalls(args RunArgs, step int, calls []chatservice.ToolCall, byW
 }
 
 // call runs one call and records it.
-func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, byWire map[string]Tool) (ToolCall, chatservice.ToolResult) {
+func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, offer *offered) (ToolCall, chatservice.ToolResult) {
 	start := time.Now()
 	meta := args.Meta
-	tool, found := byWire[c.Name]
+	tool, found := offer.byWire[c.Name]
 	rec := ToolCall{
 		Tenanted: db.TenantOf(args.Principal), Owned: db.OwnedBy(args.Principal),
 		ConversationID: meta.ConversationID, RoundID: meta.RoundID, RunID: meta.RunID, NodeID: meta.NodeID,
@@ -314,6 +313,9 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, byWire map
 	if !found {
 		return end(StatusFailed, nil, fmt.Sprintf("There is no tool named %q.", c.Name))
 	}
+	// Called by its name without being found first: its schema goes with
+	// the next step, so a call that does not match can be corrected
+	offer.load(tool.ID)
 	if err := CheckArgs(tool.Input, c.Args); err != nil {
 		return end(StatusFailed, nil, "The call does not match the tool's input schema: "+err.Error()+". Correct the arguments and call it again.")
 	}

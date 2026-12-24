@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Alert, Box, CircularProgress, Dialog, DialogContent, DialogTitle, Stack, Typography } from '@mui/material'
 import { log } from '../../../logging/index.ts'
+import { messageText } from '../../../editors/round/view.ts'
 import { Usage, type CaptureResponse } from '../../../services/Usage.ts'
 
 function Block({ title, text }: { title: string; text: string }) {
@@ -33,7 +34,8 @@ function CaptureContent({ recordId }: { recordId: string }) {
   return (
     <Stack spacing={1}>
       {capture.system && <Block title="System" text={capture.system} />}
-      {capture.messages?.map((m, i) => <Block key={i} title={m.role} text={m.content} />)}
+      {capture.messages?.map((m, i) => <Block key={i} title={m.role} text={messageText(m)} />)}
+      {capture.tools && capture.tools.length > 0 && <Block title={`${capture.tools.length} tools`} text={JSON.stringify(capture.tools, null, 2)} />}
       <Block title="Reply" text={capture.reply ?? ''} />
     </Stack>
   )

@@ -25,6 +25,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/retrieval"
 	"github.com/SgtFlame/foundation/backend/features/tools"
 	"github.com/SgtFlame/foundation/backend/features/tools/nodes"
+	"github.com/SgtFlame/foundation/backend/features/usage"
 )
 
 // fakeChat replies with the words of the last message, and "A title" to
@@ -78,7 +79,7 @@ func newTestService(t *testing.T, chat *fakeChat) (*service, *[]conversation.Gat
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Migrate(gdb, slices.Concat(conversation.Models(), retrieval.Models(), tools.Models(), cognition.Models())...); err != nil {
+	if err := db.Migrate(gdb, slices.Concat(conversation.Models(), retrieval.Models(), tools.Models(), cognition.Models(), usage.Models())...); err != nil {
 		t.Fatal(err)
 	}
 	reg := extensions.NewRegistry()
