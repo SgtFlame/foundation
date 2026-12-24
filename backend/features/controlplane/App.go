@@ -152,7 +152,7 @@ func upgradeApp(args features.ServiceArgs, store live.Store, b *bus.Bus, in apps
 		return res.Seq, nil
 	}
 	changed := false
-	for _, p := range doc.Parts.Entities {
+	for _, p := range byRelation(doc.Parts.Entities) {
 		want := p.Entity
 		want.Version = 0
 		var have records.EntityType
@@ -257,6 +257,35 @@ func upgradeApp(args features.ServiceArgs, store live.Store, b *bus.Bus, in apps
 	}
 	log.Info(ctx, "upgraded the infrastructure app in the root tenant to version %d", draft.Published)
 	return nil
+}
+
+// byRelation puts each entity type after those its relations name, since
+// importing one that names a type not there yet is refused: a release that
+// adds monAlert and monRule must import monRule first, whatever the files'
+// order. Otherwise the order is kept.
+func byRelation(parts []apps.EntityPart) []apps.EntityPart {
+	out := make([]apps.EntityPart, 0, len(parts))
+	seen := map[string]bool{}
+	var take func(p apps.EntityPart)
+	take = func(p apps.EntityPart) {
+		if seen[p.ID] {
+			return
+		}
+		seen[p.ID] = true
+		for _, f := range p.Entity.Fields {
+			if f.Relation == nil {
+				continue
+			}
+			if i := slices.IndexFunc(parts, func(o apps.EntityPart) bool { return o.ID == f.Relation.Entity }); i >= 0 {
+				take(parts[i])
+			}
+		}
+		out = append(out, p)
+	}
+	for _, p := range parts {
+		take(p)
+	}
+	return out
 }
 
 // pubOf is an entity type's last published version, 0 when none.

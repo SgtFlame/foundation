@@ -2470,3 +2470,8 @@ Live connections close within 10 seconds of their account being switched off or 
 ### Forge 77b-3: lessons written by a program (2026-12-24)
 
 What Claude Code needed to write lessons and guides on production: `liveclient.Naming` for the global tenant (`Live.md`), `guide.import` keeping the audio of what still says the same (`Guides.md`), a lesson's room no longer bringing an old article back over one changed by command (`Nexus.md`), and a Super Administrator giving *Global spaces administrator* to others from Administration › Roles (`RBAC.md`), each under *Changed in forge 77b-3*.
+
+
+### Forge 77b-4: help in a tenant (2026-12-24)
+
+An account let into a tenant for a while to find a defect's cause, which leaves by itself (`MultiTenant.md`), the *Support* role and grants that do not make a member (`RBAC.md`), and everyone's jobs without what they handled (`Jobs.md`), each under *Changed in forge 77b-4*.

@@ -64,7 +64,11 @@ type stack struct {
 // newStack is the live core with records and apps, as serve wires them,
 // the infrastructure app seeded into the root tenant and the control
 // plane's followers running.
-func newStack(t *testing.T) *stack {
+func newStack(t *testing.T) *stack { return newStackAfter(t, nil) }
+
+// newStackAfter is newStack where before, when given, runs on the live core
+// ahead of the seed, such as to install what an older release did.
+func newStackAfter(t *testing.T, before func(args features.ServiceArgs, svc appservice.Service, b *bus.Bus)) *stack {
 	reg := extensions.NewRegistry()
 	cognitionnodes.Contribute(reg)
 	uinodes.Contribute(reg)
@@ -121,6 +125,9 @@ func newStack(t *testing.T) *stack {
 		return appimpl.Deps{Projections: p, DB: gdb, Bus: b, Subscriptions: subs, Registry: reg}
 	}))
 	args := features.ServiceArgs{Ctx: ctx}
+	if before != nil {
+		before(args, svc, b)
+	}
 	if err := controlplane.SeedApp(args, p, svc, b); err != nil {
 		t.Fatal(err)
 	}
