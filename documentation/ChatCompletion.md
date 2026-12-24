@@ -231,6 +231,14 @@ Forge's part 15h ([forge 015h-ModeBuilder.md](../../forge/documentation/plans/ar
 ## Changed in forge 15i
 **The Personal mode is called *Default*** (2026-12-24): the label of Chronicle's `chat.mode` contribution and its graph's name. The id of both stays `personal`, since conversations, rounds and settings hold it; sections above that say *Personal* mean this mode. The `chat.modes` section is at version 2, whose `Migrate` gives a stored list the new name unless somebody chose another. Tests: `conversation/settings/migrate_test.go`.
 
+## Changed in forge 15j
+**A round is told whom it talks to** (2026-12-24, [forge 015j-CallMeByName.md](../../forge/documentation/plans/archive/015j-CallMeByName.md)):
+- **The `chat.you` section** (`conversationsettings.You`): `callMe` (user scope only; empty is the first word of the display name), `tone` (`relaxed`, the default, `neutral` or `formal`) and `prompt` (application and tenant scopes), a Go template over `displayName`, `callMe` and `tone`. `You.Render(displayName)` is its text; names are put on one line, cut to 80 bytes and quoted.
+- **`host.AddContext`** puts it after the mode's instructions and before the context (`impl/person.go`), so every mode has it without a node of its own. A round goes on without it when the section cannot be read or its template fails.
+- **`conversationimpl.WithDisplayName`** reads the name, wired in both `serve.go` to `identity.DisplayName`, which, unlike `UserName`, never falls back to the username.
+- A `CallHost` (Run mode) adds nothing: it talks to no person.
+- Tests: `conversation/settings/you_test.go`, `conversationservice/impl/person_test.go`.
+
 ## Changed in forge 15k
 **Default sends its everyday tools and finds the rest** (`Tools.md` › *Changed in forge 15k*): `kb.`, `chronicle.`, `web.`, `time.`, `workbench.`, `chat.askChoice`, `chat.askForm` and `workspace.switch` are *Always sent* by its *Tools* node, and its instructions tell it to search with `tools.find` before saying it cannot do something. "Hello there" went from 370 KB to 13 KB. A tenant with its own published copy of the graph still sends every tool until *Always sent* is set there. A new mode that offers more than a couple of dozen tools sets *Always sent* too.
 
