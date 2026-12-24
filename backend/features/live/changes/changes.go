@@ -357,6 +357,9 @@ func Apply(args features.ServiceArgs, deps Deps, a ApplyArgs) (Applied, *feature
 	}
 	// Noted before it is done, so that it can be taken back whatever
 	// happens to this process meanwhile
+	if err := deps.keepSent(args, a.Preview, k); err != nil {
+		return Applied{}, args.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot note the change's commands"))
+	}
 	if err := deps.note(args, a.Preview, k.record(request, 0)); err != nil {
 		return Applied{}, args.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot note the change"))
 	}
@@ -414,6 +417,8 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		"Decides commands in order as one request, committing nothing, and gives what they would make, change and delete by name, what would start by itself, a one-line summary, and an id that change.apply takes for 30 minutes.", Show)
 	call(reg, deps, "change.list", "Changes made",
 		"Lists the changes the caller applied from previews in the last 30 days in this tenant, newest first, and whether each has been taken back.", Made)
+	call(reg, deps, "change.read", "A change's commands",
+		"Gives one change the caller applied from a preview in the last 30 days, by its request id, with its commands and the ids of what each touched, for keeping it as a file. Refused to an account that is in the tenant only to help.", Read)
 	call(reg, deps, "change.takeBack", "Take back a change",
 		"Previews putting back what one of the caller's applied changes did, by its request id: change.apply then commits it like any preview. Refused, by name, where someone changed the same thing since.", TakeBack)
 	call(reg, deps, "change.apply", "Apply a preview",

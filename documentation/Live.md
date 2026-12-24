@@ -370,3 +370,7 @@ Whoever applied a change can take it back. Two more live calls beside `change.pr
 ## Changed in forge 77b-3: a program names the global tenant
 
 `liveclient.Naming(ctx, tenant)` makes the client's frames under that context name a tenant, as the browser's `LiveTenant` does; only the global tenant (`2`) may be named from another, by an account holding *Global spaces administrator* there or a guest of one of its spaces. `change.preview` and `change.apply` run there like anywhere else, and their summary begins *In Axiom's global space, seen by every tenant*. A preview belongs to the tenant it was made in: `apply` must name the same one. Tests: `TestNaming`, `TestGlobal`.
+
+## Changed in forge 77c-1: an applied change is read with its commands
+
+`change.read {request}` gives one change the caller applied from a preview, for as long as it is listed: title, summary, time, tenant, and its commands in order, each with its target and the type, id and first event of everything it touched (`features/live/changes/read.go`). The commands are kept beside the change in `changes_made_<tenant>`, compressed, under `<account>.<preview>.ops`; what each touched is read from the stream. A change that takes another back has none, since they would carry the old values. Another account's change is `change_not_found`, one applied before this `commands_not_kept`, and an account that is in the tenant only to help it is refused (`helping`): what it changed there is the tenant's. Test: `TestReadChange`.
