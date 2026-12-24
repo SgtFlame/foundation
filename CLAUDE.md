@@ -412,3 +412,6 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **Large values are shared** (forge 72f-2, `documentation/Live.md` › *Changed in forge 72f-2*): read an installed app or another large projected value that is read often with `live.Decode[T]`, which decodes it once for all its readers, and never change what it or `installs.Running` gives; never query on another connection inside a database transaction, since a process has a fixed number of them. Follow projections only through `Projections.Watch|Updates|WaitFor`, which share one NATS consumer per projection and process, never with a KV watch of your own: NATS refuses thousands. A trigger that acts on what a change set reads *On record changed*'s `values` and `by`, never `record`, which is the record as it is when the run starts.
+
+
+**A client that stays signed in** (forge 77a-1, `documentation/Live.md` › *Changed in forge 77a-1*): a Go program talks to a server through `liveclient`, which renews its session, reconnects and sends a command again under its id; never refresh a session yourself, since a refresh token used twice ends it for everyone who shares it (`liveclient.Keeper`), and report `ErrUnknown` rather than sending again under a new id.
