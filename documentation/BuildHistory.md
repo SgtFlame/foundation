@@ -2465,3 +2465,8 @@ Live connections close within 10 seconds of their account being switched off or 
 ### Forge 77b-2: taking a change back (2026-12-24)
 
 `change.list` and `change.takeBack` (`features/live/changes/takeback.go`): what an account applied in the last 30 days, and a preview of putting one of them back (`Live.md` and `Records.md` › *Changed in forge 77b-2*). Records come back through the internal `record.putBack` over `data.WalkBack`, the first way to make a deleted record again; definitions through `ops.PlanUndo`. New on the bus: `Bus.Commit` and `Bus.Since`.
+
+
+### Forge 77b-3: lessons written by a program (2026-12-24)
+
+What Claude Code needed to write lessons and guides on production: `liveclient.Naming` for the global tenant (`Live.md`), `guide.import` keeping the audio of what still says the same (`Guides.md`), a lesson's room no longer bringing an old article back over one changed by command (`Nexus.md`), and a Super Administrator giving *Global spaces administrator* to others from Administration › Roles (`RBAC.md`), each under *Changed in forge 77b-3*.
