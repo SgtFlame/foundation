@@ -2503,6 +2503,8 @@ Administration › Tenants › Members says when every account is already a memb
 
 `infracli.MailSenderCommand` (`cli infra mail-sender`: sets the fields of `identity.mail` it is given, and sends a test that is tried again while a provider's new password does not work yet) and the live call `identity.mail.test` (`wiring/mailtest.go`) ([MultiTenant.md](../MultiTenant.md)). The script that uses it, `mail-setup.sh`, is Forge's.
 
+- **Forge 15j** (2026-12-24): a chat round is told the person's display name, what to call them and a tone, by the new `chat.you` settings (`ChatCompletion.md` › *Changed in forge 15j*).
+
 ### Forge 23k-2: domains whose DNS Axiom keeps (2026-12-24)
 
 `features/azure/arm` (the Azure Resource Manager client, taken out of `infra.azure`), `features/dns` (`dns.zone@1`, `dns.azure`, `dnstest.zones`, `contracttest`), `features/domains` (`infraDomain`, checks as keyed jobs, the `domain.*` tools, *Check domain* and *Change domain*), wired in `wiring/dns.go` ([Domains.md](../Domains.md)).
