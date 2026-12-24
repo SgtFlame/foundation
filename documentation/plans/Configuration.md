@@ -22,7 +22,7 @@
 
 ## TODO
 ### Review after seeing it ★
-- **The model catalog in the generic form** (slice 2): decide whether the catalog, pricing tiers included, needs a table editor.
+- **The model catalog in the generic form** (slice 2): decide whether the catalog, pricing tiers included, needs a table editor. Since forge 89f each model is edited in a tab of its own.
 
 ### Not built yet
 - Export and import, and reverting to a revision.
@@ -30,4 +30,3 @@
 - Custom section editors.
 - The sections `ai.embed`, `index`, `ui.appearance`, `ui.dashboard` and `ai.budget`.
 - App-scope settings in the application database, with the `db.ForTenant` resolver ([MultiTenant.md](MultiTenant.md)).
-- **Seen while verifying**: the scope selector's *App* tooltip says "read-only for you" to an *Application Administrator*, who may write its secrets; and a read-only field still shows its reset button.

@@ -47,6 +47,7 @@ func ContributeSettings(reg *extensions.Registry) {
 		Title:       "Notifications",
 		Description: "How long read notifications are kept, and the kinds you are not notified of.",
 		Category:    []string{"Applications", "Notifications"},
+		Scopes:      []string{"app", "tenant", "user"},
 		Schema:      json.RawMessage(schema),
 		Defaults:    defaults,
 	})
