@@ -2514,6 +2514,10 @@ Administration › Tenants › Members says when every account is already a memb
 
 `features/azure/arm` (the Azure Resource Manager client, taken out of `infra.azure`), `features/dns` (`dns.zone@1`, `dns.azure`, `dnstest.zones`, `contracttest`), `features/domains` (`infraDomain`, checks as keyed jobs, the `domain.*` tools, *Check domain* and *Change domain*), wired in `wiring/dns.go` ([Domains.md](../Domains.md)).
 
+### Forge 23k-3: mail on Axiom's servers, per domain and tenant (2026-12-24)
+
+`features/mailhosting` (`mail.hosting@1`, `mail.azure`, `hosttest.mail`, `contracttest`), `features/mailservice` (`infraMailService`, the check as a keyed job, `mailService.*` and `mailbox.*` tools and calls, the queries `mail.service` and `mail.tenants`, *Change mail service* and *Change mailbox*, `Sender` and `Take` for each message), `wiring.Env.MailRelay`, `domains/domainstest`, usage `Quantity` ([MailService.md](../MailService.md)).
+
 ### Forge 89g: no DevTools tab in a release (2026-12-24)
 
 `tabs/devtools/contributions.ts` contributes the DevTools tab unless the app is built with `VITE_DEVTOOLS=off`, which Forge's release workflow sets. The variable is read at build time, so the tab's code is left out of the bundle too. A development server and a local build have the tab.
