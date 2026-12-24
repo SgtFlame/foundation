@@ -356,3 +356,13 @@ For Nexus spaces (`Nexus.md` › *Changed in forge 68x*), usable by any feature 
 - **`ResourceType.Under`** says where a type's resources live below the tenant (`app:nexus`), `authz.ResourceOf(p, type, id)` builds the path, and **`principal.may('<type>.<action>', id)`** asks it in a row rule (`authz.May`).
 - **`authz.HeldWith`** lists every action of a type held on a resource through the grants and roles the caller found itself, for a command that must decide on the records it read.
 - A role of Named permissions alone (*Space moderator*) is not offered as an audience: holding it on the tenant says nothing about who someone is there.
+
+## Changed in forge 77b-3: who administers the global tenant's role
+
+*Global spaces administrator* could be granted only from a session in the global tenant, which nobody can have, so whoever got it when that tenant was made was the only one who ever could.
+
+- **A Super Administrator grants, lists and revokes it from their own tenant**: `authzservice` lets them act on exactly `tenant:2` (`service.reaches`), and on nothing below it or in any other tenant. Everyone else still gets 404.
+- **Only a role `Pinned` to the global tenant** is granted there (`invalid_grant`), and only to a member of some tenant, never a guest (`authz.IsMember` in place of a membership of the tenant, which has none).
+- A role's DTO carries `pinned`. **Administration › Roles** offers the role on that tenant alone, and lists who holds it; asked by anyone but a Super Administrator the list is empty.
+
+Test: `TestGlobalSpacesAdministrator`.

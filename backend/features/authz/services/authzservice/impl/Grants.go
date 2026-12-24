@@ -17,11 +17,17 @@ func (s *service) Grants(args authzservice.GrantsArgs) authzservice.GrantsRespon
 			return authzservice.GrantsResponse{Common: *internal(args.ServiceArgs, err)}
 		}
 		resource, under = authz.Tenant(args.Principal), true
-		if roles[args.RoleID].Scope == authz.OnApp {
+		switch r := roles[args.RoleID]; {
+		case r.Scope == authz.OnApp:
 			resource, under = authz.OnApp, false
+		case r.Pinned != 0: // held only there; elsewhere nobody holds it
+			resource, under = authz.Resource("tenant", r.Pinned), false
+			if !s.reaches(args.Principal, resource) {
+				return authzservice.GrantsResponse{Common: features.OK()}
+			}
 		}
 	}
-	if !inTenant(args.Principal, resource) {
+	if !s.reaches(args.Principal, resource) {
 		return authzservice.GrantsResponse{Common: *outside(args.ServiceArgs, resource)}
 	}
 	if f := check(args.ServiceArgs, "grant.read", resource); f != nil {

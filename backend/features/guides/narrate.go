@@ -219,6 +219,48 @@ func ownClips(d live.Decision, deps Deps, s *Step) {
 	}
 }
 
+// keepClips gives an imported step the audio its guide's draft already has
+// for it (forge 77b-3), whoever's it is, so that a guide loaded again from
+// its file is spoken again only where its words or voice changed: a spoken
+// clip for a segment that says the same in the same voice, and a recording
+// while the segment says what it was recorded for.
+func keepClips(s *Step, had []Step, voice string) {
+	i := slices.IndexFunc(had, func(h Step) bool { return h.ID == s.ID })
+	if i < 0 || s.Narration == nil {
+		return
+	}
+	was := had[i]
+	for _, seg := range s.Narration.Segments {
+		if _, has := s.Clips[seg.ID]; has {
+			continue
+		}
+		c, ok := was.Clips[seg.ID]
+		if !ok {
+			for _, x := range was.Clips {
+				if !x.Recorded && x.Key == ClipKey(seg, voice) {
+					c, ok = x, true
+				}
+			}
+		}
+		if !ok || !c.saysStill(seg, was, voice) {
+			continue
+		}
+		s.Clips = cloneClips(s.Clips)
+		s.Clips[seg.ID] = c
+	}
+}
+
+func (c Clip) saysStill(seg ssml.Segment, was Step, voice string) bool {
+	if !c.Recorded {
+		return c.Key == ClipKey(seg, voice)
+	}
+	if was.Narration == nil {
+		return false
+	}
+	i := slices.IndexFunc(was.Narration.Segments, func(x ssml.Segment) bool { return x.ID == seg.ID })
+	return i >= 0 && ClipKey(was.Narration.Segments[i], "") == ClipKey(seg, "")
+}
+
 func uploadedBy(args features.ServiceArgs, deps Deps, file string) bool {
 	if deps.Files == nil {
 		return true // a test stack without files

@@ -181,6 +181,20 @@ func TestLessonArticles(t *testing.T) {
 		t.Fatalf("a title edit changed the article: %s", l["body"])
 	}
 
+	// An article written by nexus.lesson.update (forge 77b-3) is what the
+	// room opens next, not the older working copy
+	const newer = "## Make a space\n\nFirst press New space. Written from a file."
+	s.ok(cy, "lesson.update", "l1", map[string]any{"text": newer, "body": prosemirror.FromMarkdown(newer)})
+	s.settle()
+	if cur, _ := room.Load(user(ana)); !strings.Contains(cur, "Written from a file") {
+		t.Fatalf("the room brings the old article back: %s", cur)
+	}
+	edit(ana, "Written from a file", "Written together")
+	until(t, "the working copy leads again", func() bool {
+		cur, _ := room.Load(user(cy))
+		return strings.Contains(cur, "Written together")
+	})
+
 	// An unpublished lesson's Publish publishes its working copy
 	s.ok(cy, "lesson.add", "l2", map[string]any{"channel": "les", "section": "s1", "title": "Channels"})
 	s.settle()

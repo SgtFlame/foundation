@@ -293,14 +293,29 @@ func (c *Client) read(conn *websocket.Conn) {
 	}
 }
 
+type namedKey struct{}
+
+// Naming makes the frames sent with a context name a tenant other than the
+// session's own (forge 77b-3). A member's session reaches the global tenant
+// this way, as its guest or as a Global spaces administrator; the server
+// ignores any other tenant a member names.
+func Naming(ctx context.Context, tenant string) context.Context {
+	return context.WithValue(ctx, namedKey{}, tenant)
+}
+
+func named(ctx context.Context) string {
+	s, _ := ctx.Value(namedKey{}).(string)
+	return s
+}
+
 func (c *Client) send(ctx context.Context, v any) error {
 	conn, err := c.live(ctx)
 	if err != nil {
 		return err
 	}
 	raw, _ := json.Marshal(v)
-	if c.Tenant != "" && len(raw) > 2 {
-		tenant, _ := json.Marshal(c.Tenant)
+	if name := cmp.Or(named(ctx), c.Tenant); name != "" && len(raw) > 2 {
+		tenant, _ := json.Marshal(name)
 		raw = append(append([]byte(`{"tenant":`), tenant...), append([]byte{','}, raw[1:]...)...)
 	}
 	if err := conn.Write(ctx, websocket.MessageText, raw); err != nil {

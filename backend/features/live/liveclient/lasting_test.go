@@ -212,3 +212,33 @@ func TestLasting(t *testing.T) {
 		t.Errorf("heard %q at the end", got)
 	}
 }
+
+// A member's session names the global tenant for one request (forge
+// 77b-3), and its other frames name none.
+func TestNaming(t *testing.T) {
+	s := &relay{in: map[*websocket.Conn]uint32{}}
+	srv := httptest.NewServer(s)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	c := New(srv.URL, "ana", "pw")
+	defer c.Close()
+	for _, x := range []context.Context{ctx, Naming(ctx, "2"), ctx} {
+		if _, stop, err := c.Watch(x, "some.query", nil, nil); err != nil {
+			t.Fatal(err)
+		} else {
+			stop()
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var named []any
+	for _, f := range s.frames {
+		if f["type"] == "subscribe" {
+			named = append(named, f["tenant"])
+		}
+	}
+	if len(named) != 3 || named[0] != nil || named[1] != "2" || named[2] != nil {
+		t.Fatalf("the tenants named: %v", named)
+	}
+}

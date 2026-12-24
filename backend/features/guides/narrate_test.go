@@ -158,6 +158,30 @@ func TestNarrationClips(t *testing.T) {
 	if pc := g.Published.Content.Steps[0].Clips; len(pc) != 2 || pc["s2"].File.ID != "rec1" {
 		t.Fatalf("published clips %+v", pc)
 	}
+	// Loaded again from its file, which holds no clips, it keeps the audio of
+	// what it still says; one sentence changed is spoken alone (forge 77b-3)
+	g = st.guide(1, id, res.Seq)
+	file := func() m {
+		steps := []guides.Step{}
+		for _, s := range g.Steps {
+			s.Clips = nil
+			steps = append(steps, s)
+		}
+		return m{"content": m{"title": g.Title, "voice": g.Voice, "steps": steps}}
+	}
+	res = st.ok("guide.import", id, file())
+	if g = st.guide(1, id, res.Seq); len(g.Steps[0].Clips) != 2 || !g.Steps[0].Clips["s2"].Recorded || len(guides.Narrations(g, nil, "")) != 0 {
+		t.Fatalf("imported again: clips %+v, to speak %+v", g.Steps[0].Clips, guides.Narrations(g, nil, ""))
+	}
+	changed := *g.Steps[0].Narration
+	changed.Segments = append([]ssml.Segment{{ID: "s1", Spans: []ssml.Span{{Text: "Pull this tab to the right half."}}}}, changed.Segments[1:]...)
+	g.Steps[0].Narration = &changed
+	res = st.ok("guide.import", id, file())
+	g = st.guide(1, id, res.Seq)
+	if ns := guides.Narrations(g, nil, ""); len(ns) != 1 || ns[0].Segment != "s1" || !g.Steps[0].Clips["s2"].Recorded {
+		t.Fatalf("one sentence changed: %+v, clips %+v", ns, g.Steps[0].Clips)
+	}
+	nr.run(id, res.Seq)
 	// A removed segment's clip goes with it
 	res = st.ok("guide.setNarration", id, m{"step": "d", "text": "Drag this tab to the right half."})
 	if g = st.guide(1, id, res.Seq); len(g.Steps[0].Clips) != 1 || len(g.Published.Content.Steps[0].Clips) != 2 {

@@ -45,6 +45,7 @@ export async function peopleFor(resource: string, tenantId: string): Promise<Per
 // Whether a role may be granted on resource: app roles only on "app"
 export function grantable(role: Role, resource: string): boolean {
   if (role.scope === 'app') return resource === 'app'
+  if (role.pinned) return resource === `tenant:${role.pinned}`
   // An app's role: on the tenant, or on the app and below
   if (role.app) return /^tenant:\d+$/.test(resource) || resource.split('/')[1] === `app:${role.app}`
   return resource.startsWith('tenant:')

@@ -308,3 +308,24 @@ func TestCommands(t *testing.T) {
 		t.Error("a secret's command was described")
 	}
 }
+
+// In the global tenant (forge 77b-3) the summary says who sees it, and the
+// preview is applied there and nowhere else.
+func TestGlobal(t *testing.T) {
+	f := setup(t)
+	g := args()
+	g.Principal.TenantID = features.GlobalTenantID
+	p, fail := changes.Show(g, f.deps, changes.PreviewArgs{Title: "Lessons", Commands: []changes.Command{cmd("entity.create", "", map[string]any{"name": "Lesson plan"})}})
+	if fail != nil || p.Status != "ready" {
+		t.Fatalf("%+v %+v", p, fail)
+	}
+	if !strings.HasPrefix(p.Summary, "In Axiom's global space, seen by every tenant: makes 1 ") {
+		t.Errorf("summary %q", p.Summary)
+	}
+	if _, fail := changes.Apply(args(), f.deps, changes.ApplyArgs{Preview: p.ID, Summary: p.Summary}); fail == nil {
+		t.Error("applied from another tenant")
+	}
+	if _, fail := changes.Apply(g, f.deps, changes.ApplyArgs{Preview: p.ID, Summary: p.Summary}); fail != nil {
+		t.Errorf("apply: %+v", fail)
+	}
+}

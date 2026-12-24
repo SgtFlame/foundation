@@ -201,7 +201,7 @@ function Grants({ role, people, fail }: { role: Role; people: Person[]; fail: (e
   const tenant = tenantOf(s)
   const [grants, setGrants] = useState<Grant[]>([])
   const [user, setUser] = useState('')
-  const [resource, setResource] = useState(role.scope === 'app' ? 'app' : tenant)
+  const [resource, setResource] = useState(role.scope === 'app' ? 'app' : role.pinned ? `tenant:${role.pinned}` : tenant)
   const [expires, setExpires] = useState('')
   const load = useCallback(() => {
     Authz.grants({ roleId: role.id }).then((r) => setGrants(r.grants), fail)
@@ -246,7 +246,7 @@ function Grants({ role, people, fail }: { role: Role; people: Person[]; fail: (e
       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 1 }}>
         <TextField select size="small" label="Person or agent" value={user} onChange={(e) => setUser(e.target.value)} sx={{ minWidth: 200 }}>
           {people
-            .filter((p) => !p.agent || role.scope !== 'app')
+            .filter((p) => (!p.agent || role.scope !== 'app') && (!role.pinned || (!p.agent && !p.guest)))
             .map((p) => (
               <MenuItem key={p.id} value={p.id}>
                 {p.agent && <SmartToyOutlined fontSize="small" sx={{ mr: 1, verticalAlign: 'middle' }} aria-label="Agent" />}
@@ -256,6 +256,8 @@ function Grants({ role, people, fail }: { role: Role; people: Person[]; fail: (e
         </TextField>
         {role.scope === 'app' ? (
           <TextField size="small" label="Resource" value="app" disabled />
+        ) : role.pinned ? (
+          <TextField size="small" label="Resource" value={resource} disabled helperText="The one tenant this role is held in" />
         ) : (
           <ResourcePicker value={resource} onChange={setResource} tenant={tenant} app={false} />
         )}

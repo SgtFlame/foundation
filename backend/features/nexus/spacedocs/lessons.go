@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
@@ -90,7 +91,22 @@ func (x *lessonDoc) Access(args features.ServiceArgs) (bool, *features.ServiceRe
 	return false, nil
 }
 
-// Load is the working copy, else the published article, as a document
+// behind tells whether a working copy without changes of its own is older
+// than the article: nexus.lesson.update wrote the article since (forge
+// 77b-3), and the room must not bring the old one back.
+func behind(wc, lesson data.Record) bool {
+	if truthy(wc["changed"]) {
+		return false
+	}
+	edited, err := time.Parse(time.RFC3339, str(lesson["editedAt"]))
+	if err != nil {
+		return false
+	}
+	at, err := time.Parse(time.RFC3339, str(wc["at"]))
+	return err != nil || !edited.Before(at.Truncate(time.Second))
+}
+
+// Load is the working copy, unless the article is newer, else the published article, as a document
 // file holds it, {format: 1, doc}.
 func (x *lessonDoc) Load(args features.ServiceArgs) (string, error) {
 	lesson, _, failed := x.read(args)
@@ -102,7 +118,7 @@ func (x *lessonDoc) Load(args features.ServiceArgs) (string, error) {
 		return "", err
 	}
 	var raw json.RawMessage
-	if wc != nil && hasDoc(wc["body"]) {
+	if wc != nil && hasDoc(wc["body"]) && !behind(wc, lesson) {
 		raw = wc["body"]
 	} else if doc, ok := Published(lesson); ok {
 		raw, _ = json.Marshal(doc)
