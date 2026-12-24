@@ -145,9 +145,9 @@ func PlanVersion(ctx context.Context, c Live, config string, version int, progre
 	return plan, nil
 }
 
-// signedIn is a client signed in to the root tenant with the password on
+// SignedIn is a client signed in to the root tenant with the password on
 // stdin's first line.
-func signedIn(ctx context.Context, server, username string) (*liveclient.Client, error) {
+func SignedIn(ctx context.Context, server, username string) (*liveclient.Client, error) {
 	line, err := readLine(os.Stdin)
 	if err != nil {
 		return nil, err
@@ -191,7 +191,7 @@ secret (forge 22b). Files of the same names are replaced.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 2*time.Minute)
 			defer cancel()
-			lc, err := signedIn(ctx, server, username)
+			lc, err := SignedIn(ctx, server, username)
 			if err != nil {
 				return err
 			}

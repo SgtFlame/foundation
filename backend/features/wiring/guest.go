@@ -14,6 +14,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/identity/guest"
 	"github.com/SgtFlame/foundation/backend/features/identity/guest/home"
+	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/rest/livehandlers"
 	"github.com/SgtFlame/foundation/backend/features/live/services/liveservice"
 	liveimpl "github.com/SgtFlame/foundation/backend/features/live/services/liveservice/impl"
@@ -43,6 +44,12 @@ func init() {
 		Name: "guests",
 		Contribute: func(reg *extensions.Registry, env *Env) error {
 			guest.Contribute(reg)
+			live.Calls.Register(reg, mailTestCall(func(ctx context.Context, m guest.Message) error {
+				if env == nil {
+					return guest.ErrNoSender
+				}
+				return sendDeploymentMail(ctx, env, m)
+			}))
 			// one live view of a guest's tenants (forge 68d-2)
 			home.Contribute(reg, func() home.Deps {
 				if env == nil || env.Identity == nil {
