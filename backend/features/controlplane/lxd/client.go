@@ -10,10 +10,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features/logging"
@@ -199,6 +201,33 @@ func (c *Client) Instance(ctx context.Context, name string) (Instance, error) {
 	var i Instance
 	_, err := c.do(ctx, http.MethodGet, "/1.0/instances/"+url.PathEscape(name), nil, &i)
 	return i, err
+}
+
+// Address is an instance's IPv4 address on its host's network, "" while it
+// has none. A program inside may have networks of its own (a bridge for its
+// containers); only an interface with an end on the host counts.
+func (c *Client) Address(ctx context.Context, name string) (string, error) {
+	var st struct {
+		Network map[string]struct {
+			HostName  string `json:"host_name"`
+			Addresses []struct{ Family, Address, Scope string }
+		}
+	}
+	if _, err := c.do(ctx, http.MethodGet, "/1.0/instances/"+url.PathEscape(name)+"/state", nil, &st); err != nil {
+		return "", err
+	}
+	for _, nic := range slices.Sorted(maps.Keys(st.Network)) {
+		n := st.Network[nic]
+		if n.HostName == "" {
+			continue
+		}
+		for _, a := range n.Addresses {
+			if a.Family == "inet" && a.Scope == "global" {
+				return a.Address, nil
+			}
+		}
+	}
+	return "", nil
 }
 
 // Source is where an instance's image comes from.

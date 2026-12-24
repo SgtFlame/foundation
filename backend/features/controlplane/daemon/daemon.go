@@ -7,6 +7,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -168,6 +169,10 @@ type Daemon struct {
 	// target has none yet); it is run on start, on a reconcile request and
 	// every Period, and must be idempotent.
 	Reconcile func(ctx context.Context, desired json.RawMessage) error
+	// Early, when set, gets the desired state before Reconcile, on a path of
+	// its own that never waits for one at work (forge 23g-2: a port's change
+	// does not wait for a container being made). It must be quick.
+	Early func(ctx context.Context, desired json.RawMessage) error
 	// Facts are reported on start and whenever they change.
 	Facts func(ctx context.Context) map[string]any
 	// Units are each unit's health, sent with every heartbeat (forge 20d-1).
@@ -185,6 +190,9 @@ type Daemon struct {
 	// working are the requests being worked on, by id.
 	working map[string]bool
 	run     chan struct{}
+	emu     sync.Mutex // one Early at a time, each with what it just read
+	now     chan struct{}
+	nowOnce sync.Once
 }
 
 // Connect connects with the daemon's creds (or conn, in tests).
@@ -240,6 +248,15 @@ func (d *Daemon) Run(ctx context.Context) error {
 	for _, r := range d.pending() {
 		go d.work(ctx, r)
 	}
+	// What changed while NATS was away was told to nobody
+	d.c.NC.SetReconnectHandler(func(*nats.Conn) {
+		go func() {
+			if err := d.early(ctx); err != nil && ctx.Err() == nil {
+				log.Error(ctx, err, "axiomd: the desired state was not applied after reconnecting")
+			}
+		}()
+		d.kick()
+	})
 	d.kick()
 	go d.beat(ctx)
 	timer := time.NewTimer(d.jitter())
@@ -269,9 +286,36 @@ func (d *Daemon) kick() {
 	}
 }
 
-func (d *Daemon) reconcile(ctx context.Context) error {
-	if d.Reconcile == nil {
+// Tell has the facts looked at now, not at the next heartbeat.
+func (d *Daemon) Tell() {
+	select {
+	case d.told() <- struct{}{}:
+	default:
+	}
+}
+
+func (d *Daemon) told() chan struct{} {
+	d.nowOnce.Do(func() { d.now = make(chan struct{}, 1) })
+	return d.now
+}
+
+func (d *Daemon) early(ctx context.Context) error {
+	if d.Early == nil {
 		return nil
+	}
+	d.emu.Lock()
+	defer d.emu.Unlock()
+	desired, _, err := d.c.Desired(ctx, d.target)
+	if err != nil {
+		return err
+	}
+	return d.Early(ctx, desired)
+}
+
+func (d *Daemon) reconcile(ctx context.Context) error {
+	early := d.early(ctx)
+	if d.Reconcile == nil {
+		return early
 	}
 	d.rmu.Lock()
 	defer d.rmu.Unlock()
@@ -279,7 +323,7 @@ func (d *Daemon) reconcile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return d.Reconcile(ctx, desired)
+	return errors.Join(early, d.Reconcile(ctx, desired))
 }
 
 func (d *Daemon) beat(ctx context.Context) {
@@ -309,6 +353,7 @@ func (d *Daemon) beat(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-d.told():
 		case <-t.C:
 		}
 	}

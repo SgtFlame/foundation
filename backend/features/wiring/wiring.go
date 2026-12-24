@@ -46,6 +46,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/connectors/oauth"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
 	"github.com/SgtFlame/foundation/backend/features/hold"
+	"github.com/SgtFlame/foundation/backend/features/infra"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/volumeservice"
 	kbtools "github.com/SgtFlame/foundation/backend/features/kb/tools"
 	"github.com/SgtFlame/foundation/backend/features/live"
@@ -170,6 +171,10 @@ type Env struct {
 	// Control is the control account's JetStream (forge 72b-1), set where
 	// the process has a part in the control plane.
 	Control jetstream.JetStream
+	// Infra is what the infrastructure configuration is changed and planned
+	// with (forge 23g-2: opening a forwarded port), filled once its parts
+	// are made.
+	Infra *infra.Deps
 	// Figures reads the store of figures (forge 72c-1), set where the
 	// process knows one.
 	Figures *figures.Store

@@ -856,7 +856,7 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		var gitMirrors volumeservice.Mirrors // the mirrored Volumes (forge 24e), set once the file events exist
 		var imageProvider providers.Images   // set once the AI provider is made (forge 35f-7)
 		var usageRecorder *usage.Recorder    // set once it is made (forge 62k-2)
-		wiringEnv = &wiring.Env{ConnectorDeps: &connectorDeps, ConnectionDeps: &connectionDeps, OAuth: &oauthDeps, Files: &transcriptFiles, Images: &imageProvider, Usage: &usageRecorder, Locator: loc, Records: &recordDeps, Mirrors: &gitMirrors, KB: &kbToolDeps}
+		wiringEnv = &wiring.Env{ConnectorDeps: &connectorDeps, ConnectionDeps: &connectionDeps, OAuth: &oauthDeps, Files: &transcriptFiles, Images: &imageProvider, Usage: &usageRecorder, Locator: loc, Records: &recordDeps, Mirrors: &gitMirrors, KB: &kbToolDeps, Infra: &infraDeps}
 		if err := wiring.ContributeAll(registry, wiringEnv); err != nil {
 			return err
 		}
@@ -1173,8 +1173,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				conversationimpl.WithSweep(ctx), // chats deleted a month ago (forge 15n)
 				conversationimpl.WithActivity(activitycontext.Reader(func() activity.Deps { return activityDeps })),
 				conversationimpl.WithDisplayName(func(user uint64) string { return identity.DisplayName(context.Background(), appDB, user) }), // whom it talks to (forge 15j)
-				conversationimpl.WithWorkspaces(workspace.KnowledgeReader(func() workspace.Deps { return workspaceDeps })), // the round's workspace (forge 16c)
-				conversationimpl.WithWorkspaceList(workspace.IDLister(func() workspace.Deps { return workspaceDeps })),     // chats per workspace (forge 16d)
+				conversationimpl.WithWorkspaces(workspace.KnowledgeReader(func() workspace.Deps { return workspaceDeps })),                    // the round's workspace (forge 16c)
+				conversationimpl.WithWorkspaceList(workspace.IDLister(func() workspace.Deps { return workspaceDeps })),                        // chats per workspace (forge 16d)
 			)
 		})
 

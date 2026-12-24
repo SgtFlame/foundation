@@ -233,3 +233,20 @@ A backup's jobs, schedules and event sources are those of hours ago. A restored 
 ## Changed in forge 72a-1: the monitoring gate
 
 `axiomd gate` and the daemons' shipping of their machine's journal, both over the control account's `ctl.mon.>`, are in [Monitoring.md](Monitoring.md). A daemon's user may publish on `ctl.mon.put.<its key>.logs` and `.metrics`; one enrolled earlier may not until it is enrolled again. `axiomd.json` and an enrollment file may say `shipLogs`; `axiomd-gate.service` is in the `axiomd` package, not enabled, and runs as the user `axiomd-gate` with `/etc/axiomd/gate.creds` and `gate.env`.
+
+## Port forwarding (forge 23g-1, 23g-2)
+
+A TCP port of a host goes to a container on it, changed at once and without a restart.
+
+**The forwarder** (`features/controlplane/forward`, `axiomd forward`, the unit `axiomd-forward`) is a process of its own, so restarting the host daemon drops no connection. It runs as nobody with only the capability to open low ports, and takes its table from root over `/run/axiomd-forward/forward.sock`.
+- A forward is `{id, port, mode, serverName, target, proxyHeader, allowFrom, maxConnections, maxPerAddress}`. Mode `tcp` sends every connection to the target; `tlsName` reads the name a TLS client asks for, without decrypting, and picks the forward by it, so several share a port. A name nobody claims, or none within 5 s, is closed.
+- `Apply` changes only what differs: a new target takes new connections and open ones stay; a removed forward's are closed. `proxyHeader` sends the client's address first (the PROXY protocol, version 1).
+- The last table is kept on disk and started from while NATS is down.
+
+**Records** (`infraForward`, in the `infrastructure` app) are written only through the tools and live calls `forward.list|add|change|remove|open|close` (`features/controlplane/forwards`), for the *Infrastructure administrator*; ports 22, 53, 80 and 443 are the host's own. `Resolve` puts a host's enabled forwards in its desired state by the container's record; `hostd.Forwards` finds the container's address in LXD, again every 10 s, and says in the host's facts how each does (`listening`, `failed` with why, connections). State and message are folded into the record; the connection count stays in the facts.
+
+**Ahead of the LXD work**: `daemon.Daemon.Early` gets each desired state at once, also while a reconcile waits for a container being made; what must not wait goes there. `Daemon.Tell` sends the facts now rather than with the next heartbeat.
+
+**From the internet**: `forward.open` adds the port to the host pool's `inboundPorts` in the infrastructure configuration, commits, plans and applies, only when the plan is that change alone; otherwise the draft is put back and it says why. `forward.close` is the way back. A pool that names no ports, or a draft with uncommitted changes, is refused.
+
+Test above the daemon with `controlplanetest.FakeDaemon`'s facts, and the host's part with a real `forward.Forwarder` whose `Listen` takes free ports (`hostd/forwards_test.go`).

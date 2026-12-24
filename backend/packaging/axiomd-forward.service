@@ -1,0 +1,29 @@
+[Unit]
+Description=Axiom port forwarder (this host's ports to its containers)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/axiomd forward
+Restart=always
+RestartSec=2
+# Nobody in particular, who may open low ports and nothing else. Only root
+# reaches its socket, in its own runtime directory.
+DynamicUser=yes
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+RuntimeDirectory=axiomd-forward
+RuntimeDirectoryMode=0700
+StateDirectory=axiomd-forward
+StateDirectoryMode=0700
+LimitNOFILE=65536
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
