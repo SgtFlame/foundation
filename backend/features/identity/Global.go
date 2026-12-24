@@ -99,7 +99,7 @@ func MembersAnywhere(gdb *gorm.DB) authz.MemberAnywhere {
 		var n int64
 		err := gdb.WithContext(ctx).Model(&Membership{}).
 			Joins("JOIN users ON users.id = memberships.user_id").
-			Where("memberships.user_id = ? AND memberships.kind <> ? AND memberships.tenant_id <> ? AND users.disabled = ?", user, KindGuest, features.GlobalTenantID, false).
+			Where("memberships.user_id = ? AND memberships.kind = ? AND memberships.tenant_id <> ? AND users.disabled = ?", user, KindMember, features.GlobalTenantID, false).
 			Count(&n).Error
 		member := err == nil && n > 0
 		mu.Lock()

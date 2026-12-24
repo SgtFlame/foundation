@@ -29,6 +29,12 @@ func (s *service) AddMember(args tenantservice.AddMemberArgs) tenantservice.AddM
 	if _, f := s.findUser(args.ServiceArgs, args.UserID); f != nil {
 		return tenantservice.AddMemberResponse{Common: *f}
 	}
+	if h, f := s.helping(args.ServiceArgs, args.TenantID, args.UserID); f != nil {
+		return tenantservice.AddMemberResponse{Common: *f}
+	} else if h {
+		return tenantservice.AddMemberResponse{Common: *args.Fail(http.StatusConflict,
+			log.Code("helping").Public("This account is helping here for a while. End that first to make it a member").New("the account is a helper"))}
+	}
 	err := s.db.WithContext(args.Context()).Transaction(func(tx *gorm.DB) error {
 		m := identity.Membership{TenantID: args.TenantID, UserID: args.UserID}
 		res := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&m)

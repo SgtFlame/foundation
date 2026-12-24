@@ -304,4 +304,64 @@ func TestTriggerStartsOnceRolesSync(t *testing.T) {
 	if rec, _ := got[0].Value.(map[string]any); rec["text"] != "after the roles" {
 		t.Errorf("the app principal read %+v", got[0].Value)
 	}
+
+	// Someone helping (forge 77b-4) sees that everyone's jobs ran and where
+	// they failed, never what the steps handled; with a role of the app too
+	appRoles, err := pol.Roles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var appRole uint64
+	for _, r := range appRoles {
+		if r.App != "" {
+			appRole = r.ID
+		}
+	}
+	until := time.Now().Add(time.Hour)
+	for _, g := range []authz.GrantArgs{{UserID: 7, RoleID: authz.RoleSupport}, {UserID: 8, RoleID: authz.RoleSupport}, {UserID: 8, RoleID: appRole}} {
+		g.Resource, g.Helping, g.ExpiresAt = "tenant:1", true, &until
+		if _, err := pol.Grant(context.Background(), nil, g); err != nil {
+			t.Fatal(err)
+		}
+	}
+	as := func(user uint64) features.ServiceArgs {
+		return features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: 1}}
+	}
+	var j jobs.Job
+	for deadline := time.Now().Add(8 * time.Second); j.ID == "" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		v, _, fail := f.subs.Once(as(7), "jobs.list", json.RawMessage(`{}`))
+		if fail != nil {
+			t.Fatalf("jobs.list as a helper: %s", fail.Message)
+		}
+		b, _ := json.Marshal(v)
+		var all map[string]jobs.Job
+		_ = json.Unmarshal(b, &all)
+		for _, one := range all {
+			if one.App != "" && one.Status == jobs.StatusDone {
+				j = one
+			}
+		}
+	}
+	if j.ID == "" || len(j.Runs) == 0 {
+		t.Fatal("a helper does not see the app's job")
+	}
+	raw, _ := json.Marshal(map[string]any{"id": j.ID, "runId": fmt.Sprint(j.Runs[0].RunID)})
+	for user, held := range map[uint64]bool{7: true, 8: false, features.LocalUserID: false} {
+		v, _, fail := f.subs.Once(as(user), "jobs.trace", raw)
+		if fail != nil {
+			t.Fatalf("jobs.trace as %d: %s", user, fail.Message)
+		}
+		b, _ := json.Marshal(v)
+		var trace struct {
+			Steps    []struct{ NodeID string }
+			Withheld bool
+		}
+		_ = json.Unmarshal(b, &trace)
+		if len(trace.Steps) == 0 || trace.Withheld != held || strings.Contains(string(b), "after the roles") == held {
+			t.Errorf("the trace for %d, held back %v: %s", user, held, b)
+		}
+	}
+	if _, _, fail := f.subs.Once(as(9), "jobs.list", json.RawMessage(`{}`)); fail == nil {
+		t.Error("someone with no role lists the jobs")
+	}
 }

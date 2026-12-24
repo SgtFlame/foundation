@@ -18,6 +18,7 @@ func ContributeAccess(reg *extensions.Registry) {
 		Actions: []authz.Action{
 			{Name: "read", Title: "See your own background jobs", Class: authz.ClassRead},
 			{Name: "create", Title: "Enqueue background jobs that run as you, and cancel or retry them", Class: authz.ClassExecute, Apps: true},
+			{Name: "readAll", Title: "See everyone's background jobs, without what their steps handled", Class: authz.ClassAdmin},
 			{Name: "manage", Title: "See, cancel and retry everyone's background jobs", Class: authz.ClassAdmin},
 		},
 	})

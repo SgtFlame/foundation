@@ -100,3 +100,36 @@ func (th *TenantHandler) AddGuest(c *gin.Context) {
 	resp := th.service.AddGuest(req.ToArgs(args))
 	c.JSON(int(resp.Common.Code), tenantdto.AddGuestResponseFrom(resp))
 }
+
+// Help handles POST /api/v1/identity/tenants/help (forge 77b-4).
+func (th *TenantHandler) Help(c *gin.Context) {
+	var req tenantdto.HelpRequest
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	resp := th.service.Help(req.ToArgs(args))
+	c.JSON(int(resp.Common.Code), tenantdto.HelpResponseFrom(resp))
+}
+
+// EndHelp handles POST /api/v1/identity/tenants/end-help (forge 77b-4).
+func (th *TenantHandler) EndHelp(c *gin.Context) {
+	var req tenantdto.Member
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	resp := th.service.EndHelp(req.ToEndHelpArgs(args))
+	c.JSON(int(resp.Common.Code), rest.StatusFrom(resp.Common))
+}
+
+// Helping handles POST /api/v1/identity/tenants/helping (forge 77b-4).
+func (th *TenantHandler) Helping(c *gin.Context) {
+	var req tenantdto.TenantID
+	args, ok := rest.Bind(c, &req)
+	if !ok {
+		return
+	}
+	resp := th.service.Helping(req.ToHelpingArgs(args))
+	c.JSON(int(resp.Common.Code), tenantdto.HelpingResponseFrom(resp))
+}

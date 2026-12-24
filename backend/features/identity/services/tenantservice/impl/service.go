@@ -3,6 +3,7 @@ package impl
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
@@ -65,6 +66,10 @@ func invalid(args features.ServiceArgs, err error) *features.ServiceResponse {
 // there, ending their sessions there and raising their policy version.
 func leave(args features.ServiceArgs, tx *gorm.DB, tenant, user uint64) error {
 	if err := tx.Where("tenant_id = ? AND user_id = ?", tenant, user).Delete(&identity.Membership{}).Error; err != nil {
+		return err
+	}
+	if err := tx.Model(&identity.Help{}).Where("tenant_id = ? AND user_id = ? AND ended_at IS NULL", tenant, user).
+		Updates(map[string]any{"ended_at": time.Now().UTC(), "ended_by": args.Principal.UserID}).Error; err != nil {
 		return err
 	}
 	if err := identity.RevokeUnder(args.Context(), tx, user, authz.Resource("tenant", tenant), args.Principal.UserID); err != nil {

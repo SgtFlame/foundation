@@ -169,3 +169,7 @@ A queue whose name starts `placed-` (`jobs.PlacedPrefix`, `jobs.Placed`) is **pl
 
 ## Changed in forge 23d-7d: delayed jobs after a crash
 NATS 2.15.2 may lose a message schedule's timer when it is killed: the schedule's message is still in `JOBS_<tenant>`, but never fires, so a delayed job would wait for ever. Each runner therefore publishes the schedules of the delayed jobs it finds queued again when it starts (`Runner.mend`); a job whose time has passed runs at once, and the job id keeps it to one run. Apps' own triggers (`@every`, cron) are not covered yet (forge plan 099-026). While a restored server's work is held (`ControlPlane.md` › *Work held after a restore*) no runner starts.
+
+## Changed in forge 77b-4: seeing everyone's jobs without what they handled
+
+`job.readAll` (class `admin`) shows everyone's jobs in `jobs.list` and `jobs.trace`, without cancelling or retrying them, which stays with `job.manage`. In `jobs.trace`, someone who sees a job only through it gets every step with its node, exit, time and error, but neither inputs and outputs nor the run's: those may be mail or customers' records. The answer then says `withheld: true`. They come back with `job.manage`, for one's own job, or with a role of the job's app. A member who may read the app sees them as before; someone helping the tenant does not.

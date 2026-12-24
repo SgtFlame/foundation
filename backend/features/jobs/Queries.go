@@ -28,7 +28,7 @@ const listParams = `{"type":"object","properties":{
   "graph":{"type":"string","description":"Only the jobs running this graph"}}}`
 
 // visibility decides which jobs a subscriber sees: their own, every job
-// with job.manage, and an app's jobs run as the app when they may read the
+// with job.manage or job.readAll, and an app's jobs run as the app when they may read the
 // app (its sync state, its last error).
 type visibility struct {
 	p      features.Principal
@@ -71,7 +71,8 @@ func visibilityOf(args features.ServiceArgs, d Deps, params ListParams) *visibil
 		}
 	}
 	return &visibility{p: args.Principal, params: params, apps: map[string]bool{}, since: time.Now().Add(-time.Duration(s.DoneHours) * time.Hour),
-		all: authz.Check(args.Context(), args.Principal, "job.manage", Resource(args.Principal)).Allowed,
+		all: authz.Check(args.Context(), args.Principal, "job.manage", Resource(args.Principal)).Allowed ||
+			authz.Check(args.Context(), args.Principal, "job.readAll", Resource(args.Principal)).Allowed,
 		check: func(app string) bool {
 			return authz.Check(args.Context(), args.Principal, "app.read", apps.Resource(args.Principal, app)).Allowed
 		}}
@@ -80,7 +81,7 @@ func visibilityOf(args features.ServiceArgs, d Deps, params ListParams) *visibil
 func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "jobs.list", Source: "jobs"}, Title: "Background jobs",
-		Description: "The tenant's background jobs the user may see (their own; an app's jobs when they may read the app; every one with job.manage), keyed job.<id>, each {id, graph, app, trigger, queue, key, as, status (queued, running, retrying, dead, done, canceled), attempts, runAt, enqueuedAt, startedAt, finishedAt, retryAt, error, runs: [{attempt, runId, status, error, failedNode, startedAt, finishedAt}]}; done and canceled jobs for the jobs section's doneHours. Changes as jobs run.",
+		Description: "The tenant's background jobs the user may see (their own; an app's jobs when they may read the app; every one with job.manage or job.readAll), keyed job.<id>, each {id, graph, app, trigger, queue, key, as, status (queued, running, retrying, dead, done, canceled), attempts, runAt, enqueuedAt, startedAt, finishedAt, retryAt, error, runs: [{attempt, runId, status, error, failedNode, startedAt, finishedAt}]}; done and canceled jobs for the jobs section's doneHours. Changes as jobs run.",
 		Params:      json.RawMessage(listParams), Examples: []json.RawMessage{json.RawMessage(`{"status":"dead"}`)},
 		Action: "job.read",
 		Run: func(f live.Feed) error {
@@ -95,7 +96,7 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 	})
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "jobs.trace", Source: "jobs"}, Title: "A job run's trace",
-		Description: "The Cognition trace of one attempt of a background job the user may see (as jobs.list decides): {run: {id, graphId, status, error, failedNode, startedAt, durationMs, steps}, steps: [{seq, nodeId, nodeType, inputs, outputs, execPin, durationMs, error}]}. A trace does not change once its run ends.",
+		Description: "The Cognition trace of one attempt of a background job the user may see (as jobs.list decides): {run: {id, graphId, status, error, failedNode, startedAt, durationMs, steps}, steps: [{seq, nodeId, nodeType, inputs, outputs, execPin, durationMs, error}]}. Whoever sees the job only by job.readAll gets no inputs and outputs, and withheld is true. A trace does not change once its run ends.",
 		Params:      json.RawMessage(`{"type":"object","properties":{"id":{"type":"string","description":"The job's id"},"runId":{"type":"string","description":"The attempt's run id, from the job's runs"}},"required":["id","runId"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"id":"sync-42","runId":"114032675894073755"}`)},
 		Action:      "job.read",
@@ -134,13 +135,33 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 			if !found {
 				return log.Code("run_not_found").Errorf("the trace of run %d is not kept; it may have expired", p.RunID)
 			}
+			whole := opens(args, j)
+			if !whole { // someone who only sees how others' jobs went (forge 77b-4)
+				run.Outputs = ""
+				steps = slices.Clone(steps)
+				for i := range steps {
+					steps[i].Inputs, steps[i].Outputs = "", ""
+				}
+			}
 			// As /cognition/trace gives it
 			trace := cognitiondto.GetTraceResponseFrom(cognitionservice.GetTraceResponse{Common: features.OK(), Run: run, Steps: steps})
-			f.Snapshot(map[string]any{"run": trace.Run, "steps": trace.Steps}, live.Position{})
+			f.Snapshot(map[string]any{"run": trace.Run, "steps": trace.Steps, "withheld": !whole}, live.Position{})
 			<-f.Context().Done()
 			return nil
 		},
 	})
+}
+
+// opens tells whether p may see what the steps of a job handled, which may
+// be records: its own job, one of an app they use, or anyone's when they
+// manage jobs. Someone helping the tenant holds app.read without using the
+// app (forge 77b-4).
+func opens(args features.ServiceArgs, j Job) bool {
+	p := args.Principal
+	if j.As == p.Ref() || authz.Check(args.Context(), p, "job.manage", Resource(p)).Allowed || authz.HoldsAppRole(p, j.App) {
+		return true
+	}
+	return !authz.Helping(p) && j.As.Kind == features.PrincipalApp && j.App != "" && authz.Check(args.Context(), p, "app.read", apps.Resource(p, j.App)).Allowed
 }
 
 // list sends the jobs v sees, then their changes; a job leaving what v

@@ -25,6 +25,39 @@ export interface Member extends User {
   roles: string[]
   // A guest of the tenant: never signs in there, talks to its bots (forge 26j-4a)
   guest?: boolean
+  // Set for an account that helps the tenant until then, not a member (forge 77b-4)
+  helpingUntil?: string
+}
+
+// An account let into a tenant for a while to find a defect's cause (forge 77b-4)
+export interface Help {
+  userId: string
+  roles: string[] // app roles beside Support, "<app>: <role>"
+  since: string
+  until: string
+}
+
+export interface HelpRequest {
+  tenantId: string
+  userId: string
+  roleIds: string[]
+  hours: number
+}
+
+export interface HelpResponse extends ResponseStatus {
+  help?: Help
+}
+
+export interface HelpRole {
+  id: string
+  app: string
+  name: string
+  description?: string
+}
+
+export interface HelpingResponse extends ResponseStatus {
+  helps: Help[]
+  roles: HelpRole[] // what may be given; empty for who may not start help
 }
 
 export interface AddGuestResponse extends ResponseStatus {
@@ -68,5 +101,17 @@ export const Tenants = {
 
   async removeMember(tenantId: string, userId: string): Promise<ResponseStatus> {
     return (await http.post<ResponseStatus>('/identity/tenants/remove-member', { tenantId, userId })).data
+  },
+
+  async help(request: HelpRequest): Promise<HelpResponse> {
+    return (await http.post<HelpResponse>('/identity/tenants/help', request)).data
+  },
+
+  async endHelp(tenantId: string, userId: string): Promise<ResponseStatus> {
+    return (await http.post<ResponseStatus>('/identity/tenants/end-help', { tenantId, userId })).data
+  },
+
+  async helping(tenantId: string): Promise<HelpingResponse> {
+    return (await http.post<HelpingResponse>('/identity/tenants/helping', { tenantId })).data
   },
 }
