@@ -197,6 +197,28 @@ func MemberArgs(args features.ServiceArgs, tenant string) (features.ServiceArgs,
 	return args, args.Fail(http.StatusForbidden, live.Log.Tags("connection").Code("not_a_guest").Public("open one of its spaces first").Errorf("user %d does not reach the global tenant", p.UserID))
 }
 
+var barred atomic.Pointer[func(ctx context.Context, p features.Principal) string]
+
+// SetBarred sets who tells why a user may no longer be connected, such as
+// that their account is switched off, or "" when they may (forge 77a-2,
+// wired by serve); nil forgets it, and everyone may.
+func SetBarred(fn func(ctx context.Context, p features.Principal) string) {
+	if fn == nil {
+		barred.Store(nil)
+		return
+	}
+	barred.Store(&fn)
+}
+
+// Barred is why the user p may no longer be connected, "" when they may.
+func Barred(ctx context.Context, p features.Principal) string {
+	fn := barred.Load()
+	if fn == nil || p.Kind != features.PrincipalUser {
+		return ""
+	}
+	return (*fn)(ctx, p)
+}
+
 // ServeResponse is returned once the connection ends.
 type ServeResponse struct {
 	Common features.ServiceResponse

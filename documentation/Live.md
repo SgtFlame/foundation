@@ -322,4 +322,10 @@ A load test (forge's `documentation/LoadTests.md`) with twenty people at work to
 
 **A command sent again names what it made.** The bus decides a command sent again before NATS drops the event as a duplicate, so a command that makes its own target (`NewTarget`, `NewTargetFor`) used to be acknowledged with a new id nothing was stored under. The acknowledgement now has `duplicate` and the target first made, read from the stored event; empty when several events were committed as one batch.
 
-A connection keeps its principal while it is open, whatever happens to its session. Roles are checked at each command.
+A connection keeps its principal while it is open, whatever happens to its session. Roles are checked at each command, and since forge 77a-2 it ends when its account's access does (below).
+
+## Changed in forge 77a-2: a connection ends with its user's access
+
+- **An account switched off, or taken out of the tenant, is cut off within 10 seconds.** Its connections close with the reason (`this account is switched off`, `this account is no longer in this tenant`), and no other opens, though its access token may read well for 15 minutes more. Until then a removed member with a page open could go on reading what every member may read, such as the People app's profiles, since such roles need no grant. `liveservice.SetBarred` is given who decides (`identity.AccessEnded`, wired in `features/wiring/cutoff.go`).
+- **`Client.Actor`** names a program working as the user, such as `claude-code`, in the history of each command that names none itself.
+- **`Client.InTenant(ctx, tenant)`** gives a new session in another of the account's tenants and leaves the client in its own, so one account works in several tenants at once.

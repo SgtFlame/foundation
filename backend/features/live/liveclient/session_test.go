@@ -36,6 +36,7 @@ type signIns struct {
 	refuse bool // a command sent again is refused
 	done   map[string]int
 	ids    []string
+	actors []string
 }
 
 func newSignIns(life time.Duration) *signIns {
@@ -115,7 +116,7 @@ func (s *signIns) live(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return
 		}
-		var f struct{ Type, ID string }
+		var f struct{ Type, ID, Actor string }
 		_ = json.Unmarshal(msg, &f)
 		if f.Type != "command" {
 			continue
@@ -129,7 +130,7 @@ func (s *signIns) live(w http.ResponseWriter, r *http.Request) {
 		if !drop || !s.lose {
 			s.done[f.ID]++
 		}
-		s.ids = append(s.ids, f.ID)
+		s.ids, s.actors = append(s.ids, f.ID), append(s.actors, f.Actor)
 		answer := fmt.Sprintf(`{"type":"ack","id":%q,"seq":1,"duplicate":%v}`, f.ID, again)
 		if again && s.refuse {
 			answer = fmt.Sprintf(`{"type":"rejected","id":%q,"code":422,"message":"it is there already"}`, f.ID)
@@ -284,5 +285,22 @@ func TestSendsAgain(t *testing.T) {
 	}
 	if _, err = New("http://127.0.0.1:1", "", "").Send(ctx, Command{Command: "a.b"}); err == nil || errors.Is(err, ErrUnknown) {
 		t.Fatalf("never sent: %v", err)
+	}
+}
+
+// A client that works for someone says so with every command, unless the
+// command names another.
+func TestNamesItsActor(t *testing.T) {
+	s, url, ctx := start(t, time.Hour)
+	c := New(url, "ana", "pw")
+	defer c.Close()
+	c.Actor = "claude-code"
+	for _, cmd := range []Command{{Command: "a.b"}, {Command: "a.b", Actor: "chat"}} {
+		if _, err := c.Send(ctx, cmd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(s.actors) != 2 || s.actors[0] != "claude-code" || s.actors[1] != "chat" {
+		t.Errorf("sent as %v", s.actors)
 	}
 }

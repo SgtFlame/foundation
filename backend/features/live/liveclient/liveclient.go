@@ -41,6 +41,9 @@ type Client struct {
 	// Kept is a session kept outside the client, used in place of a
 	// username and password (forge 77a-1).
 	Kept Keeper
+	// Actor names a program that works as the user, such as claude-code,
+	// in the history of every command that names none itself (forge 77a-2).
+	Actor string
 
 	http     *http.Client
 	signing  sync.Mutex // held while signing in or renewing
@@ -363,6 +366,7 @@ func (c *Client) Send(ctx context.Context, cmd Command) (Reply, error) {
 	if cmd.ID == "" {
 		cmd.ID = c.NewID("forge")
 	}
+	cmd.Actor = cmp.Or(cmd.Actor, c.Actor)
 	var dropped error
 	for try := 0; try <= resends; try++ {
 		if try > 0 {

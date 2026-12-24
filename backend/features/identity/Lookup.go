@@ -80,6 +80,30 @@ func IsGuest(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {
 	return err == nil && n > 0
 }
 
+// AccessEnded is why a session of the user in the tenant is over though
+// its access token still reads well (forge 77a-2): the account was switched
+// off, or taken out of the tenant. It is "" when neither is so, when the
+// account cannot be read, and in single-user mode, where there is none.
+// Tenant 0 is a guest's session, which is in no tenant.
+func AccessEnded(ctx context.Context, gdb *gorm.DB, tenant, user uint64) string {
+	if gdb == nil {
+		return ""
+	}
+	var u User
+	if err := gdb.WithContext(ctx).Select("id", "disabled").Limit(1).Find(&u, user).Error; err != nil || u.ID == 0 {
+		return ""
+	}
+	if u.Disabled {
+		return "this account is switched off"
+	}
+	var n int64
+	err := gdb.WithContext(ctx).Model(&Membership{}).Where("tenant_id = ? AND user_id = ? AND kind <> ?", tenant, user, KindGuest).Count(&n).Error
+	if tenant != 0 && err == nil && n == 0 {
+		return "this account is no longer in this tenant"
+	}
+	return ""
+}
+
 // GuestTenant is a tenant a user is a guest of (forge 68d-2).
 type GuestTenant struct {
 	ID   uint64
