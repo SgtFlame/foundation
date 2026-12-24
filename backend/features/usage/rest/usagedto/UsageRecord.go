@@ -33,7 +33,7 @@ type UsageRecord struct {
 	Fallback       string    `json:"fallback,omitempty"` // the model the policy moved the call from
 	RunID          uint64    `json:"runId,string,omitempty"`
 	NodeID         string    `json:"nodeId,omitempty"`
-	// What the input was made of, in bytes (forge 15k)
+	// What the input was made of, in bytes (forge 15l)
 	SystemBytes  int `json:"systemBytes,omitempty"`
 	MessageBytes int `json:"messageBytes,omitempty"`
 	ResultBytes  int `json:"resultBytes,omitempty"`

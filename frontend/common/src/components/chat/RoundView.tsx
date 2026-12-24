@@ -48,7 +48,7 @@ export interface RoundActions {
   onAnswerTool?: (round: ChatRound, callId: string, answer: ToolAnswer) => Promise<void>
   clientTools?: readonly ChatClientToolContribution[] // for their titles and cards
   onOpenLink?: (href: string) => boolean // a click on a reply's link; true when followed (workbench: links)
-  onDebug?: (round: ChatRound) => void // opens what the round did; given only to who may (forge 15k)
+  onDebug?: (round: ChatRound) => void // opens what the round did; given only to who may (forge 15l)
   onUndoSwitch?: (round: ChatRound) => void // runs a round the pre-mode switched again in the mode it left (forge 15f)
 }
 

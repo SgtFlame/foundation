@@ -32,7 +32,7 @@ type Spec struct {
 	Summary        string `json:"summary,omitempty"`
 	TimeoutSeconds int    `json:"timeoutSeconds,omitempty"`
 	// Deferred tools are not sent to the model until it finds them
-	// (forge 15j; Tool.Deferred).
+	// (forge 15k; Tool.Deferred).
 	Deferred bool `json:"deferred,omitempty"`
 }
 

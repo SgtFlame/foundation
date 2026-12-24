@@ -54,7 +54,7 @@ type RunArgs struct {
 	chatservice.CompleteArgs
 	// Tools are what the model may call, already filtered by policy. The
 	// Deferred ones are not sent until it finds them with tools.find, which
-	// the loop then adds (forge 15j).
+	// the loop then adds (forge 15k).
 	Tools    []Tool
 	Settings toolssettings.Tools
 	// Allowed are the write tools allowed without asking (the

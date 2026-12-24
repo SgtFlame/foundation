@@ -43,7 +43,7 @@ test('without a capture the prompt comes from the trace, with the tool calls mad
   assert.equal(messageText(second!.messages[1]), '→ kb.search {"query":"x"}')
 })
 
-test('a round from before 15k is found by its Stream reply, a long value by its start', () => {
+test('a round from before 15l is found by its Stream reply, a long value by its start', () => {
   const old = call('1')
   const p = promptOf(old, debug([old], { system: { $truncated: 9000, preview: 'Start' }, messages: [] }))
   assert.equal(p?.system, 'Start…')

@@ -34,7 +34,7 @@ export interface UsageRecord {
   fallback?: string // the model the policy moved the call from
   runId?: string // the Cognition run and node that made the call
   nodeId?: string
-  // What a chat call's input was made of, in bytes; absent before forge 15k
+  // What a chat call's input was made of, in bytes; absent before forge 15l
   systemBytes?: number
   messageBytes?: number // the messages and the tool calls they made
   resultBytes?: number // the tools' results
@@ -113,7 +113,7 @@ export interface CaptureResponse extends ResponseStatus {
   time?: string
   system?: string
   messages?: CapturedMessage[]
-  tools?: CapturedTool[] // absent before forge 15k
+  tools?: CapturedTool[] // absent before forge 15l
   reply?: string
 }
 

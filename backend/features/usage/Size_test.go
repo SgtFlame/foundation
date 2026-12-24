@@ -7,7 +7,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
 )
 
-// What a call's input was made of is counted apart (forge 15k).
+// What a call's input was made of is counted apart (forge 15l).
 func TestSizeInput(t *testing.T) {
 	var rec Record
 	sizeInput(&rec, chatservice.ChatInput{

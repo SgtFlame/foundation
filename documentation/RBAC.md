@@ -373,5 +373,5 @@ Test: `TestGlobalSpacesAdministrator`.
 - **`RoleGrant.Helping`** marks the grants of someone who helps a tenant for a while ([MultiTenant.md](MultiTenant.md#changed-in-forge-77b-4-help-in-a-tenant)). `authz.Helping(p)` tells whether they do, and such a person is **not a member**: `authz.IsMember` is false for them, and they hold no app role that every member holds (`members: true`). An expired grant still counts for this until it is taken away, so nobody turns into a member between the end of the help and its clearing.
 - `authz.HoldsAppRole(p, app)` tells whether a person was given a role of an app.
 
-## Changed in forge 15k: debugging a chat round
+## Changed in forge 15l: debugging a chat round
 `conversation.debug` (class `admin`: a tenant's *Administrator* and *Owner*, or a custom role) opens what one's own chat rounds did, with the instructions a mode's author wrote. It is checked on `tenant:<id>`, not on the person's own `user:<id>` path, where the type being `Owned` would allow everyone. It gives no way into another person's conversation.

@@ -79,7 +79,7 @@ type Tool struct {
 	// installed app's manifest tool with checks, forge 19f).
 	Checks bool
 	// Deferred keeps the tool back from the model until it finds it with
-	// tools.find or calls it by name (forge 15j): a Tools node's Always
+	// tools.find or calls it by name (forge 15k): a Tools node's Always
 	// sent sets it, so a round is not sent every tool's schema.
 	Deferred bool `json:"-"`
 	// Run runs a server tool. An error's text goes to the model and the

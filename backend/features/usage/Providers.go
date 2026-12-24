@@ -83,7 +83,7 @@ func (c *chatProvider) record(ctx context.Context, in chatservice.ChatInput, out
 	c.recorder.RecordCaptured(ctx, rec, tokens, Capture{System: in.System, Messages: string(encoded), Tools: string(toolsJSON), Reply: reply})
 }
 
-// sizeInput notes what the call's input was made of (forge 15k).
+// sizeInput notes what the call's input was made of (forge 15l).
 func sizeInput(rec *Record, in chatservice.ChatInput) {
 	rec.SystemBytes, rec.ToolCount = len(in.System), len(in.Tools)
 	for _, m := range in.Messages {

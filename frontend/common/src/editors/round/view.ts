@@ -1,4 +1,4 @@
-// What the Debug round tab shows (forge 15k), worked out from what the
+// What the Debug round tab shows (forge 15l), worked out from what the
 // server kept of the round
 
 import type { DebugRoundResponse, DebugRun, ModelCall } from '../../services/Conversation.ts'
@@ -61,7 +61,7 @@ interface Truncated {
 
 const isCut = (v: unknown): v is Truncated => typeof v === 'object' && v !== null && '$truncated' in v
 
-// The step that made a call. Replies from before 15k name no node: theirs
+// The step that made a call. Replies from before 15l name no node: theirs
 // is the round's Stream reply.
 function stepOf(call: ModelCall, runs: readonly DebugRun[]): Step | undefined {
   if (call.nodeId) return runs.find((r) => r.id === call.runId)?.trace?.find((s) => s.nodeId === call.nodeId)

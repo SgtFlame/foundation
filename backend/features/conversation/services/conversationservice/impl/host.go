@@ -169,7 +169,7 @@ func (h *host) Reply(a conversation.ReplyArgs) (conversation.ReplyOutcome, error
 	// kb.search searches as the round's RAG Search does (forge 15a)
 	call.Ctx = retrieval.WithOptions(call.Context(), retrievalcontext.OptionsOf(h.Settings(retrievalcontext.ID)))
 	// A tool the conversation has used is sent again without being found
-	// again (forge 15j)
+	// again (forge 15k)
 	used := h.s.usedTools(args.ServiceArgs, r)
 	offered := slices.Clone(a.Tools)
 	for i, t := range offered {

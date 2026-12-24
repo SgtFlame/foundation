@@ -19,7 +19,7 @@ type Service interface {
 	List(args ListArgs) ListResponse
 	Rounds(args RoundsArgs) RoundsResponse
 	// DebugRound is everything one of the principal's own rounds did (forge
-	// 15k): its model calls with what each input was made of, and the
+	// 15l): its model calls with what each input was made of, and the
 	// steps of its runs. It needs conversation.debug on the tenant.
 	DebugRound(args DebugRoundArgs) DebugRoundResponse
 	//svc:stream

@@ -14,7 +14,7 @@ import (
 )
 
 // FinderID is the tool a loop adds when some of its tools are Deferred
-// (forge 15j): the model finds the others with it, by what they do.
+// (forge 15k): the model finds the others with it, by what they do.
 const FinderID = "tools.find"
 
 const (

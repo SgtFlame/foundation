@@ -19,7 +19,7 @@ type selectConfig struct {
 	// that cannot ask.
 	NoAsking bool `json:"noAsking"`
 	// Always, when set, are the tools always sent to the model; it finds
-	// the other selected ones with tools.find (forge 15j).
+	// the other selected ones with tools.find (forge 15k).
 	Always []string `json:"always"`
 }
 

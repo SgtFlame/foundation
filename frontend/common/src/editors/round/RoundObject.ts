@@ -1,6 +1,6 @@
 import type { EditableObject } from '../../pages/workbench/EditorRegistry.ts'
 
-// What one chat round did (forge 15k), by its id: a tab each
+// What one chat round did (forge 15l), by its id: a tab each
 export class RoundObject implements EditableObject {
   readonly kind = 'round'
   readonly id: string

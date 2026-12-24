@@ -51,7 +51,7 @@ func TestFindRanksByNameThenTitleThenDescription(t *testing.T) {
 	}
 }
 
-// forge 15j: a deferred tool's schema is sent only once the model finds it,
+// forge 15k: a deferred tool's schema is sent only once the model finds it,
 // or calls it by its name.
 func TestLoopSendsDeferredToolsOnceFound(t *testing.T) {
 	list := []Tool{named("kb.search", "Search", "Searches Volumes.")}

@@ -17,7 +17,7 @@ import (
 )
 
 // A round's debug view has its runs' steps and its model calls with their
-// captured text, for its owner alone (forge 15k).
+// captured text, for its owner alone (forge 15l).
 func TestDebugRound(t *testing.T) {
 	chat := &fakeChat{}
 	s, _ := newTestService(t, chat)
