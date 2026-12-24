@@ -191,6 +191,9 @@ func TestSearchFollowsTheRecords(t *testing.T) {
 	// A deleted record is not found
 	f.ok("record.delete", lion, map[string]any{"entity": "page"})
 	f.eventually("forgetting a deleted record", func() bool { return len(f.found(1, data.SearchQuery{Text: "lion"})) == 1 })
+	// Until taking the deletion back makes it again (forge 77b-2)
+	f.ok(data.PutBackCommand, lion, map[string]any{"entity": "page", "exists": true, "values": map[string]any{"title": "Zebra-striped lion", "owner": "1"}})
+	f.eventually("finding it again", func() bool { return slices.Contains(f.found(1, data.SearchQuery{Entity: "page", Text: "zebra"}), lion) })
 
 	// Records are a retrieval source chat searches only when switched on
 	var src retrieval.Source

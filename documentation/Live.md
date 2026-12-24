@@ -350,3 +350,19 @@ A connection keeps its principal while it is open, whatever happens to its sessi
 - **A command naming no target makes something new.** An app's command that takes a new record's id as its target, such as `forms.form.create`, gets one here, as the app's page would give it.
 
 A new effect node that can send something out of Axiom without a connector belongs in `Follow`'s list (`follow.go`, `reach`), or previews will not mention it.
+
+## Changed in forge 77b-2: taking a change back
+
+Whoever applied a change can take it back. Two more live calls beside `change.preview` and `change.apply`, over `features/live/changes/takeback.go`:
+
+| Call | What it does |
+|---|---|
+| `change.list {limit?}` | What the caller applied in this tenant in the last 30 days, newest first: title, summary, time, request, and which change took it back |
+| `change.takeBack {request}` | A preview, as `change.preview` gives, of putting back what that change did. `change.apply` commits it like any other |
+
+- **Kept** in the tenant's KV bucket `changes_made_<tenant>` for 30 days (`changes.Remember`), noted before the commit and again after it. One whose process stopped in between is looked for on the stream (`Bus.FindCommit`), and is not listed when it was never committed.
+- **Records** are put back from the change's own events, read again from the stream (`Bus.Commit`, `Bus.Since`) and walked backwards by `data.WalkBack` (`Records.md` › *Changed in forge 77b-2*). **Definitions** go through `ops.PlanUndo`, the undo the editors have.
+- **Refused as `changed_since`**, naming the thing, the field and who, where someone changed the same thing after it. Nothing forces it. Another field changed since stays as they left it. What an *app* did by itself to a record the change made goes with the record; what a person or an agent did refuses. A change and what took it back cancel out, and count for nobody.
+- **A change is taken back once** (`already_taken_back`); to have it again, take back the change that took it back.
+- **What stays is said**, in the preview's `staysDone` and in its summary where records are left pointing to what is deleted: what may have been sent out, records that point to what is deleted, and things already gone. What apps made by themselves in answer to the change is not undone.
+- **Only one's own**: another account's change is `change_not_found`. The permissions, row rules and `written_by` types hold as for any command.

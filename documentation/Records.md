@@ -678,3 +678,9 @@ A `user` field (and `createdBy`) may be named in a query's `expand`, as a relati
 ## Changed in forge 60a: filters on computed fields
 
 A filter names a computed field (an autoNumber, a createdAt, a formula or a rollup) as it does any other: `{field: "number", op: "eq", value: 42}`. Its value is checked as the type the field's values have (`records.ValueField`); before, every value was refused with *is computed and cannot be set*. Tested by `TestFindByAutoNumber`.
+
+## Changed in forge 77b-2: a record as it was
+
+- **`data.WalkBack(now, events, later)`** (`records/data/PutBack.go`) is a record as it was before a request's events on it, given how it is now and what happened to it since. It puts back only the fields those events set and only the list items they added or removed, and gives a `Since` where someone changed the same since.
+- **`record.putBack {entity, expect, exists?, values?, made?}`** commits that: it deletes a record, sets its fields, or makes a deleted one again under its id, with its number (`autoNumber`), who first made it and when (`Change.Made`). It raises the ordinary `created`, `updated` and `deleted` events, so indexes, search, rollups and triggers follow as always, and computed fields are worked out again. It is internal: only `change.apply` sends it, for a preview `change.takeBack` made.
+- **It is held to the person's rights** as `record.*` is, row rules and types only certain commands may write (`written_by`, which names those commands) included. Files and connections are not asked about again, since they were the record's own values.

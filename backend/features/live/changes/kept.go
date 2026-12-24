@@ -43,6 +43,21 @@ type kept struct {
 	Until time.Time `json:"until"` // after
 	// Applied is its commit's sequence, once applied.
 	Applied uint64 `json:"applied,omitempty"`
+	// Final are the commands in it that nothing takes back, and Outside
+	// what may send something out once it is applied.
+	Final   []string `json:"final,omitempty"`
+	Outside []string `json:"outside,omitempty"`
+	// TakesBack is the request it takes back; App and Branch what that
+	// one's definitions were changed for.
+	TakesBack string `json:"takesBack,omitempty"`
+	App       string `json:"app,omitempty"`
+	Branch    string `json:"branch,omitempty"`
+}
+
+// request is the bus's request of the preview, the same in its trials and
+// when it is applied.
+func (k kept) request(args features.ServiceArgs, id string) bus.Request {
+	return bus.Request{ServiceArgs: args, ID: id, RequestID: id, Actor: k.Actor, App: k.App, Branch: k.Branch, Undoes: k.TakesBack}
 }
 
 // maxKept is the most a kept preview may take, compressed: a message past

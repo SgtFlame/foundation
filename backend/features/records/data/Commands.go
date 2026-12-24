@@ -217,7 +217,10 @@ type spec struct {
 	id, title, description, args, example, action string
 	events                                        []string
 	create, internal                              bool
-	decide                                        func(c *decision) ([]live.NewEvent, []live.Problem)
+	// back is record.putBack: the server alone sends it, but it is held to
+	// what its principal may do, as the other commands are
+	back   bool
+	decide func(c *decision) ([]live.NewEvent, []live.Problem)
 }
 
 const entityArg = `"entity":{"type":"string","description":"The entity type's id"}`
@@ -271,22 +274,27 @@ func decideRecord(s spec, d live.Decision, deps Deps) ([]live.NewEvent, []live.P
 			return nil, problem("", "the record cannot be read: "+err.Error(), "")
 		}
 	}
-	if c.record == nil && !s.create {
+	if c.record == nil && !s.create && !s.back {
 		return nil, problem("target", fmt.Sprintf("there is no %s record %q", d.Target.Type, d.Target.ID), "list them with records.query")
 	}
 	// An internal command decides without a published type too: it then
 	// computes nothing
 	e, problems := Entity(d.ServiceArgs, c.deps.Projections, d.Target.Type)
-	if problems != nil && !s.internal {
+	trusted := s.internal && !s.back
+	if problems != nil && !trusted {
 		return nil, problems
 	}
 	c.entity = e
 	// A record the read rule hides is not there for the principal
-	if !s.internal && c.record != nil && !records.Allows(first(e.RuleFor(d.Context(), d.Principal, "read")), c.record, d.Principal) {
+	if !trusted && c.record != nil && !records.Allows(first(e.RuleFor(d.Context(), d.Principal, "read")), c.record, d.Principal) {
 		return nil, problem("target", fmt.Sprintf("there is no %s record %q", d.Target.Type, d.Target.ID), "list them with records.query")
 	}
-	if k := d.Principal.Kind; !s.internal && k != features.PrincipalApp && k != features.PrincipalService && !e.Access.WrittenBy(d.Command) {
-		return nil, []live.Problem{{Code: "written_by", Path: "entity", Message: fmt.Sprintf("%s records are written only by %s", e.Name, strings.Join(e.Access.Commands, ", ")), Fix: "send " + e.Access.Commands[0] + " rather than " + s.id}}
+	if k := d.Principal.Kind; !trusted && k != features.PrincipalApp && k != features.PrincipalService && !e.Access.WrittenBy(d.Command) {
+		fix := "send " + e.Access.Commands[0] + " rather than " + s.id
+		if s.back {
+			fix = "put it right with " + strings.Join(e.Access.Commands, " or ")
+		}
+		return nil, []live.Problem{{Code: "written_by", Path: "entity", Message: fmt.Sprintf("%s records are written only by %s", e.Name, strings.Join(e.Access.Commands, ", ")), Fix: fix}}
 	}
 	events, problems := s.decide(c)
 	if problems != nil || len(events) == 0 {
@@ -294,6 +302,9 @@ func decideRecord(s spec, d live.Decision, deps Deps) ([]live.NewEvent, []live.P
 	}
 	if events, problems = c.compute(events, s.create); problems != nil || len(events) == 0 {
 		return events, problems
+	}
+	if s.back {
+		return events, c.backRules(events)
 	}
 	if s.internal {
 		return events, nil
@@ -438,6 +449,7 @@ func commandSpecs() []spec {
 				return []live.NewEvent{{Type: EventUpdated, Data: Change{Values: map[string]json.RawMessage{f.ID: orNull(out)}, Old: map[string]json.RawMessage{f.ID: orNull(c.record[f.ID])}}}}, nil
 			},
 		},
+		putBackSpec(),
 		moveSpec(),
 		rebalanceSpec(),
 		listSpec("record.addTo", "Add to a list", EventAdded,

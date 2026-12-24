@@ -70,6 +70,15 @@ type Change struct {
 	// the value of the record's own data (field id → _createdAt …) once the
 	// event is folded.
 	Meta map[string]string `json:"meta,omitempty"`
+	// Made is who first made a record that is made again as it was, and
+	// when (record.putBack, forge 77b-2).
+	Made *Made `json:"made,omitempty"`
+}
+
+// Made is a record's first making.
+type Made struct {
+	At time.Time `json:"at"`
+	By uint64    `json:"by,string"`
 }
 
 // Record is a record as projected: its values by field id, and its own
@@ -139,6 +148,9 @@ func Apply(r Record, e live.Event) (Record, error) {
 	switch e.Type {
 	case EventCreated:
 		r = Record{MetaID: raw(e.Target.ID), MetaEntity: raw(e.Target.Type), MetaCreatedAt: at, MetaCreatedBy: by}
+		if c.Made != nil {
+			r[MetaCreatedAt], r[MetaCreatedBy] = raw(c.Made.At.UTC().Format(time.RFC3339Nano)), raw(c.Made.By)
+		}
 		for k, v := range c.Values {
 			if !records.IsNull(v) {
 				r[k] = v

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/live"
@@ -70,30 +71,80 @@ func (b *Bus) TransactIf(r Request, ops []live.Op, check func(Plan) *live.Proble
 	return res
 }
 
-// FindCommit looks for a request's commit among a target's events after
-// the sequence after, and gives the sequence of its last event: how a
-// second try learns that the first one committed.
-func (b *Bus) FindCommit(ctx context.Context, tenant uint64, t live.Target, after uint64, request string) (uint64, bool, error) {
+// Since walks a target's events after a sequence, oldest first, until fn
+// returns false.
+func (b *Bus) Since(ctx context.Context, tenant uint64, t live.Target, after uint64, fn func(live.Event) bool) error {
 	stream, err := b.p.Stream(ctx, tenant, t.Area)
 	if err != nil {
-		return 0, false, err
+		return err
 	}
 	for seq := after + 1; ; {
 		m, err := stream.GetMsg(ctx, seq, jetstream.WithGetMsgSubject(t.Subjects(tenant)))
 		if errors.Is(err, jetstream.ErrMsgNotFound) {
-			return 0, false, nil
+			return nil
 		}
 		if err != nil {
-			return 0, false, log.Wrap(err)
+			return log.Wrap(err)
 		}
-		var e live.Event
-		if json.Unmarshal(m.Data, &e) == nil && e.RequestID == request {
-			last := m.Sequence
-			if e.Batch != nil {
-				last += uint64(e.Batch.Count - e.Batch.Index)
-			}
-			return last, true, nil
+		e, err := eventOf(m)
+		if err != nil {
+			return err
+		}
+		if !fn(e) {
+			return nil
 		}
 		seq = m.Sequence + 1
 	}
+}
+
+func eventOf(m *jetstream.RawStreamMsg) (live.Event, error) {
+	var e live.Event
+	if err := json.Unmarshal(m.Data, &e); err != nil {
+		return e, log.Wrapf(err, "cannot read event %d", m.Sequence)
+	}
+	e.Seq = m.Sequence
+	return e, nil
+}
+
+// FindCommit looks for a request's commit among a target's events after
+// the sequence after, and gives the sequence of its last event: how a
+// second try learns that the first one committed.
+func (b *Bus) FindCommit(ctx context.Context, tenant uint64, t live.Target, after uint64, request string) (last uint64, found bool, err error) {
+	err = b.Since(ctx, tenant, t, after, func(e live.Event) bool {
+		if e.RequestID != request {
+			return true
+		}
+		last, found = e.Seq, true
+		if e.Batch != nil {
+			last += uint64(e.Batch.Count - e.Batch.Index)
+		}
+		return false
+	})
+	return last, found, err
+}
+
+// Commit is the events of the commit whose last event is at a sequence, in
+// order (forge 77b-2).
+func (b *Bus) Commit(ctx context.Context, tenant uint64, area live.Area, last uint64) ([]live.Event, error) {
+	stream, err := b.p.Stream(ctx, tenant, area)
+	if err != nil {
+		return nil, err
+	}
+	var out []live.Event
+	for seq := last; ; seq-- {
+		m, err := stream.GetMsg(ctx, seq)
+		if err != nil {
+			return nil, log.Wrapf(err, "cannot read event %d", seq)
+		}
+		e, err := eventOf(m)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+		if e.Batch == nil || e.Batch.Index <= 1 || seq == 1 {
+			break
+		}
+	}
+	slices.Reverse(out)
+	return out, nil
 }
