@@ -25,6 +25,8 @@ func Ops(svc conversationservice.Service) map[string]services.Handler {
 		"SetWorkspaces":    services.Unary(svc.SetWorkspaces),
 		"Rename":           services.Unary(svc.Rename),
 		"Branch":           services.Unary(svc.Branch),
+		"Delete":           services.Unary(svc.Delete),
+		"Restore":          services.Unary(svc.Restore),
 		"SaveToolCall":     services.Unary(svc.SaveToolCall),
 	}
 }

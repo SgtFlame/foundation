@@ -33,6 +33,9 @@ type Service interface {
 	//svc:idempotent
 	Rename(args RenameArgs) RenameResponse
 	Branch(args BranchArgs) BranchResponse
+	Delete(args DeleteArgs) DeleteResponse
+	//svc:idempotent
+	Restore(args RestoreArgs) RestoreResponse
 	// SaveToolCall keeps a tool call of a round or a run (an upsert by its
 	// ID, which the caller sets), for a tool loop in any process (forge
 	// 21d-2). Its tenant and owner are the principal's. Only Go code calls
@@ -59,6 +62,9 @@ type ListArgs struct {
 	// Search keeps the conversations whose title, messages or replies hold
 	// this text, whatever its case (forge 15m).
 	Search string
+	// Deleted lists the deleted conversations instead, of every workspace,
+	// the one deleted last first (forge 15n).
+	Deleted bool
 }
 
 type ListResponse struct {
@@ -107,6 +113,31 @@ type RenameArgs struct {
 }
 
 type RenameResponse struct {
+	Common       features.ServiceResponse
+	Conversation conversation.Conversation
+}
+
+// DeleteArgs deletes one of the caller's conversations (forge 15n). It
+// leaves every list and can be restored for conversation.KeepDeleted.
+// Forever removes it at once, deleted before or not, with everything said
+// in it; that cannot be undone.
+type DeleteArgs struct {
+	features.ServiceArgs
+	ConversationID uint64
+	Forever        bool
+}
+
+type DeleteResponse struct {
+	Common features.ServiceResponse
+}
+
+// RestoreArgs brings a deleted conversation back as it was (forge 15n).
+type RestoreArgs struct {
+	features.ServiceArgs
+	ConversationID uint64
+}
+
+type RestoreResponse struct {
 	Common       features.ServiceResponse
 	Conversation conversation.Conversation
 }

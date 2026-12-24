@@ -39,6 +39,9 @@ func (s *service) DebugRound(args conversationservice.DebugRoundArgs) conversati
 	if err != nil {
 		return failed(err)
 	}
+	if _, failed := s.find(args.ServiceArgs, round.ConversationID); failed != nil {
+		return conversationservice.DebugRoundResponse{Common: *failed}
+	}
 	resp := conversationservice.DebugRoundResponse{Common: features.OK(), Round: round}
 	// A new chain per query. The conversation is indexed in every table
 	ofRound := func() *gorm.DB {

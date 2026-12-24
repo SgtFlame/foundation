@@ -138,7 +138,7 @@ function RoundList({ rounds, onRestore }: { rounds: readonly LinkedRound[]; onRe
               {r.action === 'created' ? 'Proposed' : 'Updated'}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {new Date(r.time).toLocaleString()} · {r.conversationTitle || 'Untitled conversation'}
+              {new Date(r.time).toLocaleString()} · {r.conversationTitle || (r.text ? 'Untitled conversation' : 'A deleted chat')}
             </Typography>
             {r.previous && (
               <Button size="small" onClick={() => onRestore(r)} title="Puts the summaries back as they were before this update; save to keep them">

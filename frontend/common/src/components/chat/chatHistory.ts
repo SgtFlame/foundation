@@ -47,6 +47,18 @@ export function prependThreads<T extends Thread>(earlier: readonly T[], all: rea
   return [...earlier.filter((t) => !shown.has(t.conversation?.id)), ...all]
 }
 
+// withoutGone takes out the conversations asked for that the list no longer
+// has: they were deleted (forge 15n). When the last one goes, empty takes
+// its place, so the next message starts a chat instead of going on in the
+// one above.
+export function withoutGone<T extends Thread>(all: readonly T[], asked: readonly string[], listed: readonly Conversation[], empty: () => T): T[] {
+  const has = new Set(listed.map((c) => c.id))
+  const gone = (t: T) => !!t.conversation && asked.includes(t.conversation.id) && !has.has(t.conversation.id)
+  const left = all.filter((t) => !gone(t))
+  const last = all.at(-1)
+  return !last || gone(last) ? [...left, empty()] : left
+}
+
 // mergeListed gives the scroll's conversations the names and places a list
 // has for them, leaving their settings and mode, which this tab may have
 // changed since

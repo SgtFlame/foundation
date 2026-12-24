@@ -32,6 +32,11 @@ type Conversation struct {
 	Renamed     bool   `gorm:"not null;default:false"`
 	BranchOf    uint64 `gorm:"index;not null;default:0"`
 	BranchRound uint64 `gorm:"not null;default:0"`
+	// DeletedAt is when the person deleted it (forge 15n); nil for one they
+	// have. It can be restored until KeepDeleted later, when it is removed
+	// with everything said in it. Every read of conversations leaves
+	// deleted ones out but the list of them.
+	DeletedAt *time.Time `gorm:"index"`
 }
 
 // ConversationWorkspace shows a conversation in another of its owner's
@@ -99,6 +104,9 @@ const StatusStopped = 499
 func (r Round) InHistory() bool {
 	return (r.Status == 200 || r.Status == StatusStopped) && r.Reply != "" && r.Feedback != string(retrieval.FeedbackIgnore)
 }
+
+// KeepDeleted is how long a deleted conversation can be restored.
+const KeepDeleted = 30 * 24 * time.Hour
 
 // Models are the conversation feature's tables, for db.Migrate.
 func Models() []any {

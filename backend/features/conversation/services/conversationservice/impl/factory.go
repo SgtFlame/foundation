@@ -1,8 +1,10 @@
 package impl
 
 import (
+	"context"
 	"github.com/SgtFlame/foundation/backend/features/services"
 	"sync"
+	"time"
 
 	"github.com/SgtFlame/foundation/backend/features/ai/services/chatservice"
 	"github.com/SgtFlame/foundation/backend/features/cognition/engine"
@@ -92,6 +94,15 @@ func WithChanges(changes *conversation.Changes) Option {
 	}
 }
 
+// WithSweep removes conversations deleted conversation.KeepDeleted ago for
+// good, now and every hour until ctx ends (forge 15n). Every process may
+// do it: a conversation is removed once, by whichever comes first.
+func WithSweep(ctx context.Context) Option {
+	return func(s *service) {
+		s.sweeping = ctx
+	}
+}
+
 // WithCalls makes Answer reach a round waiting in another process (forge
 // 21c): each waiting call is also served on its services.WaitSubject with
 // opts (how the server trusts its callers), and an answer for a call not
@@ -126,6 +137,9 @@ func newService(opts ...Option) *service {
 	s := &service{registry: extensions.NewRegistry(), waiting: map[string]*waiting{}}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.sweeping != nil && s.db != nil {
+		go s.sweepEvery(s.sweeping, time.Hour)
 	}
 	return s
 }

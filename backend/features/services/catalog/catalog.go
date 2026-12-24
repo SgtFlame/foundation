@@ -320,6 +320,8 @@ var Services = []services.Spec{
 			{Name: "SetWorkspaces"},
 			{Name: "Rename", Idempotent: true},
 			{Name: "Branch"},
+			{Name: "Delete"},
+			{Name: "Restore", Idempotent: true},
 			{Name: "SaveToolCall", Idempotent: true},
 		},
 		Proxy: func(c *services.Client) any { return conversationproxy.New(c) },

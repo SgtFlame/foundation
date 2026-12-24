@@ -258,3 +258,14 @@ Forge's part 15h ([forge 015h-ModeBuilder.md](../../forge/documentation/plans/ar
 - **In the browser**: the *Chat history* side view (`editors/chat/HistoryView.tsx`, id `chats`), also opened by the button in the composer's row and `/history`; `openChat(registry, id)` and `startChat(registry)` (`editors/chat/requests.ts`) show a conversation in the Chat tab, as `workbench:chat/<id>` links do; `/rename <name>` and `/branch`; *Rename* and *Branched from …* on a conversation's divider, *Branch from here* under a reply. A conversation opened this way is alone in the scroll: the history is the way to the others.
 - **`openSideView` works on a phone**: `PhoneShell` opens its drawer at the view, so RAG Search's link to Context does too.
 - Tests: `conversationservice/impl/History_test.go`, `conversationhandlers/changes_test.go`, `components/chat/chatHistory.test.ts`; the walk is forge's `walks/15m.cjs`.
+
+## Changed in forge 15n
+**A person deletes their chats** (2026-12-24, [forge 015n-DeleteChats.md](../../forge/documentation/plans/archive/015n-DeleteChats.md)):
+- **`Delete`** (`POST /conversation/delete {conversationId, forever?}`) sets `Conversation.DeletedAt`: the conversation leaves every list, search, `rounds` and the Debug round tab, and nothing can be sent to it or branched from it (`conversation_not_found`). Deleting it again does not move the time. A reply still being written does not stop it.
+- **`Restore`** (`POST /conversation/restore {conversationId}`) brings it back as it was, for `conversation.KeepDeleted` (30 days). Restoring one that is not deleted changes nothing.
+- **`List`** with `deleted` gives only the deleted ones, with `deleted` and `removedFrom` (when it goes for good).
+- **Removal for good** is `Delete` with `forever`, or the sweep (`conversationimpl.WithSweep`, every hour in every process, safe to run twice). One transaction deletes the conversation's row first, only if it is still deleted, so a restore at the same moment wins, then its rounds, cited passages, tool calls, Cognition runs and steps, captured prompts and workspace rows. `forever` is refused with 409 `round_running` while a reply is being written.
+- **What stays**: usage records (counts and costs, no text) and what Chronicle learned, whose entry names the source *A deleted chat*. A branch is a chat of its own and stays; it stops naming a source that is deleted.
+- **In the browser**: *Delete chat* in the divider's ⋮ menu, the bin in the history and `/delete` go through `useDeleteChat`, which shows *Undo* for 8 seconds; the history's *Deleted chats* restores or deletes for good, after asking. Other windows follow through `conversation.changes`. No model tool deletes a chat.
+- A new read of conversations goes through the service's `kept`, and a new table holding what was said in one is added to `remove`.
+- Tests: `conversationservice/impl/Delete_test.go` (also on PostgreSQL), `chatHistory.test.ts`; the walk is forge's `walks/15n.cjs`.

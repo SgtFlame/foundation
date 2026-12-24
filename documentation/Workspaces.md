@@ -220,7 +220,7 @@ Decided while building:
 ### In the browser
 - **`useChatStream(workspace, ready)`** lists the tab's workspace, once the workspaces are known. A switch starts the scroll again on the other workspace's latest conversation; a load for a workspace since left is dropped. A message still streaming keeps going on the server.
 - **The transcript loads earlier conversations by itself while it is too short to scroll**: before, a short latest conversation hid every earlier one, since no scroll event asked for them.
-- **Each conversation's divider** has a ⋮ menu (*Workspaces of <title>*): *Show in…* is a checklist of the person's other workspaces, each tick sent at once; *Move to…* lists them. A conversation that belongs to another workspace says *From your <name> workspace*. A moved chat stays in the scroll until the next load.
+- **Each conversation's divider** has a ⋮ menu (*More for <title>*, *Workspaces of <title>* before forge 15n, which added *Delete chat* and shows the menu to everyone): *Show in…* is a checklist of the person's other workspaces, each tick sent at once; *Move to…* lists them. A conversation that belongs to another workspace says *From your <name> workspace*. A moved chat stays in the scroll until the next load.
 - The Workspaces menu's *Delete…* confirmation says *Its chats move to <Default's name>; nothing is lost.*
 - `Conversations.setWorkspaces` is the client; `Conversation` has `workspace` and `shownIn`.
 

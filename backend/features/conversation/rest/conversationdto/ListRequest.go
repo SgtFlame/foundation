@@ -16,9 +16,10 @@ type ListRequest struct {
 	// Forge 15m: every workspace's, and only those holding this text
 	AllWorkspaces bool   `json:"allWorkspaces,omitempty"`
 	Search        string `json:"search,omitempty"`
+	Deleted       bool   `json:"deleted,omitempty"` // the deleted ones instead (forge 15n)
 }
 
 // ToArgs converts the request to the service's ListArgs.
 func (r ListRequest) ToArgs(args features.ServiceArgs) conversationservice.ListArgs {
-	return conversationservice.ListArgs{ServiceArgs: args, Before: r.Before, Limit: r.Limit, IDs: r.IDs, Workspace: r.Workspace, AllWorkspaces: r.AllWorkspaces, Search: r.Search}
+	return conversationservice.ListArgs{ServiceArgs: args, Before: r.Before, Limit: r.Limit, IDs: r.IDs, Workspace: r.Workspace, AllWorkspaces: r.AllWorkspaces, Search: r.Search, Deleted: r.Deleted}
 }

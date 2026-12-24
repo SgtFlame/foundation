@@ -50,6 +50,16 @@ extensions.contribute(chatCommands, {
 })
 
 extensions.contribute(chatCommands, {
+  id: 'delete',
+  source: 'chat',
+  order: 118,
+  description: 'Delete this chat',
+  run: (_arg, ctx) => {
+    if (!ctx.remove()) ctx.say('This chat has nothing in it yet.')
+  },
+})
+
+extensions.contribute(chatCommands, {
   id: 'branch',
   source: 'chat',
   order: 120,

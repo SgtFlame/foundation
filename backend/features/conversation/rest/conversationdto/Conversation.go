@@ -23,6 +23,9 @@ type Conversation struct {
 	// piece of the first message or reply that holds it
 	Branched *Branched `json:"branched,omitempty"`
 	Match    string    `json:"match,omitempty"`
+	// Forge 15n: when it was deleted, and when it is removed for good
+	Deleted     *time.Time `json:"deleted,omitempty"`
+	RemovedFrom *time.Time `json:"removedFrom,omitempty"`
 }
 
 // Branched is where a branch comes from (forge 15m).
@@ -36,6 +39,10 @@ func ConversationFrom(c conversation.Conversation) Conversation {
 	out := Conversation{ID: c.ID, Created: c.CreatedAt, Title: c.Title, Mode: c.Mode, LastRoundAt: c.LastRoundAt}
 	if c.ContextSettings != "" {
 		out.ContextSettings = json.RawMessage(c.ContextSettings)
+	}
+	if c.DeletedAt != nil {
+		gone := c.DeletedAt.Add(conversation.KeepDeleted)
+		out.Deleted, out.RemovedFrom = c.DeletedAt, &gone
 	}
 	return out
 }

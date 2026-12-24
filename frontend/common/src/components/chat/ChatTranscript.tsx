@@ -6,7 +6,7 @@ import EditIcon from '@mui/icons-material/Edit'
 import MoreVertIcon from '@mui/icons-material/MoreVert'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import type { ChatMode } from '../../services/Conversation.ts'
+import type { ChatMode, Conversation } from '../../services/Conversation.ts'
 import type { ChatLevel } from './levels.ts'
 import { untitled } from './chatHistory.ts'
 import RenameField from './RenameField.tsx'
@@ -53,36 +53,53 @@ function rowsOf(threads: readonly ChatThread[], more: boolean, tail: boolean, zo
   return rows
 }
 
-// A conversation's menu (forge 16d): Show in… a checklist of the person's
-// other workspaces, kept at once, and Move to… another workspace
-function PlacesMenu({ thread, places, title }: { thread: ChatThread; places: ChatPlaces; title: string }) {
+// A conversation's menu: Show in… a checklist of the person's other
+// workspaces, kept at once, and Move to… another workspace (forge 16d),
+// and Delete chat (forge 15n)
+function ConversationMenu({ thread, places, title, onDelete }: { thread: ChatThread; places?: ChatPlaces; title: string; onDelete?: ConversationActions['onDelete'] }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [sub, setSub] = useState<{ which: 'show' | 'move'; at: HTMLElement } | null>(null)
   const c = thread.conversation
-  if (!c?.workspace || places.workspaces.length < 2) return null
+  const placed = !!places && !!c?.workspace && places.workspaces.length > 1
+  if (!c || (!placed && !onDelete)) return null
   const own = c.workspace
   const shown = c.shownIn ?? []
-  const others = places.workspaces.filter((w) => w.id !== own)
+  const others = placed ? places.workspaces.filter((w) => w.id !== own) : []
   const close = () => {
     setSub(null)
     setAnchor(null)
   }
   return (
     <>
-      <Tooltip title="Show in or move to another workspace">
-        <IconButton size="small" aria-label={`Workspaces of ${title}`} onClick={(e) => setAnchor(e.currentTarget)}>
+      <Tooltip title="More">
+        <IconButton size="small" aria-label={`More for ${title}`} onClick={(e) => setAnchor(e.currentTarget)}>
           <MoreVertIcon fontSize="inherit" />
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={!!anchor} onClose={close}>
-        <MenuItem onClick={(e) => setSub({ which: 'show', at: e.currentTarget })}>
-          <ListItemText>Show in…</ListItemText>
-          <ChevronRightIcon fontSize="small" sx={{ ml: 2 }} />
-        </MenuItem>
-        <MenuItem onClick={(e) => setSub({ which: 'move', at: e.currentTarget })}>
-          <ListItemText>Move to…</ListItemText>
-          <ChevronRightIcon fontSize="small" sx={{ ml: 2 }} />
-        </MenuItem>
+        {placed && (
+          <MenuItem onClick={(e) => setSub({ which: 'show', at: e.currentTarget })}>
+            <ListItemText>Show in…</ListItemText>
+            <ChevronRightIcon fontSize="small" sx={{ ml: 2 }} />
+          </MenuItem>
+        )}
+        {placed && (
+          <MenuItem onClick={(e) => setSub({ which: 'move', at: e.currentTarget })}>
+            <ListItemText>Move to…</ListItemText>
+            <ChevronRightIcon fontSize="small" sx={{ ml: 2 }} />
+          </MenuItem>
+        )}
+        {placed && onDelete && <Divider />}
+        {onDelete && (
+          <MenuItem
+            onClick={() => {
+              close()
+              onDelete(c)
+            }}
+          >
+            <ListItemText>Delete chat</ListItemText>
+          </MenuItem>
+        )}
       </Menu>
       <Menu
         anchorEl={sub?.at}
@@ -100,7 +117,7 @@ function PlacesMenu({ thread, places, title }: { thread: ChatThread; places: Cha
                 dense
                 role="menuitemcheckbox"
                 aria-checked={on}
-                onClick={() => places.onChange(thread, { shownIn: on ? shown.filter((id) => id !== w.id) : [...shown, w.id] })}
+                onClick={() => places?.onChange(thread, { shownIn: on ? shown.filter((id) => id !== w.id) : [...shown, w.id] })}
               >
                 <ListItemIcon>
                   <Checkbox size="small" edge="start" checked={on} tabIndex={-1} disableRipple sx={{ p: 0 }} />
@@ -115,7 +132,7 @@ function PlacesMenu({ thread, places, title }: { thread: ChatThread; places: Cha
               key={w.id}
               dense
               onClick={() => {
-                places.onChange(thread, { move: w.id })
+                places?.onChange(thread, { move: w.id })
                 close()
               }}
             >
@@ -131,9 +148,10 @@ function PlacesMenu({ thread, places, title }: { thread: ChatThread; places: Cha
 export interface ConversationActions {
   onRename?: (id: string, title: string) => void
   onOpenConversation?: (id: string) => void // the one a branch comes from
+  onDelete?: (conversation: Conversation) => void // forge 15n
 }
 
-function ConversationDivider({ thread, current, onEnd, places, onRename, onOpenConversation }: { thread: ChatThread; current: boolean; onEnd: () => void; places?: ChatPlaces } & ConversationActions) {
+function ConversationDivider({ thread, current, onEnd, places, onRename, onOpenConversation, onDelete }: { thread: ChatThread; current: boolean; onEnd: () => void; places?: ChatPlaces } & ConversationActions) {
   const [renaming, setRenaming] = useState(false)
   const c = thread.conversation
   const title = c?.title || (c ? untitled : 'New chat')
@@ -182,7 +200,7 @@ function ConversationDivider({ thread, current, onEnd, places, onRename, onOpenC
             </Box>
           </Link>
         )}
-        {places && <PlacesMenu thread={thread} places={places} title={title} />}
+        <ConversationMenu thread={thread} places={places} title={title} onDelete={onDelete} />
         {current && thread.rounds.some((r) => !r.note) && (
           <Tooltip title="End this chat; the next message starts a new one (/new)">
             <IconButton size="small" onClick={onEnd} aria-label="New chat">
@@ -214,6 +232,7 @@ function ChatTranscript({
   onBranch,
   onRename,
   onOpenConversation,
+  onDelete,
   clientTools,
   onOpenLink,
   onDebug,
@@ -315,7 +334,7 @@ function ChatTranscript({
                     )}
                   </Stack>
                 )}
-                {row.kind === 'divider' && <ConversationDivider thread={row.thread} current={row.current} onEnd={onNewConversation} places={places} onRename={onRename} onOpenConversation={onOpenConversation} />}
+                {row.kind === 'divider' && <ConversationDivider thread={row.thread} current={row.current} onEnd={onNewConversation} places={places} onRename={onRename} onOpenConversation={onOpenConversation} onDelete={onDelete} />}
                 {row.kind === 'tail' && tail}
                 {row.kind === 'day' && <Box sx={{ px: 2 }}><DayDivider value={row.time} /></Box>}
                 {row.kind === 'round' && <RoundView round={row.round} levels={levels} modes={modes} switched={row.switched} onOpenSegment={onOpenSegment} onFeedback={onFeedback} onAnswerTool={onAnswerTool} onUndoSwitch={onUndoSwitch} onBranch={onBranch} clientTools={clientTools} onOpenLink={onOpenLink} onDebug={onDebug} />}
