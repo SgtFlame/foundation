@@ -2488,3 +2488,7 @@ An account let into a tenant for a while to find a defect's cause, which leaves 
 ### Forge 099-036 and 099-037: presence after a NATS restart, quiet journals (2026-12-24)
 
 `live/presence` makes its bucket again when NATS has restarted and lost it, and open `live.presence` queries follow the new one ([Live.md](../Live.md)); a bucket in memory storage must never be held as if it stayed. A watch of a missing bucket fails with the older `nats.ErrStreamNotFound`, not `jetstream`'s. The host daemon reads each network of LXD once (`lxd.Client.NetworkNames`, `Network`), since LXD logs an Open vSwitch error each time it is asked about a WireGuard interface.
+
+### Forge 099-038: adding a user where everyone is a member (2026-12-24)
+
+Administration › Tenants › Members says when every account is already a member, in place of an empty list and a disabled *Add*, and has *New user…*, the Users editor's dialog (now `editors/users/UserDialog.tsx`) with the tenant ticked.
