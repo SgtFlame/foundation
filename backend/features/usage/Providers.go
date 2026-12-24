@@ -193,6 +193,19 @@ func (r *Recorder) Lookup(ctx context.Context, feature, provider, op string, sta
 	r.Record(ctx, rec, aisettings.Tokens{})
 }
 
+// Amount records how much of a service was used that is counted by neither
+// tokens nor a price (forge 23k-3: a message sent through Axiom's mail
+// servers, by its bytes, and a day's mailboxes, feature "mail"), so it can
+// be billed later.
+func (r *Recorder) Amount(ctx context.Context, feature, provider, op string, quantity int64) {
+	if r == nil {
+		return
+	}
+	rec := newRecord(ctx, feature, provider, op, nil, time.Now())
+	rec.Quantity = quantity
+	r.Record(ctx, rec, aisettings.Tokens{})
+}
+
 // Charge records one priced call to a paid service that is not a model
 // (forge 67a: a web search, feature "web-search"): provider and operation
 // (as the model), the service's HTTP status and what the provider's type

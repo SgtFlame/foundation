@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/SgtFlame/foundation/backend/features"
 	"gorm.io/gorm"
 )
 
@@ -186,4 +187,29 @@ func GuestEmail(ctx context.Context, gdb *gorm.DB, tenant, user uint64) string {
 	}
 	email, _ := UserEmail(ctx, gdb, user)
 	return email
+}
+
+// IsMember reports whether the enabled user is a member (not a guest) of the
+// tenant (forge 23k-3: whom a mailbox may be made for).
+func IsMember(ctx context.Context, gdb *gorm.DB, tenant, user uint64) bool {
+	if gdb == nil || tenant == 0 || user == 0 {
+		return false
+	}
+	var n int64
+	err := gdb.WithContext(ctx).Model(&Membership{}).
+		Joins("JOIN users ON users.id = memberships.user_id").
+		Where("memberships.tenant_id = ? AND memberships.user_id = ? AND memberships.kind = ? AND users.disabled = ?", tenant, user, KindMember, false).
+		Count(&n).Error
+	return err == nil && n > 0
+}
+
+// AllTenants lists every tenant by name but the global one (forge 23k-3: a
+// super administrator choosing whose domain it is).
+func AllTenants(ctx context.Context, gdb *gorm.DB) ([]Tenant, error) {
+	var out []Tenant
+	if gdb == nil {
+		return out, nil
+	}
+	err := gdb.WithContext(ctx).Where("id <> ?", features.GlobalTenantID).Order("name, id").Find(&out).Error
+	return out, err
 }

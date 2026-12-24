@@ -39,7 +39,7 @@ What the provider refuses becomes the domain's state, not a failed run. A connec
 `domain.manage` on `app` (class `admin`): a super administrator, in the root tenant. The tools and live calls `domain.show`, `add`, `setRecord`, `removeRecord`, `takeOver`, `check` and `remove` and the *Change domain* node (`domains.change`, for a page's button) run the same code. An answer about a record made by hand carries the values the person was shown (`seen`) and is refused when others are there now. `remove` leaves the zone and its records.
 
 ## A feature that needs records
-`domains.SetNeeds(args, deps, name, who, needs)` replaces all that `who` (such as `mail`) needs of a domain; what is no longer needed is removed at the next check. A person cannot remove those, and a domain with any cannot be removed. Never call `dns.zone@1` from a feature.
+`domains.SetNeeds(args, deps, name, who, needs)` replaces all that `who` (such as `mail`) needs of a domain; what is no longer needed is removed at the next check. A person cannot remove those, and a domain with any cannot be removed. Never call `dns.zone@1` from a feature. Mail is the first ([MailService.md](MailService.md)).
 
 ## Trying it and tests
 `go test ./features/dns/... ./features/domains`. By hand, a `dnstest.zones` connection in the root tenant with Forge's `forge domain` and `forge dnstest`.

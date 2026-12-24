@@ -28,6 +28,7 @@ function cost(r: UsageRecord): string {
 }
 
 function tokens(r: UsageRecord): string {
+  if (r.quantity) return `${r.quantity}`
   if (r.embedTokens) return `${r.embedTokens}${r.estimated ? ' (est.)' : ''}`
   const parts = [`${r.inputTokens} in`]
   if (r.cachedTokens) parts.push(`${r.cachedTokens} cached`)
