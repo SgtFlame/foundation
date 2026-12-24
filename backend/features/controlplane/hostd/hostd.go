@@ -76,6 +76,9 @@ type Host struct {
 	Watch   *watch.Watcher
 	backups daemon.Backups
 	mu      sync.Mutex
+
+	netMu sync.Mutex
+	nets  map[string]bool // by name, whether LXD manages it: read once each
 }
 
 // New makes a host daemon for the config, with its LXD at socket ("" finds it).
@@ -141,17 +144,11 @@ func (h *Host) Facts(ctx context.Context) map[string]any {
 		return f
 	}
 	pools, _ := h.LXD.StoragePools(ctx)
-	nets, _ := h.LXD.Networks(ctx)
-	var poolNames, netNames []string
+	var poolNames []string
 	for _, p := range pools {
 		poolNames = append(poolNames, p.Name)
 	}
-	for _, n := range nets {
-		if n.Managed {
-			netNames = append(netNames, n.Name)
-		}
-	}
-	f["lxd"] = map[string]any{"version": s.Environment.ServerVersion, "clustered": s.Environment.ServerClustered, "storagePools": poolNames, "networks": netNames}
+	f["lxd"] = map[string]any{"version": s.Environment.ServerVersion, "clustered": s.Environment.ServerClustered, "storagePools": poolNames, "networks": h.networks(ctx)}
 	caps := []string{"containers"}
 	for _, d := range s.Drivers() {
 		if d == "qemu" && h.kvm() {
@@ -160,6 +157,38 @@ func (h *Host) Facts(ctx context.Context) map[string]any {
 	}
 	f["capabilities"] = caps
 	return f
+}
+
+// networks are the ones LXD manages. The machine's own interfaces are read
+// once each and remembered, since LXD logs an error for some.
+func (h *Host) networks(ctx context.Context) []string {
+	names, err := h.LXD.NetworkNames(ctx)
+	if err != nil {
+		return nil
+	}
+	h.netMu.Lock()
+	defer h.netMu.Unlock()
+	known := map[string]bool{}
+	var out []string
+	for _, name := range names {
+		if strings.HasPrefix(name, "veth") { // an instance's end of its own
+			continue
+		}
+		managed, ok := h.nets[name]
+		if !ok {
+			n, err := h.LXD.Network(ctx, name)
+			if err != nil {
+				continue
+			}
+			managed = n.Managed
+		}
+		known[name] = managed
+		if managed {
+			out = append(out, name)
+		}
+	}
+	h.nets = known // a name that went may come back as something else
+	return out
 }
 
 var unsafeName = regexp.MustCompile(`[^a-z0-9-]+`)

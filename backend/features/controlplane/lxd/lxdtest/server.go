@@ -34,6 +34,8 @@ type Server struct {
 	n         int
 	creates   int
 	targets   []string
+	// OVSAsked counts the reads a real LXD runs ovs-vsctl for.
+	OVSAsked int
 	// FailCreate makes the next n creates fail; SlowCreate makes each
 	// create's operation take that long.
 	FailCreate int
@@ -214,7 +216,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	case path == "/1.0/storage-pools":
 		sync200(w, []lxd.StoragePool{{Name: "default", Driver: "zfs", Status: "Created"}})
 	case path == "/1.0/networks":
-		sync200(w, []lxd.Network{{Name: "lxdbr0", Type: "bridge", Managed: true}})
+		sync200(w, []string{"/1.0/networks/lo", "/1.0/networks/lxdbr0", "/1.0/networks/veth12", "/1.0/networks/wg0"})
+	case path == "/1.0/networks/lxdbr0":
+		sync200(w, lxd.Network{Name: "lxdbr0", Type: "bridge", Managed: true})
+	case path == "/1.0/networks/lo":
+		sync200(w, lxd.Network{Name: "lo", Type: "loopback"})
+	case path == "/1.0/networks/wg0": // LXD asks Open vSwitch about it
+		s.OVSAsked++
+		sync200(w, lxd.Network{Name: "wg0", Type: "unknown"})
 	default:
 		fail(w, 404, "not found")
 	}
