@@ -875,6 +875,8 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		confighandlers.ContributeLive(registry, func() configservice.Service { return configLive })
 		chathandlers.ContributeLive(registry, func() chatservice.Service { return chatLive })
 		conversationhandlers.ContributeLive(registry, func() conversationservice.Service { return conversationLive })
+		conversationChanges := conversation.NewChanges() // tells a person's browsers which chats changed (forge 15m)
+		conversationhandlers.ContributeChanges(registry, conversationChanges)
 		collabhandlers.ContributeLive(registry, func() collabservice.Service { return collabLive })
 		conversationsettings.Contribute(registry) // after every chat.contextProvider: it adds their defaults sections
 		extensionsService := extensionsproxy.Use(loc, func() extensionsservice.Service {
@@ -1155,10 +1157,19 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 				log.With("graphId", g.ID, "nodeId", p.NodeID).Warn(ctx, "Cognition graph %s: %s %s", g.ID, p.Severity, p.Message)
 			}
 		}
+		if loc.Client != nil {
+			// A chat may run in another process than the browser's connection
+			stopChats, err := events.Over(conversationChanges, nats.Conn(), "conversation.changes")
+			if err != nil {
+				return err
+			}
+			defer stopChats()
+		}
 		conversationService := conversationproxy.Use(loc, func() conversationservice.Service {
 			return conversationimpl.CreateService(
 				conversationimpl.WithDB(gdb), conversationimpl.WithChat(chatService), conversationimpl.WithConfig(configService), conversationimpl.WithRegistry(registry),
 				conversationimpl.WithEngine(cognitionEngine),
+				conversationimpl.WithChanges(conversationChanges),
 				conversationimpl.WithActivity(activitycontext.Reader(func() activity.Deps { return activityDeps })),
 				conversationimpl.WithWorkspaces(workspace.KnowledgeReader(func() workspace.Deps { return workspaceDeps })), // the round's workspace (forge 16c)
 				conversationimpl.WithWorkspaceList(workspace.IDLister(func() workspace.Deps { return workspaceDeps })),     // chats per workspace (forge 16d)

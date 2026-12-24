@@ -11,13 +11,34 @@ export interface ChatRequest {
   mode?: string // a chat mode's id; the conversation's when unset
 }
 
-type Handler = (r: ChatRequest) => void
+// Which conversation the chat tab is to show (forge 15m): one from the
+// history, or a new one
+export interface ShowRequest {
+  conversation?: string // its id; a new one when unset
+}
 
-const waiting: ChatRequest[] = []
+type Request = ChatRequest | ShowRequest
+type Handler = (r: Request) => void
+
+const waiting: Request[] = []
 let handler: Handler | undefined
 
 // askChat opens the chat and sends text as the person's message
 export function askChat(registry: EditorRegistry, request: ChatRequest) {
+  hand(registry, request)
+}
+
+// openChat opens the chat at one of the person's conversations, to go on in it
+export function openChat(registry: EditorRegistry, conversation: string) {
+  hand(registry, { conversation })
+}
+
+// startChat opens the chat at a new conversation
+export function startChat(registry: EditorRegistry) {
+  hand(registry, {})
+}
+
+function hand(registry: EditorRegistry, request: Request) {
   registry.edit(new ChatObject())
   if (handler) handler(request)
   else waiting.push(request)

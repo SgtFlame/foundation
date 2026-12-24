@@ -20,6 +20,8 @@ func (ch *ConversationHandler) Register(router gin.IRouter, service conversation
 	group.POST("/answer", ch.Answer)         // a waiting tool call's approval or client result
 	group.POST("/mode", ch.Mode)             // switches a conversation's mode (forge 15e)
 	group.POST("/workspaces", ch.Workspaces) // Move to… and Show in… (forge 16d)
+	group.POST("/rename", ch.Rename)         // names a conversation (forge 15m)
+	group.POST("/branch", ch.Branch)         // starts a conversation from a round (forge 15m)
 	group.GET("/context-providers", ch.ContextProviders)
 	group.GET("/modes", ch.Modes)
 }

@@ -1,11 +1,14 @@
 import BugReportIcon from '@mui/icons-material/BugReport'
 import ChatIcon from '@mui/icons-material/Chat'
+import ManageSearchIcon from '@mui/icons-material/ManageSearch'
 import { lazy } from 'react'
 import { ChatObject } from './ChatObject.ts'
 import { extensions } from '../../workbench/extensions/index.ts'
-import { commands, editors } from '../../workbench/points.ts'
+import { historyViewId } from '../../chronicle/chatFocus.ts'
+import { commands, editors, sideViews, subjectOpeners } from '../../workbench/points.ts'
 import DebugControl from './DebugControl.tsx'
 import { chatCommands, chatContextSettings } from './points.ts'
+import { openChat } from './requests.ts'
 import { matchMode, modeList, modeMatchMessage } from '../../components/chat/modeMatch.ts'
 
 extensions.contribute(editors, {
@@ -30,6 +33,55 @@ extensions.contribute(chatCommands, {
   order: 100,
   description: 'Start a new conversation',
   run: (_, ctx) => ctx.newConversation(),
+})
+
+// Names the chat, goes on from its last reply in a new one, and lists them
+// all (forge 15m)
+extensions.contribute(chatCommands, {
+  id: 'rename',
+  source: 'chat',
+  order: 110,
+  description: 'Name this chat',
+  usage: '<name>',
+  run: (arg, ctx) => {
+    if (!arg.trim()) ctx.say('Say what to call it: `/rename Trip to Lisbon`.')
+    else if (!ctx.rename(arg.trim())) ctx.say('This chat has nothing in it yet: name it after your first message.')
+  },
+})
+
+extensions.contribute(chatCommands, {
+  id: 'branch',
+  source: 'chat',
+  order: 120,
+  description: 'Go on from here in a new chat, leaving this one as it is',
+  run: (_, ctx) => {
+    if (!ctx.branch()) ctx.say('There is no reply to branch from yet.')
+  },
+})
+
+extensions.contribute(chatCommands, {
+  id: 'history',
+  source: 'chat',
+  order: 130,
+  description: 'List your earlier chats',
+  run: (_, ctx) => ctx.showHistory(),
+})
+
+extensions.contribute(sideViews, {
+  id: historyViewId,
+  source: 'chat',
+  order: 105,
+  title: 'Chat history',
+  icon: ManageSearchIcon,
+  section: 'AgentOS',
+  component: lazy(() => import('./HistoryView.tsx')),
+})
+
+// workbench:chat/<conversation id>
+extensions.contribute(subjectOpeners, {
+  id: 'chat',
+  source: 'chat',
+  open: (registry, id) => openChat(registry, id),
 })
 
 extensions.contribute(chatCommands, {

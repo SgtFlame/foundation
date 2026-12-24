@@ -11,8 +11,10 @@ import ChatIcon from '@mui/icons-material/ChatBubbleOutlineOutlined'
 import CloseIcon from '@mui/icons-material/Close'
 import TabIcon from '@mui/icons-material/Tab'
 import { TabNode, TabSetNode, type Model } from 'flexlayout-react'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ChatObject } from '../../editors/chat/ChatObject.ts'
+import { onOpenSideView } from '../../workbench/sideView.ts'
+import type { OpenView } from '../../workspace/menuStore.ts'
 import type { EditorRegistry } from './EditorRegistry.ts'
 import MainMenu from './MainMenu.tsx'
 
@@ -44,6 +46,25 @@ function PhoneShell({ model, registry, factory }: { model: Model; registry: Edit
   }, [model])
   // An editor opened from the drawer takes the screen
   useEffect(() => setDrawer(false), [front])
+  // and so does one already in front (a chat from the history, forge 15m)
+  const menuRegistry = useMemo(() => {
+    const r = Object.create(registry) as EditorRegistry
+    r.edit = (o) => {
+      setDrawer(false)
+      registry.edit(o)
+    }
+    return r
+  }, [registry])
+  // Another part asks for a side view (openSideView): the drawer opens at it
+  const [asked, setAsked] = useState<OpenView>()
+  useEffect(
+    () =>
+      onOpenSideView((id, at) => {
+        setAsked({ id, at })
+        setDrawer(true)
+      }),
+    [],
+  )
   // With nothing open, the chat
   useEffect(() => {
     if (tabs.length === 0) registry.edit(new ChatObject())
@@ -54,7 +75,7 @@ function PhoneShell({ model, registry, factory }: { model: Model; registry: Edit
     <Box data-phone-shell sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, minWidth: 0, overflow: 'hidden' }}>
       <AppBar position="static" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: 'divider', pt: 'env(safe-area-inset-top)' }}>
         <Toolbar variant="dense" sx={{ gap: 0.5, minHeight: 48 }}>
-          <IconButton edge="start" aria-label="Menu" onClick={() => setDrawer(true)} sx={{ width: 44, height: 44 }}>
+          <IconButton edge="start" aria-label="Menu" onClick={() => { setAsked(undefined); setDrawer(true) }} sx={{ width: 44, height: 44 }}>
             <MenuIcon />
           </IconButton>
           <Typography variant="subtitle1" noWrap sx={{ flex: 1 }}>
@@ -82,7 +103,7 @@ function PhoneShell({ model, registry, factory }: { model: Model; registry: Edit
       </Menu>
       <Drawer open={drawer} onClose={() => setDrawer(false)} slotProps={{ paper: { sx: { width: '92vw', maxWidth: 420 } } }}>
         <Box sx={{ display: 'flex', height: '100%' }}>
-          <MainMenu registry={registry} wide />
+          <MainMenu registry={menuRegistry} wide asked={asked} />
         </Box>
       </Drawer>
       {/* Every open editor stays mounted, the front one shown */}
