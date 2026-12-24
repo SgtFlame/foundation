@@ -23,9 +23,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
+	"github.com/SgtFlame/foundation/backend/features/azure/arm"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
 	"github.com/SgtFlame/foundation/backend/features/connectors/adapter"
 	"github.com/SgtFlame/foundation/backend/features/infra"
@@ -37,8 +37,8 @@ const TypeID = "infra.azure"
 
 // The service roots, and the API versions used.
 const (
-	Login          = "https://login.microsoftonline.com"
-	Management     = "https://management.azure.com"
+	Login          = arm.Login
+	Management     = arm.Management
 	groupsVersion  = "2021-04-01"
 	computeVersion = "2024-03-01"
 	networkVersion = "2023-09-01"
@@ -162,14 +162,9 @@ func Impl(o Options) adapter.Impl {
 
 // Backend is one connection's subscription.
 type Backend struct {
-	st    Settings
-	o     Options
-	login providers.Client
-	c     providers.Client
-
-	mu      sync.Mutex
-	token   string
-	expires time.Time
+	st Settings
+	o  Options
+	c  *arm.Client
 }
 
 // New makes a backend from settings.
@@ -200,113 +195,22 @@ func New(st Settings, o Options) (*Backend, error) {
 	if st.IdentityID != "" && !strings.Contains(strings.ToLower(st.IdentityID), "/providers/microsoft.managedidentity/userassignedidentities/") {
 		return nil, connectors.Errorf(connectors.CodeInvalid, "identityId is a user-assigned identity's resource id, /subscriptions/…/providers/Microsoft.ManagedIdentity/userAssignedIdentities/<name>")
 	}
-	if o.Login == "" {
-		o.Login = Login
-	}
-	if o.Management == "" {
-		o.Management = Management
-	}
-	if o.HTTP == nil {
-		o.HTTP = &http.Client{Timeout: providers.DefaultTimeout}
-	}
 	if o.Poll == 0 {
 		o.Poll = 2 * time.Second
 	}
-	b := &Backend{st: st, o: o}
-	b.login = providers.Client{Base: o.Login, HTTP: o.HTTP, Message: loginMessage}
-	b.c = providers.Client{Base: o.Management, HTTP: o.HTTP, Message: message, Auth: b.auth}
-	return b, nil
-}
-
-func message(body []byte) string {
-	var e struct {
-		Error struct {
-			Code    string `json:"code"`
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	_ = json.Unmarshal(body, &e)
-	if e.Error.Code != "" {
-		return e.Error.Code + ": " + e.Error.Message
-	}
-	return e.Error.Message
-}
-
-func loginMessage(body []byte) string {
-	var e struct {
-		Error       string `json:"error"`
-		Description string `json:"error_description"`
-	}
-	_ = json.Unmarshal(body, &e)
-	if e.Error == "" {
-		return ""
-	}
-	first, _, _ := strings.Cut(e.Description, "\r\n")
-	return e.Error + ": " + first
-}
-
-// auth sets the bearer token signIn got (the client Do runs it after
-// signIn, under the same call).
-func (b *Backend) auth(r *http.Request) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	r.Header.Set("Authorization", "Bearer "+b.token)
-}
-
-// signIn gets a token unless the cached one lasts another minute.
-func (b *Backend) signIn(ctx context.Context) error {
-	b.mu.Lock()
-	ok := b.token != "" && time.Now().Add(time.Minute).Before(b.expires)
-	b.mu.Unlock()
-	if ok {
-		return nil
-	}
-	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {b.st.ClientID}, "client_secret": {b.st.ClientSecret}, "scope": {strings.TrimRight(Management, "/") + "/.default"}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(b.o.Login, "/")+"/"+url.PathEscape(b.st.TenantID)+"/oauth2/v2.0/token", strings.NewReader(form.Encode()))
+	c, err := arm.New(arm.Account{TenantID: st.TenantID, ClientID: st.ClientID, ClientSecret: st.ClientSecret, SubscriptionID: st.SubscriptionID},
+		arm.Options{Login: o.Login, Management: o.Management, HTTP: o.HTTP})
 	if err != nil {
-		return connectors.Errorf(connectors.CodeInvalid, "the tenant id is not valid")
+		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	res, err := b.o.HTTP.Do(req)
-	if err != nil {
-		return connectors.Errorf(connectors.CodeUnavailable, "Microsoft Entra cannot be reached")
-	}
-	defer res.Body.Close()
-	var t struct {
-		AccessToken string          `json:"access_token"`
-		ExpiresIn   json.RawMessage `json:"expires_in"`
-	}
-	var raw json.RawMessage
-	_ = json.NewDecoder(res.Body).Decode(&raw)
-	if code := providers.Status(res.StatusCode); code != "" {
-		if res.StatusCode == http.StatusBadRequest {
-			code = connectors.CodeAuth // a wrong secret or client is 400 invalid_client
-		}
-		return connectors.Errorf(code, "signing in to Microsoft Entra: %d %s", res.StatusCode, loginMessage(raw))
-	}
-	_ = json.Unmarshal(raw, &t)
-	secs, _ := strconv.Atoi(strings.Trim(string(t.ExpiresIn), `"`))
-	if t.AccessToken == "" {
-		return connectors.Errorf(connectors.CodeAuth, "Microsoft Entra gave no token")
-	}
-	b.mu.Lock()
-	b.token, b.expires = t.AccessToken, time.Now().Add(time.Duration(secs)*time.Second)
-	b.mu.Unlock()
-	return nil
+	return &Backend{st: st, o: o, c: c}, nil
 }
 
 func (b *Backend) do(ctx context.Context, method, path, version string, q url.Values, body, out any) (http.Header, error) {
-	if err := b.signIn(ctx); err != nil {
-		return nil, err
-	}
-	if q == nil {
-		q = url.Values{}
-	}
-	q.Set("api-version", version)
-	return b.c.Do(ctx, method, path, q, body, out)
+	return b.c.Do(ctx, method, path, version, q, body, out)
 }
 
-func (b *Backend) sub() string { return "/subscriptions/" + url.PathEscape(b.st.SubscriptionID) }
+func (b *Backend) sub() string { return b.c.Subscription() }
 
 // The kinds of resource group in the naming standard.
 const (
@@ -371,7 +275,7 @@ func (b *Backend) wait(ctx context.Context, h http.Header, seconds int) (bool, e
 					Message string `json:"message"`
 				} `json:"error"`
 			}
-			if _, err := b.c.Do(ctx, http.MethodGet, u.Path, u.Query(), nil, &s); err != nil {
+			if _, err := b.c.Raw(ctx, http.MethodGet, u.Path, u.Query(), nil, &s); err != nil {
 				return false, err
 			}
 			switch s.Status {
@@ -385,7 +289,7 @@ func (b *Backend) wait(ctx context.Context, h http.Header, seconds int) (bool, e
 			if err != nil {
 				return true, nil
 			}
-			res, err := b.c.HTTP.Do(b.request(ctx, u))
+			res, err := b.c.HTTP().Do(b.request(ctx, u))
 			if err != nil {
 				return false, connectors.Errorf(connectors.CodeUnavailable, "Azure cannot be reached")
 			}
@@ -411,8 +315,8 @@ func (b *Backend) wait(ctx context.Context, h http.Header, seconds int) (bool, e
 }
 
 func (b *Backend) request(ctx context.Context, u *url.URL) *http.Request {
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(b.o.Management, "/")+u.Path+"?"+u.RawQuery, nil)
-	b.auth(req)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, b.c.Base()+u.Path+"?"+u.RawQuery, nil)
+	b.c.Authorize(req)
 	return req
 }
 

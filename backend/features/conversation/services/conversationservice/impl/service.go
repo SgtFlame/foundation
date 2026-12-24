@@ -25,6 +25,8 @@ type service struct {
 	registry *extensions.Registry
 	engine   *engine.Engine              // runs the rounds' mode graphs
 	activity conversation.ActivityReader // the person's recent gestures (forge 15d); nil sends none
+	// displayName reads the display name of the person a round talks to (forge 15j); nil gives none
+	displayName func(user uint64) string
 	// workspaces reads the workspace a round is sent from (forge 16c); nil gives rounds none
 	workspaces conversation.WorkspaceReader
 	// workspaceList lists the caller's workspaces (forge 16d); nil lists
