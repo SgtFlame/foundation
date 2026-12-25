@@ -257,3 +257,8 @@ For Docs' version history and smart chips ([Docs.md](Docs.md) › *Built in forg
 ## Changed in forge 23e-4b
 
 - **Record rooms for text fields** (`records/data` `ContributeCollab`): the `record` document kind also opens a `text` field, kept as plain text and saved by `record.update` as a markdown field's is, for `doc.code` ([ServerUI.md](ServerUI.md#changed-in-forge-23e-4b-code-editor)).
+
+## Changed in forge 170j-9
+
+- **Links in *Live Preview* stay in the workbench** (`editors/markdown/links.ts`): a relative link to another file of the Volume (`../crm.md`, `reference.md#roles`, `.doc.json` too) opens it in its editor, at its top, and a link to a heading of the same file (`#roles`) selects that heading. Where the file is read only a plain click follows any link; where it can be edited, Ctrl or Cmd with it, as before. Any other address opens in a browser tab.
+- Test: `editors/markdown/links.test.ts` (`yarn test`).

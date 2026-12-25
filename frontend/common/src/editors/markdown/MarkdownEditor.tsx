@@ -6,6 +6,10 @@ import { useWorkbenchContext, useWorkbenchSubject } from '../../workbench/contex
 import type { EditorProps } from '../../workbench/points.ts'
 import type { CollabSession } from './collab/CollabSession.ts'
 import { useCollabSession, useCollabState } from './collab/useCollabSession.ts'
+import { log } from '../../logging/index.ts'
+import { headingLine, linkedFile } from './links.ts'
+import { openMarkdownAt } from './openMarkdown.ts'
+import { revealLines } from './reveal.ts'
 import MarkdownStatusBar from './MarkdownStatusBar.tsx'
 import type { MarkdownObject } from './MarkdownObject.ts'
 
@@ -37,12 +41,12 @@ const json: IJsonModel = {
 const loading = <CircularProgress size={28} sx={{ m: 2 }} />
 
 // Each view binds to the session's shared document; views appear once it has loaded
-function MarkdownView({ session, component }: { session: CollabSession; component: string }) {
+function MarkdownView({ session, component, onLink }: { session: CollabSession; component: string; onLink: (href: string) => boolean }) {
   switch (component) {
     case 'live':
       return (
         <Suspense fallback={loading}>
-          <LivePreviewView session={session} />
+          <LivePreviewView session={session} onLink={onLink} />
         </Suspense>
       )
     case 'source':
@@ -62,13 +66,13 @@ function MarkdownView({ session, component }: { session: CollabSession; componen
   }
 }
 
-function SessionLayout({ session }: { session: CollabSession }) {
+function SessionLayout({ session, onLink }: { session: CollabSession; onLink: (href: string) => boolean }) {
   // One model per editor, unlike DevToolsTab's single module-level model
   const model = useMemo(() => Model.fromJson(json), [])
   const state = useCollabState(session)
   const factory = useCallback(
-    (node: TabNode) => <MarkdownView session={session} component={node.getComponent() ?? ''} />,
-    [session],
+    (node: TabNode) => <MarkdownView session={session} component={node.getComponent() ?? ''} onLink={onLink} />,
+    [session, onLink],
   )
 
   return (
@@ -112,10 +116,26 @@ function useMarkdownSubject(tabId: string, object: MarkdownObject, session: Coll
 
 // Edits a markdown file with everyone who has it open: Live Preview, Source
 // and WYSIWYG views of the same document, autosaved by the server-elected writer
-function MarkdownEditor({ object, tabId }: EditorProps<MarkdownObject>) {
+function MarkdownEditor({ object, registry, tabId }: EditorProps<MarkdownObject>) {
   const session = useCollabSession(object.fileId, object.readOnly)
   useMarkdownSubject(tabId, object, session)
-  return <SessionLayout session={session} />
+  const { fileId, path } = object
+  // A link to another file of the Volume, or to a heading of this one, stays in the workbench
+  const onLink = useCallback(
+    (href: string) => {
+      const file = linkedFile(path, href)
+      if (file) {
+        openMarkdownAt(registry, file).catch((err: unknown) => log.fromError(err).With('file', file).error('cannot open the linked file'))
+        return true
+      }
+      if (!href.startsWith('#')) return false
+      const line = headingLine(session.ytext.toString(), href.slice(1))
+      if (line) revealLines(fileId, line, line)
+      return true
+    },
+    [fileId, path, registry, session],
+  )
+  return <SessionLayout session={session} onLink={onLink} />
 }
 
 export default MarkdownEditor
