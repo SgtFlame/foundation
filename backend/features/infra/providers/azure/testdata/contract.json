@@ -701,7 +701,7 @@
       "request": {
         "method": "GET",
         "url": "https://management.azure.test/subscriptions/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/providers/Microsoft.Compute/virtualMachines",
-        "query": "api-version=2024-03-01&statusOnly=true"
+        "query": "api-version=2024-03-01"
       },
       "response": {
         "status": 200,
@@ -751,7 +751,42 @@
                     }
                   ]
                 },
+                "provisioningState": "Succeeded"
+              }
+            },
+            {
+              "name": "legacy-web",
+              "id": "/subscriptions/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/resourceGroups/web/providers/Microsoft.Compute/virtualMachines/legacy-web",
+              "location": "westeurope",
+              "tags": {},
+              "properties": {
                 "provisioningState": "Succeeded",
+                "hardwareProfile": {
+                  "vmSize": "Standard_B2s"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "method": "GET",
+        "url": "https://management.azure.test/subscriptions/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/providers/Microsoft.Compute/virtualMachines",
+        "query": "api-version=2024-03-01&statusOnly=true"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "value": [
+            {
+              "name": "contract-suite-1",
+              "id": "/subscriptions/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/resourceGroups/AXIOM-HOST-CONTRACT-SUITE-1/providers/Microsoft.Compute/virtualMachines/contract-suite-1",
+              "type": "Microsoft.Compute/virtualMachines",
+              "location": "westeurope",
+              "properties": {
+                "vmId": "4c1e8a3b-0d2f-4e5a-8b7c-9d0e1f2a3b4c",
                 "instanceView": {
                   "computerName": "contract-suite-1",
                   "osName": "ubuntu",
@@ -775,13 +810,7 @@
               "name": "legacy-web",
               "id": "/subscriptions/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee/resourceGroups/web/providers/Microsoft.Compute/virtualMachines/legacy-web",
               "location": "westeurope",
-              "tags": {},
-              "properties": {
-                "provisioningState": "Succeeded",
-                "hardwareProfile": {
-                  "vmSize": "Standard_B2s"
-                }
-              }
+              "properties": {}
             }
           ]
         }
