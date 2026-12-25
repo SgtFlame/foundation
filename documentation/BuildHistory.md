@@ -2542,3 +2542,7 @@ A tab in the background is `display: none`, where a virtual list and its rows me
 ### Forge 23h-4 and 23h-5: device passwords on a page, and the mail server on a machine (2026-12-24)
 
 The `mail.devices` component makes and removes a mailbox's device passwords without one passing through a page's state, a graph or DevTools: `live.call` takes `secret`, as `live.command` does, for a call whose answer holds one. `cli infra mail-server` sets the mail server's public name and address (`mail.service`), and `monitoring/figures/Health.go` has the mail container as the *Mail server* service ([MailService.md](../MailService.md)).
+
+### Forge 099-042
+
+`LogRow`'s level colours follow the colour scheme (`levelStyles`): a tint of the level's colour over the page's background, on the record's line only. A fixed background under text from the theme cannot be read in one of the two schemes (2026-12-25).
