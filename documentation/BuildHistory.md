@@ -2607,3 +2607,7 @@ Search in every long list (`documentation/ListSearch.md`): the browser's BM25 in
 ### Forge 099-060
 
 The operation log goes on from the server's start in every tenant that has one (`ops.Resume` over `project.Projections.Resume`, wired in `features/wiring/opslog.go`), so Monitoring no longer shows it behind after an upgrade, and the first `ops.list` in a process waits for it to catch up (`SettleOnce`). A projection that nothing reads as its events come needs `Resume` too: a projector otherwise starts at its first read (`documentation/Live.md`).
+
+### Forge 170j-9
+
+A link in a Volume's Markdown file to another file of the Volume opens it in the workbench, with a plain click where the file is read only, as the Axiom Documentation's are (2026-12-25; `MarkdownEditor.md` › *Changed in forge 170j-9*).
