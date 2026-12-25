@@ -90,7 +90,7 @@ Forge iteration 22 (`../forge/documentation/plans/archive/022-InfrastructureAsCo
 
 ## Built in forge 23d-1: the Azure bootstrap
 
-The first deployment ([forge plan 23d](https://github.com/SgtFlame/forge/blob/main/documentation/plans/023d-FirstDeployment.md)) starts from a bootstrap Axiom on the operator's machine. Its Azure bootstrap script makes the core group `<prefix>-core-<location>` (`azure.GroupCore`: the Key Vault and the RSA key Vault auto-unseals with, the hosts' user-assigned identity), a budget, a passphrase-protected SSH key and a service principal, whose secret it hands to a running serve through `cli infra connect`.
+The first deployment ([forge plan 23d](https://github.com/TrafnoLabs/forge/blob/main/documentation/plans/023d-FirstDeployment.md)) starts from a bootstrap Axiom on the operator's machine. Its Azure bootstrap script makes the core group `<prefix>-core-<location>` (`azure.GroupCore`: the Key Vault and the RSA key Vault auto-unseals with, the hosts' user-assigned identity), a budget, a passphrase-protected SSH key and a service principal, whose secret it hands to a running serve through `cli infra connect`.
 
 **Changed in forge 23e (2026-12-19):** the deploy scripts (the Azure bootstrap, the host seed and what runs on the VM) and their check, `deploycheck`, moved from Foundation's `backend/scripts/deploy` and `features/infra/deploycheck` to forge. Foundation keeps the pieces they call: `cli infra connect`, `cli infra deploy`, the `infra.azure` settings below, and Vault's operator scripts (`backend/scripts/secrets`).
 
