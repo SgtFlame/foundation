@@ -2583,3 +2583,7 @@ A reply that found tools partway no longer fails with *bound to a different conv
 
 ### Forge 88i
 A new group may be a copy of another: `groupservice.Save` takes `Clone` and `ClonePeople` ([RBAC.md](RBAC.md) › *Changed in forge 88i*; 2026-12-25).
+
+### Forge 89h
+
+The menu's Apps section is sorted by title, the workspace's five last used entries that are not favorites above a line (`documentation/Workspaces.md` › *Changed in forge 89h*): `workspace.used`, `workspace/recentApps.ts`. An entry's `order` does nothing in that section.
