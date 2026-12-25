@@ -12,10 +12,12 @@ import (
 
 // ListFolder lists the subfolders and files of args.Path, sorted by name.
 // Folders that cannot be used as path folders (hidden or dotted names) and
-// files of unknown types are skipped.
+// files of unknown types are skipped. A global managed Volume's folders
+// (forge 170j-6) are listed for whoever reads it, by the path every tenant
+// names them with.
 func (s *service) ListFolder(args volumeservice.ListFolderArgs) volumeservice.ListFolderResponse {
 	sa := args.ServiceArgs
-	dir, failed := s.resolve(sa, args.Path, false)
+	dir, failed := s.locate(sa, args.Path)
 	if failed == nil {
 		failed = s.statFolder(sa, dir)
 	}
@@ -54,6 +56,7 @@ func (s *service) ListFolder(args volumeservice.ListFolderArgs) volumeservice.Li
 	return volumeservice.ListFolderResponse{
 		Common:   features.OK(),
 		IsVolume: isVolume(dir),
+		ReadOnly: volumeservice.ReadOnly(s.rootOf(dir), dir),
 		Class:    volumeservice.ClassOf(s.rootOf(dir), dir),
 		Folders:  folders,
 		Files:    files,

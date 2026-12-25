@@ -18,6 +18,7 @@ import DeleteIcon from '@mui/icons-material/Delete'
 import FolderIcon from '@mui/icons-material/Folder'
 import LibraryAddIcon from '@mui/icons-material/LibraryAdd'
 import LibraryBooksIcon from '@mui/icons-material/LibraryBooks'
+import PublicIcon from '@mui/icons-material/Public'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import ShareIcon from '@mui/icons-material/Share'
 import FolderBreadcrumbs from '../../components/folders/FolderBreadcrumbs.tsx'
@@ -31,10 +32,10 @@ import { useFolderListing } from '../../components/folders/useFolderListing.ts'
 import { log } from '../../logging/index.ts'
 import { useWorkbenchSubject } from '../../workbench/context/WorkbenchContext.ts'
 import type { EditorProps } from '../../workbench/points.ts'
-import { dataClasses, Volume, type DataClass } from '../../services/Volume.ts'
+import { dataClasses, Volume, type DataClass, type FolderEntry } from '../../services/Volume.ts'
 import { openVolume } from '../volume/openVolume.ts'
 import type { VolumesObject } from './VolumesObject.ts'
-import { useVolumes } from '../../workspace/volumes.ts'
+import { useVolumes, type VolumeItem } from '../../workspace/volumes.ts'
 import { kindVolume } from '../../workspace/context.ts'
 import { useActiveKnowledge } from '../../workspace/contextStore.ts'
 import ListSearchBox from '../../search/ListSearchBox.tsx'
@@ -45,14 +46,17 @@ import { useListSearch } from '../../search/useListSearch.ts'
 // whoever may grant there). Double-clicking a volume opens it in a
 // VolumeEditor. Each Volume has *Active in this workspace*, the Context
 // view's checkbox for it (forge 16c), and its data class (forge 64f-2),
-// which whoever may classify it changes in place.
+// which whoever may classify it changes in place. The root also lists the
+// global Volumes every tenant reads, such as the Axiom Documentation (forge
+// 170j-10): opened and left out of a workspace like any other, never changed.
 function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
   const [folders, setFolders] = useState<string[]>([])
   const [selected, setSelected] = useState<string>()
+  const { volumes } = useVolumes()
   useWorkbenchSubject(
     tabId,
     { type: 'folder', id: `/${folders.join('/')}`, label: folders.at(-1) ?? 'Knowledge base', summary: 'A knowledge base folder' },
-    { selection: selected ? { items: [selected] } : undefined },
+    { selection: selected ? { items: [volumes.find((v) => `global:${v.id}` === selected)?.name ?? selected] } : undefined },
   )
   const [newFolderOpen, setNewFolderOpen] = useState(false)
   const [sharing, setSharing] = useState<{ resource: string; name: string }>()
@@ -60,7 +64,6 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
   const session = useSession()
   const can = useCan()
   const active = useActiveKnowledge()
-  const { volumes } = useVolumes()
   const volumeAt = (name: string) => volumes.find((v) => v.path === [...folders, name].join('/'))
 
   const navigate = (next: string[]) => {
@@ -70,7 +73,9 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
     box.onQuery('')
   }
 
-  const { shown, needed, box } = useListSearch(listing.folders, (f) => ({ id: f.name, title: f.name }))
+  const everyones = folders.length === 0 ? volumes.filter((v) => v.global) : []
+  const rows: { entry?: FolderEntry; everyone?: VolumeItem }[] = [...listing.folders.map((entry) => ({ entry })), ...everyones.map((everyone) => ({ everyone }))]
+  const { shown, needed, box } = useListSearch(rows, ({ entry, everyone }) => (entry ? { id: entry.name, title: entry.name } : { id: `global:${everyone!.id}`, title: everyone!.name }))
   const selectedEntry = listing.folders.find((entry) => entry.name === selected)
   const selectedPath = selected ? { folders: [...folders, selected] } : undefined
 
@@ -102,6 +107,23 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
         .info('created volume %s', selectedPath.folders.join('/'))
     })
   }
+
+  const activeIn = (id: string) => (
+    <FormControlLabel
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      control={
+        <Checkbox
+          size="small"
+          checked={active.checked(kindVolume, id)}
+          disabled={!active.workspace}
+          onChange={(_, on) => active.setChecked(kindVolume, id, on)}
+        />
+      }
+      label={<Typography variant="caption">Active in this workspace</Typography>}
+      slotProps={{ typography: { sx: { whiteSpace: 'nowrap' } } }}
+    />
+  )
 
   return (
     <Stack sx={{ height: '100%', minHeight: 0 }}>
@@ -157,13 +179,26 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
 
       <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
         {needed && <ListSearchBox {...box} label="Search this folder" sx={{ px: 2, pt: 1 }} />}
-        {listing.folders.length === 0 ? (
+        {rows.length === 0 ? (
           <Typography color="text.secondary" sx={{ p: 2 }}>
             No folders
           </Typography>
         ) : (
           <List dense>
-            {shown.map((entry) => (
+            {shown.map(({ entry, everyone }) => everyone ? (
+              <ListItemButton
+                key={`global:${everyone.id}`}
+                selected={selected === `global:${everyone.id}`}
+                onClick={() => setSelected(`global:${everyone.id}`)}
+                onDoubleClick={() => void listing.run(() => openVolume(registry, everyone.path.split('/'), everyone.name))}
+              >
+                <ListItemIcon>
+                  <PublicIcon color="primary" />
+                </ListItemIcon>
+                <ListItemText primary={everyone.name} secondary="Volume for everyone, read only" />
+                {activeIn(everyone.id)}
+              </ListItemButton>
+            ) : entry && (
               <ListItemButton
                 key={entry.name}
                 selected={entry.name === selected}
@@ -200,24 +235,10 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
                     ))}
                   </Select>
                 )}
-                {entry.isVolume && volumeAt(entry.name) && (
-                  <FormControlLabel
-                    onClick={(e) => e.stopPropagation()}
-                    onDoubleClick={(e) => e.stopPropagation()}
-                    control={
-                      <Checkbox
-                        size="small"
-                        checked={active.checked(kindVolume, volumeAt(entry.name)!.id)}
-                        disabled={!active.workspace}
-                        onChange={(_, on) => active.setChecked(kindVolume, volumeAt(entry.name)!.id, on)}
-                      />
-                    }
-                    label={<Typography variant="caption">Active in this workspace</Typography>}
-                    slotProps={{ typography: { sx: { whiteSpace: 'nowrap' } } }}
-                  />
-                )}
+                {entry.isVolume && volumeAt(entry.name) && activeIn(volumeAt(entry.name)!.id)}
               </ListItemButton>
-            ))}
+              ),
+            )}
           </List>
         )}
       </Box>

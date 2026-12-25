@@ -201,7 +201,7 @@ function ContextView({ registry }: WorkbenchContext) {
   const goneEntries = loaded ? checkedIds.filter((id) => !entries.some((e) => e.id === id)) : []
 
   const open = (entry: Entry) => registry.edit(new ChronicleObject(entry))
-  const openVolume = (v: VolumeItem) => registry.edit(new VolumeObject(v.id, v.path.split('/').filter(Boolean)))
+  const openVolume = (v: VolumeItem) => registry.edit(new VolumeObject(v.id, v.path.split('/').filter(Boolean), v.name))
   const run = async (what: string, action: () => Promise<unknown>) => {
     setFailure(undefined)
     try {

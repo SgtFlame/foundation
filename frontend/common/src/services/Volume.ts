@@ -77,6 +77,7 @@ export interface ListFolderRequest {
 
 export interface ListFolderResponse extends ResponseStatus {
   isVolume: boolean
+  readOnly?: boolean // in a mirrored or managed Volume, which nobody changes here
   class: DataClass // the data class of the Volume holding the folder
   folders: FolderEntry[]
   files: FileEntry[]

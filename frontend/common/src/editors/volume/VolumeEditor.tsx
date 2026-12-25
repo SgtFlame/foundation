@@ -91,10 +91,10 @@ function VolumeEditor({ object, registry, tabId }: EditorProps<VolumeObject>) {
         <ToolbarAction title="Refresh" onClick={listing.refresh}>
           <RefreshIcon fontSize="small" />
         </ToolbarAction>
-        <ToolbarAction title="New folder" onClick={() => setDialog('folder')}>
+        <ToolbarAction title={listing.readOnly ? 'New folder: this Volume is read only' : 'New folder'} disabled={listing.readOnly} onClick={() => setDialog('folder')}>
           <CreateNewFolderIcon fontSize="small" />
         </ToolbarAction>
-        <ToolbarAction title="New file" onClick={() => setDialog('file')}>
+        <ToolbarAction title={listing.readOnly ? 'New file: this Volume is read only' : 'New file'} disabled={listing.readOnly} onClick={() => setDialog('file')}>
           <NoteAddIcon fontSize="small" />
         </ToolbarAction>
       </Stack>

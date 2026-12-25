@@ -210,6 +210,12 @@ A **managed Volume** is a Volume only a deploy writes, at `<tenant root>/managed
 - Setting an AI provider's key indexes the Volumes' files that are not indexed yet, as a new embedding model does, rather than at the next start.
 - Test: `volumeservice/impl` `TestShipManaged`.
 
+### Changed in forge 170j-10: global managed Volumes in the Volumes editor
+- `ListFolder` and `OpenVolume` find a path with `volumeservice.Locate`, so any member lists and opens a global managed Volume's folders by `managed/<name>/…`, as `kb.read` already did. Before, opening one from the Context view failed outside the global tenant. A guest still gets 404.
+- The Volumes editor lists them at the root, from `kb.volumes`, as *Volume for everyone, read only*, with *Active in this workspace*. `ListFolder` answers `readOnly` in a mirrored or managed Volume, where the Volume editor's *New folder* and *New file* are disabled.
+- `volumeservice.RetireManaged(base, tenant, events, name)` removes a managed Volume a release put in place and no longer carries; one only ever deployed by hand is kept.
+- Tests: `volumeservice/impl` `TestGlobalVolumeListed`.
+
 ## Built in forge 88g: inviting people to a tenant of their own
 Administration › Users has **Invite someone** and an **Invitations** tab for who holds `user.invite`, `tenant.create` and `appCatalog.offer` on `app` (today a *Super Administrator*). Not in single-user mode (409 `no_accounts`), which a first invited person would end.
 

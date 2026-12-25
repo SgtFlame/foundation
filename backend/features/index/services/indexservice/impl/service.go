@@ -2,6 +2,7 @@ package impl
 
 import (
 	"context"
+	"net/http"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -30,7 +31,12 @@ type service struct {
 // start runs the indexing worker and queues files the bus reports written.
 func (s *service) start(ctx context.Context) {
 	go s.queue.run(ctx, func(file string, force bool) {
-		s.indexFile(features.BackgroundArgs(ctx), file, force) // a failure is logged by Fail
+		_, _, failure := s.indexFile(features.BackgroundArgs(ctx), file, force) // logged by Fail
+		if failure != nil && passing(failure.Code) {
+			s.queue.retry(file)
+		} else {
+			s.queue.settled(file)
+		}
 	})
 	if s.events != nil {
 		s.events.Subscribe(func(e volumeservice.FileEvent) {
@@ -39,6 +45,16 @@ func (s *service) start(ctx context.Context) {
 			}
 		})
 	}
+}
+
+// passing reports a failure worth trying again: the embedding model was
+// busy, limited or out of reach.
+func passing(code uint16) bool {
+	switch code {
+	case http.StatusTooManyRequests, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+		return true
+	}
+	return false
 }
 
 // indexable reports whether file is a markdown or document file, rather

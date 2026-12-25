@@ -39,6 +39,9 @@ func (s *service) IndexFile(args indexservice.IndexFileArgs) indexservice.IndexF
 
 // indexFile brings the stores and the sidecar of file up to date. Unless
 // force is set, a file whose content and model match its sidecar is skipped.
+// Chunks that cannot be embedded now are kept without vectors, found by
+// keywords: with no AI key until one is set, and after a failed call (whose
+// failure is returned, so the worker tries again) until one succeeds.
 // The sidecar is written last, so a failure part way leaves it stale and the
 // file is indexed again later.
 func (s *service) indexFile(args features.ServiceArgs, file string, force bool) (chunks, embedded int, failure *features.ServiceResponse) {
@@ -100,6 +103,7 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 		}
 	}
 	keywordOnly := false
+	var later *features.ServiceResponse // why the missing vectors are not there yet
 	var missing []string
 	for _, c := range cut {
 		if _, ok := vectors[c.Hash]; !ok {
@@ -126,8 +130,11 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 			keywordOnly = true
 			vectors = map[string][]float32{}
 			log.With("path", s.rel(file)).Info(ctx, "%s: %s; its chunks are found by keywords only", s.rel(file), resp.Common.Message)
+		case resp.Common.ErrorCode == "provider_not_configured":
+			// No AI key for the server: setting one reindexes the file
+			keywordOnly = true
 		case failed(resp.Common) != nil:
-			return 0, 0, failed(resp.Common)
+			keywordOnly, later = true, failed(resp.Common)
 		default:
 			for i, v := range resp.Vectors {
 				vectors[hashText(missing[i])] = v
@@ -155,7 +162,7 @@ func (s *service) indexFile(args features.ServiceArgs, file string, force bool) 
 		return 0, 0, args.Fail(http.StatusInternalServerError, log.Wrapf(err, "cannot write the index of %q", rel))
 	}
 	if keywordOnly {
-		return len(cut), 0, nil
+		return len(cut), 0, later
 	}
 	return len(cut), len(missing), nil
 }
