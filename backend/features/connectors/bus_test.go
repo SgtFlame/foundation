@@ -372,7 +372,7 @@ func TestNoSecretOnTheBus(t *testing.T) {
 // The registry refuses an announcement whose metadata fails the check,
 // and logs why; a good one from the same adapter is listed.
 // An idle adapter writes one heartbeat for all its types rather than every
-// type again (forge 099-043), and that keeps them online past their TTL.
+// type again (forge 099-044), and that keeps them online past their TTL.
 func TestIdleAdapterOnlyBeats(t *testing.T) {
 	f := setup(t, nil)
 	stop := f.serve(connectorstest.Options("idle", nil))
