@@ -740,3 +740,6 @@ A `mui.virtualList` or `mui.virtualGrid` whose `selection` is `none` sends `open
 
 ## Changed in forge 099-056: tabs that show nothing
 `mui.tabs` draws the child whose key is the selected tab's value. `ui.LostTabs(root)` lists the children no tab shows, at their key paths, and `manifests.Lint` (so `forge.check`) warns of them; tabs whose list is bound are not checked. `mui.alert` takes `markdown: true` to draw its text as Markdown.
+
+## Changed in forge 099-063: tabs of another tenant's app
+A tab whose object names a `tenant` (a global space's) opens the page `<appId>/<kind>` there (`src/ui/pageElsewhere.ts`), whether or not the person's own tenant has the app: `ui.editorKinds` lists only their own. It stays open when their own tenant loses the app. A tab of an app that is not installed says so.

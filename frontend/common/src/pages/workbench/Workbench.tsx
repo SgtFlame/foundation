@@ -16,6 +16,7 @@ import { startActivityFocus } from '../../workbench/context/activityFocus.ts'
 import { extensions } from '../../workbench/extensions/index.ts'
 import { editors } from '../../workbench/points.ts'
 import { session } from '../../session/session.ts'
+import type { AppEditorObject } from '../../ui/AppEditorObject.ts'
 import { onKindsRemoved, openDeepLink } from '../../ui/editorKinds.ts'
 import { layoutFromTabs, layoutToSave, readLayout, rowToShow, sameLayout, tabsOf, type LayoutNode, type SavedLayout, type SavedTabs } from '../../workspace/layout.ts'
 import { LayoutSaver } from '../../workspace/layoutSaver.ts'
@@ -301,7 +302,8 @@ function Workbench() {
       onKindsRemoved((kinds) => {
         const gone: string[] = []
         getWorkbench().model.visitNodes((node) => {
-          if (node instanceof TabNode && kinds.includes(node.getComponent() ?? '')) gone.push(node.getId())
+          // a tab of another tenant's app stays (forge 099-063)
+          if (node instanceof TabNode && kinds.includes(node.getComponent() ?? '') && !(node.getConfig() as { object?: AppEditorObject } | undefined)?.object?.tenant) gone.push(node.getId())
         })
         for (const id of gone) registry.close(id)
       }),
