@@ -17,3 +17,6 @@ export function useSessionFormFactor(): FormFactor {
 export function useCompact(): boolean {
   return useContext(FormFactorContext) === 'phone'
 }
+
+// The least a finger can hit on a phone (forge 87a-2)
+export const TOUCH = 44

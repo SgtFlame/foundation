@@ -758,3 +758,6 @@ Tests: `yarn test` (`messageTree`, `messageDoc`, `markdownKeys`); Forge's walk `
 
 ## Changed in forge 099-065: things in a filled row scroll by themselves
 A `mui.stack` with `direction: "row"` and `fill`, such as an app's frame, is as tall as its tab, and so is each thing in it. A child taller than that now scrolls by itself, so a long side menu keeps its background behind every entry and does not scroll the page beside it. It has no more weight than a default: a child with `grow`, `width` or its own rule decides for itself. A frame needs nothing for this.
+
+## Changed in forge 099-066: a list's menus and buttons
+A `mui.list` item takes `menu` (`[{id, label, icon}]`), opened by a right-click, the keyboard's menu key or a long press, and `action` (`{id, label, icon}`), one button after its name; a header takes a `menu` too. Choosing from either sends `action {id, action}` with the item's id and what was chosen, never `select`. Put the button's action in the menu as well, since the menu is how a keyboard or a screen reader finds it. An item without a `menu` leaves a right-click to the browser.

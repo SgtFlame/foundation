@@ -289,6 +289,7 @@ type server struct {
 
 	mu       sync.Mutex
 	sessions map[string]*entry // tenant/type/connection
+	sources  *sourcesRun       // nil when no type has watched events
 }
 
 type entry struct {
@@ -446,6 +447,15 @@ func (s *server) run(ctx context.Context) error {
 		return err
 	}
 	subs = append(subs, changed)
+	if s.watches() {
+		s.sources = newSources(s)
+		fetch, err := s.nc.Subscribe(connectors.FetchSubjects, s.sources.fetch)
+		if err != nil {
+			s.unsubscribe(subs)
+			return err
+		}
+		subs = append(subs, fetch)
+	}
 	if err := s.nc.Flush(); err != nil {
 		s.unsubscribe(subs)
 		return err

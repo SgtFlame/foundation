@@ -80,6 +80,16 @@ func ChangedSubject(tenant uint64, connection string) string {
 // ChangedSubjects are every connection change.
 const ChangedSubjects = "cx.changed.*.*"
 
+// FetchSubject asks for a connection's events now (forge 099-066): the
+// instance that runs its event source answers, and looks at the service at
+// once in place of at its next turn. No other instance answers.
+func FetchSubject(tenant uint64, connection string) string {
+	return fmt.Sprintf("cx.fetch.%d.%s", tenant, connection)
+}
+
+// FetchSubjects are every ask for a connection's events.
+const FetchSubjects = "cx.fetch.*.*"
+
 // DiscoveredSubject says a connection's discovered contract changed.
 func DiscoveredSubject(tenant uint64, connection string) string {
 	return fmt.Sprintf("cx.discovered.%d.%s", tenant, connection)

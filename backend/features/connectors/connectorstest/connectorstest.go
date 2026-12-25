@@ -291,6 +291,10 @@ func (s *session) Close() error {
 	return nil
 }
 
+// More are events the service has beyond the settings', which a test adds
+// while the source runs.
+var More atomic.Int64
+
 // Watch is the scripted event source.
 func (s *session) Watch(ctx adapter.Context, cursor json.RawMessage, emit func(adapter.Event) error) error {
 	if s.settings.FailWatch != "" {
@@ -300,7 +304,7 @@ func (s *session) Watch(ctx adapter.Context, cursor json.RawMessage, emit func(a
 	if len(cursor) > 0 {
 		_ = json.Unmarshal(cursor, &from)
 	}
-	for i := from + 1; i <= s.settings.Events; i++ {
+	for i := from + 1; i <= s.settings.Events+int(More.Load()); i++ {
 		id := fmt.Sprintf("evt_%d", i)
 		payload, _ := json.Marshal(map[string]any{"id": id, "jobId": fmt.Sprintf("j-%d", i), "at": "2026-11-11T10:00:00Z"})
 		e := adapter.Event{Contract: ContractRef, Name: "finished", ID: id, Payload: payload}

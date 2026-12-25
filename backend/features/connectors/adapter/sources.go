@@ -6,8 +6,12 @@ import (
 	"errors"
 	"slices"
 	"sort"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/nats-io/nats.go"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/connectors"
@@ -36,9 +40,44 @@ type held struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 
-	mu      sync.Mutex
-	lastErr string
-	errAt   time.Time
+	// wake ends the wait before the next pass (forge 099-066)
+	wake chan struct{}
+
+	mu       sync.Mutex
+	lastErr  string
+	errAt    time.Time
+	stopPass context.CancelFunc // ends the pass that runs, nil between two
+	fetched  time.Time          // when a person last asked for its events
+}
+
+// FetchEvery is the least time between two asks that make a source look
+// again: one sooner is answered by the look the first started.
+var FetchEvery = 5 * time.Second
+
+// fetch makes the source look at its service now: the pass that runs ends
+// (a push connector's Watch waits in it for the service to speak, on a
+// connection that may be dead) and another starts from the cursor.
+func (h *held) fetch(now time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if now.Sub(h.fetched) < FetchEvery {
+		return
+	}
+	h.fetched = now
+	select {
+	case h.wake <- struct{}{}:
+	default:
+	}
+	if h.stopPass != nil {
+		h.stopPass()
+	}
+}
+
+// passing notes the pass that runs, so fetch can end it.
+func (h *held) passing(cancel context.CancelFunc) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.stopPass = cancel
 }
 
 func (h *held) setError(err error) {
@@ -58,12 +97,37 @@ type sourcesRun struct {
 	held  map[string]*held
 }
 
-// runSources contends for and runs event sources until ctx ends.
-func (s *server) runSources(ctx context.Context) {
-	if !s.watches() {
+func newSources(s *server) *sourcesRun {
+	return &sourcesRun{s: s, known: map[string]connectors.Source{}, held: map[string]*held{}}
+}
+
+// fetch answers cx.fetch for a source this instance runs, and stays silent
+// for any other, which another instance runs or none.
+func (r *sourcesRun) fetch(m *nats.Msg) {
+	parts := strings.Split(m.Subject, ".")
+	if len(parts) != 4 {
 		return
 	}
-	r := &sourcesRun{s: s, known: map[string]connectors.Source{}, held: map[string]*held{}}
+	tenant, err := strconv.ParseUint(parts[2], 10, 64)
+	if err != nil {
+		return
+	}
+	r.mu.Lock()
+	h := r.held[connectors.SourceKey(tenant, parts[3])]
+	r.mu.Unlock()
+	if h == nil {
+		return
+	}
+	h.fetch(time.Now())
+	_ = m.Respond([]byte("{}"))
+}
+
+// runSources contends for and runs event sources until ctx ends.
+func (s *server) runSources(ctx context.Context) {
+	r := s.sources
+	if r == nil {
+		return
+	}
 	updates, err := s.books.Sources(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
@@ -180,7 +244,7 @@ func (r *sourcesRun) step(ctx context.Context) {
 		if count[src.Type] >= share[src.Type] {
 			continue
 		}
-		h := &held{src: src, since: now, lastOK: now}
+		h := &held{src: src, since: now, lastOK: now, wake: make(chan struct{}, 1)}
 		rev, err := r.s.books.LeaseCreate(ctx, k, r.lease(h))
 		if err != nil {
 			continue // another instance holds it
@@ -279,9 +343,21 @@ func (s *server) runSource(ctx context.Context, h *held) {
 	}
 	backoff := time.Second
 	for ctx.Err() == nil {
-		err := s.pass(ctx, h)
+		pctx, cancel := context.WithCancel(ctx)
+		h.passing(cancel)
+		err := s.pass(pctx, h)
+		h.passing(nil)
+		ended := pctx.Err() != nil
+		cancel()
 		if ctx.Err() != nil {
 			return
+		}
+		if ended { // a person asked for its events: look again at once
+			select {
+			case <-h.wake:
+			default:
+			}
+			continue
 		}
 		wait := interval
 		if err != nil {
@@ -300,6 +376,7 @@ func (s *server) runSource(ctx context.Context, h *held) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-h.wake:
 		case <-time.After(wait):
 		}
 	}

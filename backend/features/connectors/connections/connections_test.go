@@ -819,3 +819,42 @@ func TestCorrelatedCallbacks(t *testing.T) {
 		t.Fatalf("hit %v", got[0])
 	}
 }
+
+// Whoever may read a record that holds a connection makes its event source
+// look now (forge 099-066): one that waits an hour between looks, and one
+// whose Watch never returns.
+func TestFetchNow(t *testing.T) {
+	for name, settings := range map[string]map[string]any{
+		"polled":   {"user": "u", "events": 1},
+		"followed": {"user": "u", "events": 1, "push": true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			connectorstest.More.Store(0)
+			t.Cleanup(func() { connectorstest.More.Store(0) })
+			f := setup(t)
+			f.keep()
+			f.runJobs()
+			f.installHolder()
+			f.serve(connectorstest.Options("a", nil))
+			f.serve(connectorstest.Options("b", nil))
+			f.online("test.secure")
+			c := f.create(map[string]any{"type": "test.secure", "name": "Feed", "owner": "tenant", "settings": settings,
+				"secrets": map[string]any{"password": "p"}, "options": map[string]any{"pollInterval": "1h"}})
+			held := f.ok("record.create", "", map[string]any{"entity": "holderAccount", "values": map[string]any{"name": "Feed", "conn": c.ID}}).Target
+			eventually(t, "the first event", 6*time.Second, func() bool { return len(f.hits.all()) == 1 })
+			connectorstest.More.Store(1)
+			time.Sleep(500 * time.Millisecond)
+			if n := len(f.hits.all()); n != 1 {
+				t.Fatalf("%d events before anyone asked", n)
+			}
+			n, err := connections.FetchHeld(args(), *f.live, "holderAccount", held)
+			if err != nil || n != 1 {
+				t.Fatalf("asked %d sources, %v; want one, by the one instance that runs it", n, err)
+			}
+			eventually(t, "the second event", 3*time.Second, func() bool { return len(f.hits.all()) == 2 })
+			if _, err := connections.FetchHeld(args(), *f.live, "holderAccount", "nobody"); err == nil {
+				t.Error("a record that is not there was fetched for")
+			}
+		})
+	}
+}
