@@ -115,7 +115,7 @@ button.back { color: var(--fg); background: transparent; border: 1px solid var(-
 {{if $steps}}</section>{{end}}
 {{end}}
 {{if .TurnstileKey}}<div class="cf-turnstile" data-sitekey="{{.TurnstileKey}}"></div>{{end}}
-<div class="nav"><button type="submit">Send</button></div>
+<div class="nav"><button type="submit">{{or .SubmitText "Send"}}</button></div>
 </form>
 {{if or .Errors .Error}}<script>document.getElementById('summary').focus()</script>{{end}}
 {{end}}

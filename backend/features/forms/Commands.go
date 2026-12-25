@@ -31,6 +31,7 @@ const (
 const (
 	PublishID     = "form.publish"
 	UnpublishID   = "form.unpublish"
+	RevertID      = "form.revert"
 	RotateTokenID = "form.rotateToken"
 	SubmitID      = "form.submit"
 )
@@ -51,8 +52,8 @@ func ContributeAccess(reg *extensions.Registry) {
 	})
 }
 
-// Contribute registers form.publish, form.unpublish, form.rotateToken and
-// form.submit: runtime pieces of the forms app that blueprints cannot be,
+// Contribute registers form.publish, form.unpublish, form.revert,
+// form.rotateToken and form.submit: runtime pieces of the forms app that blueprints cannot be,
 // since they check a definition against entity types, make a secret token
 // and write as the form's publisher.
 func Contribute(reg *extensions.Registry, deps func() data.Deps) {
@@ -75,6 +76,17 @@ func Contribute(reg *extensions.Registry, deps func() data.Deps) {
 		decidePublish)
 	onForm(UnpublishID, "Unpublish a form", "Stops the target form accepting submissions; its link keeps its token for when it is published again.", decideUnpublish)
 	onForm(RotateTokenID, "Replace a form's link", "Gives the target form a new link token, so the old link stops working.", decideRotate)
+
+	live.Commands.Register(reg, live.Command{
+		Descriptor: extensions.Descriptor{ID: RevertID, Source: "forms"}, Title: "Go back to the published form",
+		Description: "Drops the target form's unpublished changes: its title, record type, match, pages, fields (removed ones come back under their own ids, added ones go) and extra targets become what form.publish last froze, in one commit. What takes effect without publishing (the look, button text, confirmation, audience, spam protection) stays. With definition, the form becomes that definition instead, such as the one it held before going back. The public form does not change either way.",
+		Args:        formArgs(`"definition":{"type":"object","description":"A definition to put back in place of the published one: {title, entity, match, pages, fields, targets} as forms.definition gives them"}`),
+		Examples:    []json.RawMessage{json.RawMessage(`{}`)},
+		Events:      []string{data.EventCreated, data.EventUpdated, data.EventDeleted},
+		Area:        live.AreaRecords, TargetType: EntityForm, Projection: data.Projector, Action: "record.update",
+		Resource: func(p features.Principal, t live.Target) string { return records.Resource(p, EntityForm) },
+		Decide:   func(d live.Decision) ([]live.NewEvent, []live.Problem) { return decideRevert(d, deps()) },
+	})
 
 	live.Commands.Register(reg, live.Command{
 		Descriptor: extensions.Descriptor{ID: SubmitID, Source: "forms"}, Title: "Submit a form",
@@ -175,7 +187,7 @@ func decidePublish(d live.Decision, deps data.Deps) ([]live.NewEvent, []live.Pro
 	if err != nil {
 		return nil, problem("", "the form's fields cannot be read: "+err.Error(), "")
 	}
-	if probs := append(Check(def, typesOf(d.ServiceArgs, deps)), CheckConfirmation(form["confirmation"])...); len(probs) > 0 {
+	if probs := append(Check(def, typesOf(d.ServiceArgs, deps)), CheckSettings(form)...); len(probs) > 0 {
 		return nil, asProblems(probs)
 	}
 	// The publisher must be able to write what submissions will write

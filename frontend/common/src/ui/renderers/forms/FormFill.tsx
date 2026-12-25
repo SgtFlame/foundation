@@ -133,7 +133,7 @@ function Filling(p: RendererProps & { view: FillView }) {
         {error && <Alert severity="error">{error}</Alert>}
         <Stack direction="row" spacing={1}>
           {step > 0 && <Button onClick={() => setStep(step - 1)} disabled={disabled}>Back</Button>}
-          <Button type="submit" variant="contained" disabled={disabled}>{last ? (str(p.props.submitLabel) || 'Send') : 'Next'}</Button>
+          <Button type="submit" variant="contained" disabled={disabled}>{last ? (view.submitText || str(p.props.submitLabel) || 'Send') : 'Next'}</Button>
         </Stack>
       </Stack>
     </Box>

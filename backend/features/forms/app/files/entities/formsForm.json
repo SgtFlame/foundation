@@ -45,6 +45,12 @@
       "description": "Theme tokens for the public page: {accent, background, text} as #rgb or #rrggbb (background and text only together), font (system, serif, rounded or mono), radius (0 to 24 px)"
     },
     {
+      "id": "submitText",
+      "name": "Button text",
+      "type": "text",
+      "description": "The text of the button that sends the form, such as Join or Sign up (at most 40 characters); Send when empty"
+    },
+    {
       "id": "confirmation",
       "name": "Confirmation",
       "type": "json",

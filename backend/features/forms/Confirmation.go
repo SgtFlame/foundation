@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // Confirmation is what a form shows once its answers are in
@@ -87,6 +88,31 @@ func (c Confirmation) Next() *Redirect {
 		r.Seconds = int(math.Round(math.Max(0, math.Min(*c.Seconds, MaxRedirectSeconds))))
 	}
 	return r
+}
+
+// MaxSubmitText is the most characters the button that sends a form shows.
+const MaxSubmitText = 40
+
+// SubmitTextOf is the text of the button that sends a form
+// (formsForm.submitText, forge 45h); empty is Send.
+func SubmitTextOf(raw json.RawMessage) string {
+	var s string
+	_ = json.Unmarshal(raw, &s)
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// CheckSubmitText is what is wrong with a form's button text.
+func CheckSubmitText(raw json.RawMessage) []Problem {
+	if utf8.RuneCountInString(SubmitTextOf(raw)) <= MaxSubmitText {
+		return nil
+	}
+	return []Problem{{Path: "submitText", Code: "too_long", Message: fmt.Sprintf("the button's text must be at most %d characters", MaxSubmitText)}}
+}
+
+// CheckSettings is what is wrong with the settings a form's record holds
+// beside its definition: its button's text and its confirmation.
+func CheckSettings(form map[string]json.RawMessage) []Problem {
+	return append(CheckSubmitText(form["submitText"]), CheckConfirmation(form["confirmation"])...)
 }
 
 // CheckConfirmation is what is wrong with a form's confirmation.
