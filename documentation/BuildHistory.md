@@ -2560,3 +2560,11 @@ An installed app's main tab has a link to the document of a managed Volume that 
 ### Forge 099-049
 
 `infra.azure` finds its VMs again: Azure's list with `statusOnly=true` leaves out tags and sizes, so `host.list` was always empty and every plan offered to create a host that exists (2026-12-25; `Infrastructure.md`). A cassette written from an API's reference shows only what we believed: when a real account first answers, compare.
+
+### Forge 099-050
+
+A page left open over a deploy asks to be reloaded when a file of its build is gone (`maintenance/staleBuild.ts`), and `connection.form` takes `exclude`, the types a page connects in a way of its own (2026-12-25; `ControlPlane.md` › *Maintenance notices*, `Connectors.md`). An entry of its own that does not import common's `register.ts` calls `watchBuild()`.
+
+### Forge 099-051
+
+*Focus field* (`ui.focus`): a handler puts the person's cursor in a record's markdown field, waiting for its editor to appear (2026-12-25; `ServerUI.md`).
