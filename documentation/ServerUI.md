@@ -743,3 +743,14 @@ A `mui.virtualList` or `mui.virtualGrid` whose `selection` is `none` sends `open
 
 ## Changed in forge 099-063: tabs of another tenant's app
 A tab whose object names a `tenant` (a global space's) opens the page `<appId>/<kind>` there (`src/ui/pageElsewhere.ts`), whether or not the person's own tenant has the app: `ui.editorKinds` lists only their own. It stays open when their own tenant loses the app. A tab of an app that is not installed says so.
+
+## Changed in forge 68z-1: messages with formatting
+`src/components/markdown/` draws and `src/components/message/` takes the Markdown people write to each other.
+
+- **`chat.text`** `{text, images}` draws a message from a small tree (`messageTree.ts`), as React elements and never as HTML: bold, italic, strikethrough, code, coloured blocks of code, links, lists, quotes. HTML is shown as the text it is; a link is one only if `safeHref` allows it (`http`, `https`, `mailto`, `workbench:`); a picture is a link unless `images`, which is for text only trusted people write.
+- **`chat.textField`** `{label, value, placeholder, debounce, …}`, emitting `change|submit|blur {value}`: the message box as a field. Its local `doc` binding holds the text as a rich-text document, for a handler that writes a `richText` field.
+- **The box** (`MessageBox.tsx`), which `chat.composer` uses too: Ctrl-B and Ctrl-I, Enter for a line inside an open ``` block, and ⤢ for the formatting editor (`RichMessageBox.tsx`, TipTap, loaded when first opened; Ctrl-Enter sends). `messageDoc.ts` turns Markdown into the editor's document and back.
+- **Links elsewhere**: Live Preview and `doc.markdown` open links only through `openOutside` (`links.ts`).
+- **`fill`** on `mui.stack` and `mui.box` counts the padding within the height, so a padded page no longer runs 16 px past its tab. A `mui.virtualList` or grid leaves a key pressed in a row's own field to that field; before, Home or an arrow scrolled a message being edited out of the list.
+
+Tests: `yarn test` (`messageTree`, `messageDoc`, `markdownKeys`); Forge's walk `068z.cjs`.

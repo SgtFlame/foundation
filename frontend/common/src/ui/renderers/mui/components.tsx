@@ -95,6 +95,9 @@ type P = RendererProps
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
 const sxOf = (p: P) => p.props.sx as object | undefined
 
+// fill: as tall as what holds it, its own padding within that height
+const fillOf = (p: P) => (p.props.fill ? { height: '100%', boxSizing: 'border-box' as const } : undefined)
+
 // grow: the rest of the row or column it is in, scrolling what does not fit
 const growOf = (p: P) =>
   p.props.grow
@@ -107,7 +110,7 @@ export function MuiStack(p: P) {
   const { direction, spacing, alignItems, justifyContent, wrap } = p.props
   return (
     <Stack direction={(direction as 'row' | 'column') ?? 'column'} spacing={(spacing as number) ?? 1}
-      sx={{ alignItems: alignItems as string, justifyContent: justifyContent as string, flexWrap: wrap ? 'wrap' : undefined, height: p.props.fill ? '100%' : undefined, ...growOf(p), ...sxOf(p) }}
+      sx={{ alignItems: alignItems as string, justifyContent: justifyContent as string, flexWrap: wrap ? 'wrap' : undefined, ...fillOf(p), ...growOf(p), ...sxOf(p) }}
       useFlexGap={!!wrap}>
       {p.children}
     </Stack>
@@ -140,7 +143,7 @@ export function MuiGrid(p: P) {
 }
 
 export function MuiBox(p: P) {
-  return <Box sx={{ height: p.props.fill ? '100%' : undefined, ...growOf(p), ...sxOf(p) }}>{p.children}</Box>
+  return <Box sx={{ ...fillOf(p), ...growOf(p), ...sxOf(p) }}>{p.children}</Box>
 }
 
 export function MuiCard(p: P) {

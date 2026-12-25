@@ -24,6 +24,7 @@ import * as Y from 'yjs'
 import { Collab } from '../../../services/Collab.ts'
 import type { CollabSession } from '../../../editors/markdown/collab/CollabSession.ts'
 import { useCollabSession, useCollabState } from '../../../editors/markdown/collab/useCollabSession.ts'
+import { openOutside } from '../../../components/markdown/links.ts'
 import { livePreview } from '../../../editors/markdown/live/livePreview.ts'
 import { emojiShortcodes } from '../../../emoji/codemirror.ts'
 import { EmojiButton } from '../../../emoji/EmojiPicker.tsx'
@@ -134,7 +135,7 @@ function DocEditor({ fileId, readOnly, p, onClosed }: { fileId: string; readOnly
           keymap.of([...yUndoManagerKeymap, ...defaultKeymap, indentWithTab]),
           markdown({ base: markdownLanguage }),
           yCollab(session.ytext, session.awareness, { undoManager: new Y.UndoManager(session.ytext) }),
-          livePreview({ onLink: (url) => (window.open(url, '_blank', 'noopener,noreferrer'), true) }),
+          livePreview({ onLink: (url) => (openOutside(url), true) }),
           EditorView.lineWrapping,
           highlightExtension(handlers),
           placeholder ? cmPlaceholder(placeholder) : [],

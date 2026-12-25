@@ -11,6 +11,7 @@ import type { CollabSession } from '../collab/CollabSession.ts'
 import { useCollabState } from '../collab/useCollabSession.ts'
 import { hasReveal, subscribeReveals, takeReveal } from '../reveal.ts'
 import { emojiShortcodes } from '../../../emoji/codemirror.ts'
+import { openOutside } from '../../../components/markdown/links.ts'
 import { livePreview } from './livePreview.ts'
 import { obsidianTheme } from './obsidianTheme.ts'
 import { Tag, WikiLink } from './obsidianSyntax.ts'
@@ -46,7 +47,7 @@ function LivePreviewView({ session, onLink }: { session: CollabSession; onLink?:
               if (!modified && !links.current.closed) return false
               if (links.current.onLink?.(href)) return true
               if (modified) return false // livePreview opens it
-              window.open(href, '_blank', 'noopener')
+              openOutside(href)
               return true
             },
           }),

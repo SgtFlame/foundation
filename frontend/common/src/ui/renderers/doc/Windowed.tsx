@@ -248,6 +248,12 @@ function useWindowed(p: RendererProps, rowHeight: number, reverse = false): Wind
   }
 
   function onKeyDown(e: KeyboardEvent) {
+    // A key a row's own field or button uses is that one's, not the list's:
+    // Home in a message being edited must not scroll the message away
+    // (a row's button keeps only the keys that press it)
+    const pressed = e.target as HTMLElement
+    if (e.defaultPrevented || pressed.closest('input, textarea, select, [contenteditable="true"]')) return
+    if ((e.key === 'Enter' || e.key === ' ') && pressed.closest('button, a, [role="button"]')) return
     const page = Math.max(1, view.last - view.first)
     // Reversed, down is toward the first record
     const dir = reverse ? -1 : 1

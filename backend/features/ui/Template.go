@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/SgtFlame/foundation/backend/features/decimal"
+	"github.com/SgtFlame/foundation/backend/features/text/textexpr"
 	"maps"
 	"regexp"
 	"slices"
@@ -131,7 +132,7 @@ func checkExpression(src string, rows []string) error {
 	for _, r := range rows {
 		env[r] = map[string]any{}
 	}
-	if _, err := expr.Compile(src, append([]expr.Option{expr.Env(env)}, decimal.Functions...)...); err != nil {
+	if _, err := expr.Compile(src, withFunctions(expr.Env(env))...); err != nil {
 		return err
 	}
 	reads, err := expressionReads(src)
@@ -182,7 +183,7 @@ func (c *compiled) of(src string, env map[string]any) (*vm.Program, error) {
 	if prog != nil {
 		return prog, nil
 	}
-	prog, err := expr.Compile(src, append([]expr.Option{expr.Env(env)}, decimal.Functions...)...)
+	prog, err := expr.Compile(src, withFunctions(expr.Env(env))...)
 	if err != nil {
 		return nil, err
 	}
@@ -318,4 +319,10 @@ func propSchema(typ string, options []string, description string) map[string]any
 		s["description"] = description
 	}
 	return s
+}
+
+// withFunctions adds what every = expression may call: exact decimals and
+// text without its Markdown.
+func withFunctions(opts ...expr.Option) []expr.Option {
+	return append(append(opts, decimal.Functions...), textexpr.Functions...)
 }
