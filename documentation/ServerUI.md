@@ -751,6 +751,7 @@ A tab whose object names a `tenant` (a global space's) opens the page `<appId>/<
 - **`chat.textField`** `{label, value, placeholder, debounce, …}`, emitting `change|submit|blur {value}`: the message box as a field. Its local `doc` binding holds the text as a rich-text document, for a handler that writes a `richText` field.
 - **The box** (`MessageBox.tsx`), which `chat.composer` uses too: Ctrl-B and Ctrl-I, Enter for a line inside an open ``` block, and ⤢ for the formatting editor (`RichMessageBox.tsx`, TipTap, loaded when first opened; Ctrl-Enter sends). `messageDoc.ts` turns Markdown into the editor's document and back.
 - **Links elsewhere**: Live Preview and `doc.markdown` open links only through `openOutside` (`links.ts`).
+- **On the server** a `richText` value loses the links and embeds whose address would run code (`javascript:`, `vbscript:`, `data:`), their text kept, when it is saved (`records/RichText.go`). A renderer still allows only the links it knows; unknown nodes are kept, since the schema is the editor's.
 - **`fill`** on `mui.stack` and `mui.box` counts the padding within the height, so a padded page no longer runs 16 px past its tab. A `mui.virtualList` or grid leaves a key pressed in a row's own field to that field; before, Home or an arrow scrolled a message being edited out of the list.
 
 Tests: `yarn test` (`messageTree`, `messageDoc`, `markdownKeys`); Forge's walk `068z.cjs`.

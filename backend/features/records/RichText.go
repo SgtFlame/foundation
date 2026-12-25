@@ -6,6 +6,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Rich text (Records.md › Built in slice 24) is a ProseMirror document as
@@ -18,7 +19,9 @@ import (
 // maxRichTextDepth is how deeply nodes may nest.
 const maxRichTextDepth = 64
 
-// checkRichText checks a document's shape.
+// checkRichText checks a document's shape, and takes out addresses that would
+// run code, whose text stays (forge 68z-1). Every renderer keeps its own list of
+// the links it allows; this is for the one that forgets.
 func checkRichText(v any) (any, error) {
 	m, ok := v.(map[string]any)
 	if !ok || m["type"] != "doc" {
@@ -44,8 +47,14 @@ func checkNode(n map[string]any, depth int, at string) error {
 		}
 	}
 	if a, ok := n["attrs"]; ok && a != nil {
-		if _, ok := a.(map[string]any); !ok {
+		attrs, ok := a.(map[string]any)
+		if !ok {
 			return fmt.Errorf("%s: attrs is an object", at)
+		}
+		for _, k := range []string{"href", "url", "src"} {
+			if runsCode(attrs[k], k == "src") {
+				attrs[k] = ""
+			}
 		}
 	}
 	if marks, ok := n["marks"]; ok && marks != nil {
@@ -53,11 +62,18 @@ func checkNode(n map[string]any, depth int, at string) error {
 		if !ok {
 			return fmt.Errorf("%s: marks is a list", at)
 		}
+		kept := make([]any, 0, len(list))
 		for i, mk := range list {
 			mm, ok := mk.(map[string]any)
 			if _, typed := mm["type"].(string); !ok || !typed {
 				return fmt.Errorf("%s.marks.%d: a mark is {type, attrs?}", at, i)
 			}
+			if attrs, _ := mm["attrs"].(map[string]any); !runsCode(attrs["href"], false) {
+				kept = append(kept, mk)
+			}
+		}
+		if len(kept) < len(list) {
+			n["marks"] = kept
 		}
 	}
 	content, ok := n["content"]
@@ -249,4 +265,22 @@ func TitleOf(e EntityType, record map[string]json.RawMessage) string {
 		return ""
 	}
 	return textOf(ValueField(f), v)
+}
+
+// runsCode says whether an address is one a browser would run as a script or
+// open as a page of its own making. A picture may be a data:image address.
+func runsCode(v any, picture bool) bool {
+	href, _ := v.(string)
+	// A browser leaves out spaces and control characters at the start, and tabs
+	// and line ends anywhere, before it reads the scheme
+	scheme, _, found := strings.Cut(strings.Map(func(r rune) rune {
+		if r <= ' ' {
+			return -1
+		}
+		return unicode.ToLower(r)
+	}, href), ":")
+	if !found {
+		return false
+	}
+	return scheme == "javascript" || scheme == "vbscript" || scheme == "data" && !picture
 }
