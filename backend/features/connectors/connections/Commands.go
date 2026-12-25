@@ -380,6 +380,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		},
 	})
 	contributeQueries(reg, deps)
+	contributeFetch(reg, deps)
 }
 
 // noSystemSecrets refuses arguments naming a secret the server keeps.

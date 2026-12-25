@@ -74,11 +74,12 @@ import { useUserNames } from '../../../components/undo/UndoButtons.tsx'
 import { fileText } from './fileText.ts'
 import { formatValue, type Format } from '../../../components/charts/chartData.ts'
 import { useMembers } from '../../../people/usePeople.ts'
+import { ItemAction, useItemMenu, type ListAction } from './itemMenu.tsx'
 import { PeopleName } from '../../../people/PeopleName.tsx'
 import { useUiHost } from '../../UiHostContext.ts'
 import { openSegment } from '../../../components/chat/openSegment.ts'
 import { sourcesOf } from '../doc/sources.ts'
-import { useCompact } from '../../compact.ts'
+import { TOUCH, useCompact } from '../../compact.ts'
 import { warmEmoji } from '../../../emoji/emoji.ts'
 import { EmojiButton, EmojiField } from '../../../emoji/EmojiPicker.tsx'
 import { EmojiMenu } from '../../../emoji/EmojiMenu.tsx'
@@ -87,9 +88,6 @@ import { SheetContext, useSheetClose } from '../../sheetContext.ts'
 import { useInPressedRow } from '../../rowContext.ts'
 import ListSearchBox from '../../../search/ListSearchBox.tsx'
 import { useListSearch } from '../../../search/useListSearch.ts'
-
-// The least a finger can hit on a phone (forge 87a-2)
-const TOUCH = 44
 
 type P = RendererProps
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v))
@@ -618,6 +616,8 @@ interface ListItemDef {
   count?: number
   header?: boolean
   indent?: number
+  menu?: ListAction[]
+  action?: ListAction
 }
 
 // How many items or rows a list or table has before it offers a search
@@ -637,11 +637,12 @@ export function MuiList(p: P) {
     else section.set(i.id, title)
   }
   const { shown, searching, needed, box } = useListSearch(items.filter((i) => !i.header), (i) => ({ id: i.id, title: i.primary ?? i.id, text: `${i.secondary ?? ''} ${section.get(i.id) ?? ''}` }), { min: SEARCHED })
+  const itemMenu = useItemMenu((id, action) => p.emit('action', { id, action }))
   const list = (
     <List dense={!!p.props.dense && !compact} disablePadding>
       {(searching ? shown : items).map((i) =>
         i.header ? (
-          <ListSubheader key={i.id} disableSticky sx={{ bgcolor: 'transparent', lineHeight: 2.5, mt: 1 }}>
+          <ListSubheader key={i.id} disableSticky {...itemMenu.on(i)} sx={{ bgcolor: 'transparent', lineHeight: 2.5, mt: 1 }}>
             {i.primary ?? i.id}
           </ListSubheader>
         ) : (
@@ -652,15 +653,17 @@ export function MuiList(p: P) {
             aria-current={p.props.selected === i.id ? 'true' : undefined}
             data-value={i.id}
             sx={{ ...(i.indent && !searching ? { pl: 2 + 2 * Math.min(Math.max(i.indent, 0), 3) } : {}), ...(compact ? { minHeight: TOUCH + 4 } : {}) }}
-            onClick={() => p.emit('select', { id: i.id })}
+            onClick={() => !itemMenu.pressed() && p.emit('select', { id: i.id })}
             onDoubleClick={() => p.emit('open', { id: i.id })}
+            {...itemMenu.on(i)}
           >
             {i.icon && (
               <ListItemIcon sx={{ minWidth: 36 }}>
                 <NamedIcon name={i.icon} />
               </ListItemIcon>
             )}
-            <ListItemText primary={i.primary ?? i.id} secondary={i.secondary || (searching && section.get(i.id)) || undefined} slotProps={{ primary: { noWrap: true, sx: { fontWeight: i.count ? 600 : undefined } } }} />
+            <ListItemText primary={i.primary ?? i.id} secondary={i.secondary || (searching && section.get(i.id)) || undefined} sx={i.action ? { flex: '0 1 auto' } : undefined} slotProps={{ primary: { noWrap: true, sx: { fontWeight: i.count ? 600 : undefined } } }} />
+            {i.action && <ItemAction action={i.action} compact={compact} run={(action) => p.emit('action', { id: i.id, action })} />}
             {!!i.count && (
               <Typography variant="caption" sx={{ fontWeight: 600, ml: 1 }} data-count>
                 {i.count}
@@ -671,11 +674,12 @@ export function MuiList(p: P) {
       )}
     </List>
   )
-  if (!offers(p, needed)) return list
+  if (!offers(p, needed)) return <>{list}{itemMenu.menu}</>
   return (
     <Box>
       <ListSearchBox {...box} sx={{ mb: 1 }} />
       {list}
+      {itemMenu.menu}
     </Box>
   )
 }
