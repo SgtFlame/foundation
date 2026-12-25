@@ -2619,3 +2619,7 @@ One menu for tenant and workspace (`documentation/Workspaces.md` › *Changed in
 ### Forge 170j-10
 
 The global managed Volumes (the Axiom Documentation) are listed and opened, read only, in every tenant's Volumes editor, and a file that cannot be embedded yet is found by keywords meanwhile (2026-12-25; `MultiTenant.md` and `AIChatEmbed.md` › *Changed in forge 170j-10*). A path to read is resolved with `volumeservice.Locate`, never with `kbservice.RootFor` alone. `volumeservice.RetireManaged` removes a Volume a release no longer carries.
+
+### Forge 099-063
+
+A workbench tab of another tenant's app (`AppEditorObject.tenant`) opens its page without an editor contributed by the person's own tenant (`frontend/common/src/ui/pageElsewhere.ts`; `documentation/ServerUI.md` › *Changed in forge 099-063*).
