@@ -2611,3 +2611,7 @@ The operation log goes on from the server's start in every tenant that has one (
 ### Forge 170j-9
 
 A link in a Volume's Markdown file to another file of the Volume opens it in the workbench, with a plain click where the file is read only, as the Axiom Documentation's are (2026-12-25; `MarkdownEditor.md` › *Changed in forge 170j-9*).
+
+### Forge 89j
+
+One menu for tenant and workspace (`documentation/Workspaces.md` › *Changed in forge 89j*): the live query `workspace.everywhere`, `workspaces.switchTenant`, `CascadeMenu`, and no tenants in the account menu. A server that contributes workspaces gives `workspace.Deps.Tenants` (`identity.TenantLister`), else the query lists none.
