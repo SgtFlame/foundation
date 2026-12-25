@@ -755,3 +755,6 @@ A tab whose object names a `tenant` (a global space's) opens the page `<appId>/<
 - **`fill`** on `mui.stack` and `mui.box` counts the padding within the height, so a padded page no longer runs 16 px past its tab. A `mui.virtualList` or grid leaves a key pressed in a row's own field to that field; before, Home or an arrow scrolled a message being edited out of the list.
 
 Tests: `yarn test` (`messageTree`, `messageDoc`, `markdownKeys`); Forge's walk `068z.cjs`.
+
+## Changed in forge 099-065: things in a filled row scroll by themselves
+A `mui.stack` with `direction: "row"` and `fill`, such as an app's frame, is as tall as its tab, and so is each thing in it. A child taller than that now scrolls by itself, so a long side menu keeps its background behind every entry and does not scroll the page beside it. It has no more weight than a default: a child with `grow`, `width` or its own rule decides for itself. A frame needs nothing for this.

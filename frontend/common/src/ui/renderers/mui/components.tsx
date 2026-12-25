@@ -106,11 +106,18 @@ const growOf = (p: P) =>
       ? { width: p.props.width, flex: '0 0 auto', minHeight: 0, overflow: 'auto' } // a side panel (forge 26d-4)
       : undefined
 
+// A row that fills a given height, such as an app's frame: each thing in it
+// is as tall as the row and scrolls by itself when it holds more, so a long
+// side menu neither runs out below its background nor scrolls the page beside
+// it (forge 099-065). :where gives it no weight, so a child that says how it
+// scrolls still decides.
+const rowOf = (p: P) => (p.props.fill && p.props.direction === 'row' ? { ':where(&) > *': { overflowY: 'auto' } } : undefined)
+
 export function MuiStack(p: P) {
   const { direction, spacing, alignItems, justifyContent, wrap } = p.props
   return (
     <Stack direction={(direction as 'row' | 'column') ?? 'column'} spacing={(spacing as number) ?? 1}
-      sx={{ alignItems: alignItems as string, justifyContent: justifyContent as string, flexWrap: wrap ? 'wrap' : undefined, ...fillOf(p), ...growOf(p), ...sxOf(p) }}
+      sx={{ alignItems: alignItems as string, justifyContent: justifyContent as string, flexWrap: wrap ? 'wrap' : undefined, ...fillOf(p), ...growOf(p), ...rowOf(p), ...sxOf(p) }}
       useFlexGap={!!wrap}>
       {p.children}
     </Stack>
