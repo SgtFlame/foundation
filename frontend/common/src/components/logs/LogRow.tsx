@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Box, Chip, Collapse, Stack } from '@mui/material'
+import { alpha, Box, Chip, Collapse, Stack, type Theme } from '@mui/material'
 import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined'
 import ErrorIcon from '@mui/icons-material/Error'
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
@@ -7,11 +7,27 @@ import WarningIcon from '@mui/icons-material/Warning'
 import type { LogLevel, LogRecord } from '../../logging/index.ts'
 import JsonView from '../json/JsonView.tsx'
 
-export const levelStyles: Record<LogLevel, { icon: typeof InfoOutlinedIcon; color?: string; bg?: string }> = {
+interface LevelStyle {
+  icon: typeof InfoOutlinedIcon
+  color?: string | ((theme: Theme) => string)
+  bg?: (theme: Theme) => string
+}
+
+// The background is a tint over the page's own, and the text follows the colour scheme with it, so a row stays
+// readable in light and dark: a fixed background under text from the theme does not
+export const levelStyles: Record<LogLevel, LevelStyle> = {
   debug: { icon: BugReportOutlinedIcon, color: 'text.secondary' },
   info: { icon: InfoOutlinedIcon },
-  warn: { icon: WarningIcon, color: '#5c3c00', bg: '#fffbe5' },
-  error: { icon: ErrorIcon, color: '#e00', bg: '#fff0f0' },
+  warn: {
+    icon: WarningIcon,
+    color: ({ palette }) => (palette.mode === 'dark' ? palette.warning.light : '#5c3c00'),
+    bg: ({ palette }) => alpha(palette.warning.main, 0.12),
+  },
+  error: {
+    icon: ErrorIcon,
+    color: ({ palette }) => (palette.mode === 'dark' ? palette.error.light : palette.error.dark),
+    bg: ({ palette }) => alpha(palette.error.main, palette.mode === 'dark' ? 0.16 : 0.08),
+  },
 }
 
 function time(date: Date, withDate: boolean): string {
@@ -71,12 +87,12 @@ function LogRow({ record, withDate = false, columns = [], onFilter, expanded }: 
     )
 
   return (
-    <Box sx={{ borderBottom: 1, borderColor: 'divider', bgcolor: style.bg, color: style.color, fontSize: 12 }}>
+    <Box sx={{ borderBottom: 1, borderColor: 'divider', color: style.color, fontSize: 12 }}>
       <Stack
         direction="row"
         spacing={0.75}
         onClick={() => expandable && setOpen((open) => !open)}
-        sx={{ alignItems: 'flex-start', px: 1, py: 0.25, cursor: expandable ? 'pointer' : 'default' }}
+        sx={{ alignItems: 'flex-start', px: 1, py: 0.25, bgcolor: style.bg, cursor: expandable ? 'pointer' : 'default' }}
       >
         <Icon sx={{ fontSize: 14, mt: '1px' }} />
         <Box component="span" sx={{ color: 'text.secondary', fontFamily: 'monospace', flexShrink: 0 }}>
