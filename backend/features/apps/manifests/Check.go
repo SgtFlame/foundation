@@ -264,6 +264,12 @@ func Lint(doc apps.Document) []live.Problem {
 			warn(path+".description", fmt.Sprintf("the %s %s has no description", p.typ, p.id), "describe what it is for in a sentence, for the next author and the model")
 		}
 	}
+	// Tabs whose content no tab shows
+	for _, p := range doc.Parts.Prefabs {
+		for _, l := range ui.LostTabs(p.Prefab.Template) {
+			warn(fmt.Sprintf("parts.prefab[%s].%s", p.ID, l.Path), l.Message, l.Fix)
+		}
+	}
 	// Large tables: a read rule the table cannot compile to SQL filters
 	// rows in Go after the query (forge 07k)
 	for _, g := range []apps.Parts{doc.Parts, doc.TenantParts} {
