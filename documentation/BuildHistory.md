@@ -2623,3 +2623,7 @@ The global managed Volumes (the Axiom Documentation) are listed and opened, read
 ### Forge 099-063
 
 A workbench tab of another tenant's app (`AppEditorObject.tenant`) opens its page without an editor contributed by the person's own tenant (`frontend/common/src/ui/pageElsewhere.ts`; `documentation/ServerUI.md` › *Changed in forge 099-063*).
+
+### Forge 68z-1
+
+Messages with formatting: `chat.text`, `chat.textField` and the box and WYSIWYG editor behind them and `chat.composer`, and `plainMarkdown` in expressions (`documentation/ServerUI.md` and `Cognition.md` › *Changed in forge 68z-1*).

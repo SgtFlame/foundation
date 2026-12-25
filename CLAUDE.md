@@ -450,3 +450,5 @@ Outside calendar types (forge 28l, 28j and 28k, `Calendar.md` › *Built in forg
 
 
 **List search** (forge 89i, `documentation/ListSearch.md`): a list, table or dropdown that may grow long is searched with `useListSearch` and `ListSearchBox` (`src/search`), never with a substring filter of its own; dropdowns, Autocompletes, `mui.list` and `mui.table` have it already, and one that is navigation or has its own search sets `search: false`.
+
+**Text people write to each other** (forge 68z-1, `documentation/ServerUI.md` › *Changed in forge 68z-1*): draw it with `chat.text` (`MessageText` in React) and take it with `chat.composer` or `chat.textField` (`MessageBox`), never through HTML of your own; open any link from content only with `openOutside`, and show only its words with `plainMarkdown(text, max)` in an expression.
