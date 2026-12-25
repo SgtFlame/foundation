@@ -16,6 +16,8 @@ import GroupMembers from './GroupMembers.tsx'
 import PersonAccess from './PersonAccess.tsx'
 import { useApps } from './useApps.ts'
 import { usePeople } from './usePeople.ts'
+import ListSearchBox from '../../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../../search/useListSearch.ts'
 
 function summary(g: Group, join: string | undefined): string {
   const n = g.roles.reduce((sum, r) => sum + r.people, 0)
@@ -36,6 +38,7 @@ function GroupsTab({ tenant, registry }: { tenant: TenantSummary; registry?: Edi
   const [deleting, setDeleting] = useState(false)
   const [person, setPerson] = useState<Person>()
   const [failed, setFailed] = useState<string>()
+  const { shown, needed, box } = useListSearch(data?.groups ?? [], (g) => ({ id: g.id, title: g.name, text: `${g.description ?? ''} ${g.roles.map((r) => r.name).join(' ')}` }))
   const group = data?.groups.find((g) => g.id === open)
 
   const run = async (op: () => Promise<unknown>) => {
@@ -66,8 +69,9 @@ function GroupsTab({ tenant, registry }: { tenant: TenantSummary; registry?: Edi
               New group
             </Button>
           </Stack>
+          {needed && <ListSearchBox {...box} label="Search groups" />}
           <List dense disablePadding aria-label={`Groups of ${tenant.name}`}>
-            {data.groups.map((g) => (
+            {shown.map((g) => (
               <ListItemButton key={g.id} divider onClick={() => setOpen(g.id)}>
                 <ListItemText primary={g.name} secondary={summary(g, g.roles.find((r) => r.id === g.joinRoleId)?.name)} />
               </ListItemButton>

@@ -12,6 +12,7 @@ import { NamedIcon } from '../mui/icons.tsx'
 import { lookOf } from './look.ts'
 import type { Unit } from './say.ts'
 import { ask, blank, firstPick, howName, metricsOf, pickOf, questionOf, says, titleOf, waysOf, type Filter, type How, type Metric, type Pick, type Question as Asked } from './question.ts'
+import { ListIndex, words } from '../../../search/listIndex.ts'
 
 const MetricsEditor = lazy(() => import('./MetricsEditor.tsx'))
 const LogsQuery = lazy(() => import('../../../editors/logs/QueryEditor.tsx'))
@@ -119,8 +120,9 @@ export default function Question(p: RendererProps) {
           <Autocomplete<Metric> size="small" options={metrics} value={metric ?? null} autoHighlight disablePortal={false}
             groupBy={groupOf} getOptionLabel={says} getOptionKey={(m) => m.name} isOptionEqualToValue={(a, b) => a.name === b.name}
             filterOptions={(all, s) => {
-              const words = s.inputValue === (metric && says(metric)) ? [] : s.inputValue.toLowerCase().split(/\s+/).filter(Boolean)
-              return all.filter((m) => words.every((w) => `${m.name} ${m.help} ${groupOf(m)}`.toLowerCase().includes(w)))
+              if (s.inputValue === (metric && says(metric)) || words(s.inputValue).length === 0) return all
+              const found = new ListIndex(all.map((m) => ({ id: m.name, title: says(m), keywords: m.name, text: `${m.help} ${groupOf(m)}` }))).search(s.inputValue)
+              return all.filter((m) => found.includes(m.name)) // in their groups
             }}
             onChange={(_, m) => m && send(ask(firstPick(m), m, q))}
             renderOption={({ key, ...props }, m) => (

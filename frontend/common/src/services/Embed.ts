@@ -33,6 +33,27 @@ export interface DescribeResponse extends ResponseStatus {
   maxBatch?: number
 }
 
+// An item of a list the caller holds: its id there and what it says
+export interface RankItem {
+  id: string
+  text: string
+}
+
+export interface RankRequest {
+  query: string
+  items: RankItem[] // at most 1000
+  limit?: number // default 10
+}
+
+export interface RankMatch {
+  id: string
+  score: number
+}
+
+export interface RankResponse extends ResponseStatus {
+  matches?: RankMatch[] // best first
+}
+
 export const Embed = {
   async embed(request: EmbedRequest): Promise<EmbedResponse> {
     const response = await http.post<EmbedResponse>('/ai/embed', request)
@@ -41,6 +62,12 @@ export const Embed = {
 
   async describe(request: DescribeRequest = {}): Promise<DescribeResponse> {
     const response = await http.post<DescribeResponse>('/ai/embed/describe', request)
+    return response.data
+  },
+
+  // The items closest in meaning to the query (forge 89i)
+  async rank(request: RankRequest, signal?: AbortSignal): Promise<RankResponse> {
+    const response = await http.post<RankResponse>('/ai/embed/rank', request, { signal })
     return response.data
   },
 }

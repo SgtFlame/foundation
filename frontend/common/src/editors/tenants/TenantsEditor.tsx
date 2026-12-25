@@ -44,6 +44,8 @@ import GroupsTab from './groups/GroupsTab.tsx'
 import PersonAccess from './groups/PersonAccess.tsx'
 import { TimeStamp } from '../../time/TimeStamp.tsx'
 import { tenantActions, type TenantActionContribution } from './points.ts'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 const defaultTenant = '1'
 
@@ -120,6 +122,7 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
       fail(err)
     }
   }
+  const { shown, needed, box } = useListSearch(members, (m) => ({ id: m.id, title: m.displayName, keywords: m.username, text: `${m.roles.join(' ')}${m.guest ? ' guest' : ''}${m.disabled ? ' disabled' : ''}` }))
   const others = users.filter((u) => !members.some((m) => m.id === u.id))
 
   return (
@@ -144,8 +147,9 @@ function Members({ tenant, users, current, onChange, fail }: { tenant: TenantSum
           </span>
         </Tooltip>
       </Stack>
+      {needed && <ListSearchBox {...box} label="Search members" />}
       <List dense disablePadding>
-        {members.map((m) => (
+        {shown.map((m) => (
           <ListItem
             key={m.id}
             sx={{ pr: 16 }}
@@ -276,6 +280,7 @@ function TenantsEditor({ registry }: { registry: EditorRegistry }) {
   }, [fail, mayListUsers])
   useEffect(load, [load])
 
+  const search = useListSearch(tenants, (t) => ({ id: t.id, title: t.name }))
   // Who administers one tenant only has no list to choose from
   const tenant = tenants.find((t) => t.id === selected) ?? (tenants.length === 1 ? tenants[0] : undefined)
   const mayInstall = !!tenant && can('app.install', `tenant:${tenant.id}`)
@@ -315,8 +320,10 @@ function TenantsEditor({ registry }: { registry: EditorRegistry }) {
         </Alert>
       )}
       <Stack direction="row" spacing={2} sx={{ flex: 1, minHeight: 0, p: 1, overflow: 'auto' }}>
-        <List dense sx={{ width: 280, flexShrink: 0 }} aria-label="Tenants">
-          {tenants.map((t) => (
+        <Box sx={{ width: 280, flexShrink: 0 }}>
+        {search.needed && <ListSearchBox {...search.box} label="Search tenants" />}
+        <List dense aria-label="Tenants">
+          {search.shown.map((t) => (
             <ListItemButton key={t.id} selected={t.id === tenant?.id} onClick={() => setSelected(t.id)}>
               <ListItemText
                 primary={t.name + (t.id === s.account?.tenantId ? ' (current)' : '')}
@@ -325,6 +332,7 @@ function TenantsEditor({ registry }: { registry: EditorRegistry }) {
             </ListItemButton>
           ))}
         </List>
+        </Box>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           {tenant && actions.length > 0 && (
             <Stack direction="row" spacing={1} sx={{ mb: 1 }}>

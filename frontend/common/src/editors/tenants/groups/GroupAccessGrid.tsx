@@ -8,6 +8,9 @@ import { openWorkbenchLink } from '../../../workbench/links.ts'
 import { iconComponent } from '../../../ui/renderers/mui/iconMap.ts'
 import { suggest } from './suggest.ts'
 import type { Apps } from './useApps.ts'
+import ListSearchBox from '../../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../../search/useListSearch.ts'
+import { ListIndex } from '../../../search/listIndex.ts'
 
 interface SpaceAudience {
   id: string
@@ -25,10 +28,11 @@ interface Addable {
   apps: string[]
 }
 
-// Those whose name has the words, then those used by one that has
-function matching(all: Addable[], words: string): Addable[] {
-  const named = all.filter((a) => a.label.toLowerCase().includes(words))
-  return [...named, ...all.filter((a) => !named.includes(a) && a.hint?.toLowerCase().includes(words))]
+// Found by its name, or by the applications that use it
+function matching(all: Addable[], typed: string): Addable[] {
+  if (!typed.trim()) return all
+  const index = new ListIndex(all.map((a) => ({ id: a.key, title: a.label, text: a.hint })))
+  return index.search(typed).flatMap((key) => all.find((a) => a.key === key) ?? [])
 }
 
 // What each of a group's roles gives: a row per application, a column per
@@ -44,6 +48,7 @@ function GroupAccessGrid({ tenantId, group, apps, registry, run }: { tenantId: s
   const inSpace = (space: string, roleId: string) =>
     ranks[Math.max(-1, ...audiences.filter((s) => s.id === space && (s.who === group.id || s.who === roleId)).map((s) => ranks.indexOf(s.role)))]
   const rows = ['', ...new Set([...group.access.map((a) => a.app).filter(Boolean), ...added])].sort((a, b) => (a && b ? apps.nameOf(a).localeCompare(apps.nameOf(b)) : a ? 1 : -1))
+  const { shown, needed, box } = useListSearch(rows, (app) => ({ id: app || 'tenant', title: app ? apps.nameOf(app) : 'This tenant', keywords: app, text: apps.roles.get(app)?.usedBy.join(' ') }))
   const cell = (roleId: string, app: string) => group.access.find((a) => a.roleId === roleId && a.app === app)
   const offered = (app: string) => (apps.roles.get(app)?.choices ?? []).filter((c) => !c.everyone)
 
@@ -72,6 +77,7 @@ function GroupAccessGrid({ tenantId, group, apps, registry, run }: { tenantId: s
       <Typography variant="body2" color="text.secondary">
         What each role in {group.name} can use. Access adds up: someone in several groups gets what each of them gives.
       </Typography>
+      {needed && <ListSearchBox {...box} label="Search applications" sx={{ maxWidth: 420 }} />}
       <TableContainer>
         <Table size="small" aria-label={`Access of ${group.name}`}>
           <TableHead>
@@ -89,7 +95,7 @@ function GroupAccessGrid({ tenantId, group, apps, registry, run }: { tenantId: s
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.map((app) => {
+            {shown.map((app) => {
               const info = apps.roles.get(app)
               const name = app ? apps.nameOf(app) : 'This tenant'
               const missing = !!app && apps.ready && !info
@@ -189,7 +195,7 @@ function GroupAccessGrid({ tenantId, group, apps, registry, run }: { tenantId: s
         size="small"
         options={addable}
         getOptionLabel={(a) => a.label}
-        filterOptions={(all, { inputValue }) => matching(all, inputValue.trim().toLowerCase())}
+        filterOptions={(all, { inputValue }) => matching(all, inputValue)}
         isOptionEqualToValue={(a, b) => a.key === b.key}
         renderOption={({ key: _, ...props }, a) => (
           <li key={a.key} {...props}>

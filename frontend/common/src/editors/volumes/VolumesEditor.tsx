@@ -37,6 +37,8 @@ import type { VolumesObject } from './VolumesObject.ts'
 import { useVolumes } from '../../workspace/volumes.ts'
 import { kindVolume } from '../../workspace/context.ts'
 import { useActiveKnowledge } from '../../workspace/contextStore.ts'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 // Navigates the knowledge base root: open folders, make and remove folders,
 // convert a folder into a volume, and share a volume (the Share dialog, for
@@ -65,8 +67,10 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
     setFolders(next)
     setSelected(undefined)
     listing.clearError()
+    box.onQuery('')
   }
 
+  const { shown, needed, box } = useListSearch(listing.folders, (f) => ({ id: f.name, title: f.name }))
   const selectedEntry = listing.folders.find((entry) => entry.name === selected)
   const selectedPath = selected ? { folders: [...folders, selected] } : undefined
 
@@ -152,13 +156,14 @@ function VolumesEditor({ registry, tabId }: EditorProps<VolumesObject>) {
       )}
 
       <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+        {needed && <ListSearchBox {...box} label="Search this folder" sx={{ px: 2, pt: 1 }} />}
         {listing.folders.length === 0 ? (
           <Typography color="text.secondary" sx={{ p: 2 }}>
             No folders
           </Typography>
         ) : (
           <List dense>
-            {listing.folders.map((entry) => (
+            {shown.map((entry) => (
               <ListItemButton
                 key={entry.name}
                 selected={entry.name === selected}

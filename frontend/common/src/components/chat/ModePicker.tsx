@@ -4,6 +4,7 @@ import AddIcon from '@mui/icons-material/Add'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import type { ChatMode } from '../../services/Conversation.ts'
 import { modePickerShown, modeTitle } from './modeMatch.ts'
+import { searchMenu } from '../../search/searchComponents.ts'
 
 // The conversation's chat mode (forge 06i), beside the level: the modes
 // offered where the user is, and the conversation's own if it is not one
@@ -70,7 +71,7 @@ function ModePicker({
             open,
             onOpen: () => setOpen(true),
             onClose: () => setOpen(false),
-            MenuProps: { disableRestoreFocus: openProp !== undefined, anchorOrigin: { vertical: 'top', horizontal: 'left' }, transformOrigin: { vertical: 'bottom', horizontal: 'left' } },
+            MenuProps: { ...searchMenu, disableRestoreFocus: openProp !== undefined, anchorOrigin: { vertical: 'top', horizontal: 'left' }, transformOrigin: { vertical: 'bottom', horizontal: 'left' } },
             renderValue: (id) => label(shown.find((m) => m.id === id) ?? { id: String(id), label: String(id), graphRef: '' }),
           },
         }}

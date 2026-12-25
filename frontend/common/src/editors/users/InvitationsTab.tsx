@@ -3,6 +3,8 @@ import {
   Alert, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, ListItemText, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import { Invitations, type Invitation, type InvitationStatus } from '../../services/Invitations.ts'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 const statuses: Record<InvitationStatus, { label: string; color: 'default' | 'info' | 'success' | 'warning' | 'error' }> = {
   settingUp: { label: 'Setting up', color: 'info' },
@@ -69,6 +71,7 @@ export default function InvitationsTab({ onChanged }: { onChanged: () => void })
   const [cancelling, setCancelling] = useState<Invitation>()
 
   const load = useCallback(() => Invitations.list().then((r) => setList(r.invitations), (err: Error) => setError(err.message)), [])
+  const { shown, needed, box } = useListSearch(list ?? [], (i) => ({ id: i.id, title: i.name || i.email, keywords: i.email, text: `${i.tenantName} ${statuses[i.status].label} ${i.invitedBy ?? ''}` }))
   const settingUp = !!list?.some((i) => i.status === 'settingUp')
   useEffect(() => {
     void load()
@@ -101,6 +104,7 @@ export default function InvitationsTab({ onChanged }: { onChanged: () => void })
       {error && <Alert severity="error" onClose={() => setError(undefined)} sx={{ m: 1 }}>{error}</Alert>}
       {said && <Alert severity="success" onClose={() => setSaid(undefined)} sx={{ m: 1 }}>{said}</Alert>}
       {list?.length === 0 && <Typography color="text.secondary" sx={{ p: 2 }}>No one is invited yet. Invite someone to give them a tenant of their own, set up for them.</Typography>}
+      {needed && <ListSearchBox {...box} label="Search invitations" sx={{ p: 1, maxWidth: 420 }} />}
       {!!list?.length && (
         <TableContainer sx={{ flex: 1, minHeight: 0 }}>
           <Table size="small" stickyHeader aria-label="Invitations">
@@ -114,7 +118,7 @@ export default function InvitationsTab({ onChanged }: { onChanged: () => void })
               </TableRow>
             </TableHead>
             <TableBody>
-              {list.map((i) => {
+              {shown.map((i) => {
                 const open = i.status === 'invited' || i.status === 'expired'
                 return (
                   <TableRow key={i.id} hover>

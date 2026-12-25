@@ -74,6 +74,10 @@ func (f *fakeEmbedder) Describe(embedservice.DescribeArgs) embedservice.Describe
 	return embedservice.DescribeResponse{Common: features.OK(), Model: f.model}
 }
 
+func (*fakeEmbedder) Rank(embedservice.RankArgs) embedservice.RankResponse {
+	return embedservice.RankResponse{Common: features.OK()}
+}
+
 // A new embedding model embeds every entry again (forge 64f-3).
 func TestNewEmbeddingModelReindexes(t *testing.T) {
 	s, store, embedder := newTestService(t)
