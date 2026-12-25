@@ -4,7 +4,7 @@
 // times in.
 
 import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '../live/useQuery.ts'
+import { useLiveTenant, useQuery } from '../live/useQuery.ts'
 import { live } from '../live/LiveConnection.ts'
 import { useSession } from '../session/session.ts'
 import { browserTimeZone, setViewerZone } from '../time/zone.ts'
@@ -92,9 +92,11 @@ export function useMyAways(): AwayPeriod[] {
 
 // useAvailability is people.availability for some people (at most 50),
 // kept current as the clock and their records change; empty without the
-// People app
+// People app, and in a page of another tenant (a guest's channel), where it
+// may not be asked
 export function useAvailability(users: string[]): Record<string, Availability> {
-  const ids = [...new Set(users.filter(Boolean))].slice(0, 50)
+  const elsewhere = !!useLiveTenant()
+  const ids = elsewhere ? [] : [...new Set(users.filter(Boolean))].slice(0, 50)
   const q = useQuery<{ people: Availability[] }>(ids.length ? 'people.availability' : undefined, { users: ids })
   const out: Record<string, Availability> = {}
   for (const p of q.data?.people ?? []) out[p.user] = p
@@ -134,9 +136,11 @@ export function usePeopleSync() {
 // person is active now (presence keys last 30 seconds)
 export const OnlineObject = 'people.online'
 
-// useOnline is the ids of the people with a window open now
+// useOnline is the ids of the people with a window open now; none in a page
+// of another tenant (a guest's channel), whose server refuses to say
 export function useOnline(enabled = true): Set<string> {
-  const q = useQuery<PresentUser[]>(enabled ? 'live.presence' : undefined, { object: OnlineObject })
+  const elsewhere = !!useLiveTenant()
+  const q = useQuery<PresentUser[]>(enabled && !elsewhere ? 'live.presence' : undefined, { object: OnlineObject })
   return new Set((q.data ?? []).filter((u) => !u.actor).map((u) => String(u.userId)))
 }
 

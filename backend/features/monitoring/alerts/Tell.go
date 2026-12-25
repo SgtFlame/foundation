@@ -161,7 +161,7 @@ func (e *Engine) tell(ctx context.Context, rules []Rule, now time.Time) error {
 	if len(all) == 0 {
 		return errors.Join(errs...)
 	}
-	errs = append(errs, e.notify(ctx, all))
+	errs = append(errs, e.notify(ctx, all, rules))
 	mailed, backed, problems := e.mail(ctx, all, contacts, rules, now)
 	for _, n := range all {
 		a := n.alert
@@ -221,7 +221,7 @@ func due(c contact, a alert, now time.Time) bool {
 
 // notify tells whoever may operate the deployment, inside Axiom: one
 // notification for each rule, however many things break it.
-func (e *Engine) notify(ctx context.Context, all []news) error {
+func (e *Engine) notify(ctx context.Context, all []news, rules []Rule) error {
 	if e.Deps.Recipients == nil {
 		return nil
 	}
@@ -246,8 +246,15 @@ func (e *Engine) notify(ctx context.Context, all []news) error {
 	var errs []error
 	for _, k := range order {
 		g := groups[k]
+		body := strings.Join(about(g), "; ")
+		if a := g[0].alert; len(g) == 1 && a.Detail != "" && g[0].event == opened {
+			// What the log says is seldom plain by itself: say what it means
+			if advice := adviceOf(rules, a.Rule); advice != "" {
+				body = strings.TrimPrefix(body+". "+advice, ". ")
+			}
+		}
 		_, fail := notifications.Notify(rootArgs(ctx), e.Deps.Records, notifications.Notification{
-			Recipients: to, App: "monitoring", Kind: "alert", Title: headline(g), Body: strings.Join(about(g), "; "),
+			Recipients: to, App: "monitoring", Kind: "alert", Title: headline(g), Body: body,
 			Link: "workbench:monAlert/" + g[0].alert.ID, Key: "monitoring:" + hashOf(g),
 		})
 		if fail != nil {
@@ -257,6 +264,14 @@ func (e *Engine) notify(ctx context.Context, all []news) error {
 	return errors.Join(errs...)
 }
 
+// adviceOf is what a rule says to do.
+func adviceOf(rules []Rule, id string) string {
+	if i := slices.IndexFunc(rules, func(r Rule) bool { return r.ID == id }); i >= 0 {
+		return rules[i].Advice
+	}
+	return ""
+}
+
 // headline is one rule's news in a line.
 func headline(g []news) string {
 	a := g[0].alert
@@ -264,6 +279,8 @@ func headline(g []news) string {
 	switch {
 	case len(g) > 1:
 		t += fmt.Sprintf(" (%d)", len(g))
+	case a.Detail != "": // the log's words, rather than the code they are filed under
+		t += ": " + cut(a.Detail, 120)
 	case a.Subject != "":
 		t += ": " + a.Subject
 	}
@@ -285,7 +302,14 @@ func about(g []news) []string {
 	for _, n := range g {
 		a := n.alert
 		parts := []string{}
-		if a.Subject != "" && len(g) > 1 { // else the headline names it
+		if a.Detail != "" {
+			if len(g) > 1 {
+				parts = append(parts, cut(a.Detail, 120))
+			}
+			if a.Subject != "" {
+				parts = append(parts, "logged as "+a.Subject)
+			}
+		} else if a.Subject != "" && len(g) > 1 { // else the headline names it
 			parts = append(parts, a.Subject)
 		}
 		switch {
@@ -392,12 +416,18 @@ func (e *Engine) letter(c contact, mine []news, rules []Rule) Message {
 			b.WriteString(strings.Join(about([]news{n}), "") + "\n\n")
 			continue
 		}
+		if a.Detail != "" {
+			b.WriteString("The log says: " + a.Detail + "\n")
+			if a.Subject != "" {
+				b.WriteString("It is logged as " + a.Subject + ".\n")
+			}
+		}
 		if a.ValueText != "" && a.ValueText != "1" {
 			b.WriteString("It was " + a.ValueText + " when the alert opened.\n")
 		}
 		b.WriteString("Since " + a.Since.UTC().Format("Monday 15:04") + " UTC.\n")
-		if i := slices.IndexFunc(rules, func(r Rule) bool { return r.ID == a.Rule }); i >= 0 && rules[i].Advice != "" {
-			b.WriteString("\nWhat to do:\n" + rules[i].Advice + "\n")
+		if advice := adviceOf(rules, a.Rule); advice != "" {
+			b.WriteString("\nWhat to do:\n" + advice + "\n")
 		}
 		if e.Deps.Address != "" {
 			b.WriteString("\n" + strings.TrimRight(e.Deps.Address, "/") + "/workbench?app=monitoringapp&route=/alert/" + a.ID + "\n")
