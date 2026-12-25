@@ -167,7 +167,7 @@ var specs = []spec{
 	{id: "mui.progress", title: "Progress", category: "Feedback", tags: []string{"loading", "spinner", "bar"}, description: "A linear or circular progress indicator, indeterminate without a value.",
 		props: `"variant":{"type":"string","enum":["linear","circular"]},"value":{"type":"number","minimum":0,"maximum":100}`, example: `{"type":"mui.progress","key":"p"}`},
 	{id: "mui.alert", title: "Alert", category: "Feedback", tags: []string{"message", "notice", "banner"}, description: "A message with a severity.",
-		props: `"severity":{"type":"string","enum":["success","info","warning","error"]},"title":{"type":"string"},"text":{"type":"string"}`, required: `"text"`,
+		props: `"severity":{"type":"string","enum":["success","info","warning","error"]},"title":{"type":"string"},"text":{"type":"string"},"markdown":{"type":"boolean","description":"Draw text as Markdown (forge 099-056); as it is written when left out"}`, required: `"text"`,
 		events: ev("close", "Its close button was clicked"), example: `{"type":"mui.alert","key":"a","props":{"severity":"info","text":"Saved"}}`},
 	{id: "mui.tooltip", title: "Tooltip", category: "Feedback", tags: []string{"hint", "hover"}, description: "Shows a hint over its one child on hover.",
 		props: `"title":{"type":"string"}`, required: `"title"`, children: true,

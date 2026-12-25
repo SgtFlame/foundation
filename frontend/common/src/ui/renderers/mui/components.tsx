@@ -1053,7 +1053,7 @@ export function MuiAlert(p: P) {
   return (
     <Alert severity={(p.props.severity as 'info') ?? 'info'} onClose={p.handles('close') ? () => p.emit('close') : undefined}>
       {p.props.title !== undefined && <AlertTitle>{str(p.props.title)}</AlertTitle>}
-      {str(p.props.text)}
+      {p.props.markdown ? <MarkdownText text={str(p.props.text)} /> : str(p.props.text)}
     </Alert>
   )
 }

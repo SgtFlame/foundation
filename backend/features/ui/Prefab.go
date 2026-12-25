@@ -217,6 +217,36 @@ func PrefabsUsed(root *Node) []string {
 // slots' content, depth first, with each one's key path.
 func WalkTemplate(root *Node, fn func(path []string, n *Node)) { walkAll(root, nil, fn) }
 
+// LostTabs is each child of a mui.tabs that no tab shows, since its key is
+// none of the tabs' values (forge 099-056: a home blank under every tab). A
+// warning, not a problem: an author may add the child before its tab. Tabs
+// that are only bound are not known until they are drawn.
+func LostTabs(root *Node) []live.Problem {
+	var out []live.Problem
+	WalkTemplate(root, func(path []string, n *Node) {
+		tabs, _ := n.Props["tabs"].([]any)
+		if n.Type != "mui.tabs" || len(tabs) == 0 {
+			return
+		}
+		var values []string
+		for _, t := range tabs {
+			if m, ok := t.(map[string]any); ok {
+				values = append(values, fmt.Sprint(m["value"]))
+			}
+		}
+		for _, c := range n.Children {
+			if !slices.Contains(values, c.Key) {
+				out = append(out, live.Problem{
+					Path:    "template." + strings.Join(append(slices.Clone(path), c.Key), "/"),
+					Message: fmt.Sprintf("no tab shows %s: a tab's child is found by the tab's value (%s)", c.Key, strings.Join(values, ", ")),
+					Fix:     "give the child the value of its tab as its key",
+				})
+			}
+		}
+	})
+	return out
+}
+
 // walkAll visits n, its children and its slots' content, depth first,
 // with each one's key path.
 func walkAll(n *Node, path []string, fn func(path []string, n *Node)) {

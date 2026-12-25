@@ -183,6 +183,7 @@ import TagIcon from '@mui/icons-material/Tag'
 import ArticleIcon from '@mui/icons-material/Article'
 import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer'
 import WorkspacesIcon from '@mui/icons-material/Workspaces'
+import ExpandLessIcon from '@mui/icons-material/ExpandLess'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 // The Dashboards app (forge 48a-2)
@@ -196,6 +197,19 @@ import CropFreeIcon from '@mui/icons-material/CropFree'
 import ScheduleSendIcon from '@mui/icons-material/ScheduleSend'
 import PublicIcon from '@mui/icons-material/Public'
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty'
+import HourglassTopIcon from '@mui/icons-material/HourglassTop'
+// Named by apps but missing here, so drawn as their first letters (forge 099-056)
+import ArrowDropDownCircleIcon from '@mui/icons-material/ArrowDropDownCircle'
+import AttachMoneyIcon from '@mui/icons-material/AttachMoney'
+import CheckBoxIcon from '@mui/icons-material/CheckBox'
+import EventAvailableIcon from '@mui/icons-material/EventAvailable'
+import FolderZipIcon from '@mui/icons-material/FolderZip'
+import GridViewIcon from '@mui/icons-material/GridView'
+import PeopleIcon from '@mui/icons-material/People'
+import PersonSearchIcon from '@mui/icons-material/PersonSearch'
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong'
+import SortIcon from '@mui/icons-material/Sort'
+import WorkIcon from '@mui/icons-material/Work'
 import AddLinkIcon from '@mui/icons-material/AddLink'
 import SummarizeIcon from '@mui/icons-material/Summarize'
 import MarkEmailReadIcon from '@mui/icons-material/MarkEmailRead'
@@ -333,6 +347,18 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   save: SaveIcon,
   public: PublicIcon, // a client's social account (forge 66d-5)
   hourglass_empty: HourglassEmptyIcon,
+  hourglass_top: HourglassTopIcon,
+  arrow_drop_down_circle: ArrowDropDownCircleIcon,
+  attach_money: AttachMoneyIcon,
+  check_box: CheckBoxIcon,
+  event_available: EventAvailableIcon,
+  folder_zip: FolderZipIcon,
+  grid_view: GridViewIcon,
+  people: PeopleIcon,
+  person_search: PersonSearchIcon,
+  receipt_long: ReceiptLongIcon,
+  sort: SortIcon,
+  work: WorkIcon,
   add_link: AddLinkIcon,
   summarize: SummarizeIcon,
   mark_email_read: MarkEmailReadIcon,
@@ -382,6 +408,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   article: ArticleIcon,
   question_answer: QuestionAnswerIcon,
   workspaces: WorkspacesIcon,
+  expand_less: ExpandLessIcon,
   expand_more: ExpandMoreIcon,
   chevron_right: ChevronRightIcon,
   add_chart: AddChartIcon,
