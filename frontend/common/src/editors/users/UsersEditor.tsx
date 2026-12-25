@@ -31,6 +31,8 @@ import { inviteAsk } from './askToInvite.ts'
 import InvitationsTab from './InvitationsTab.tsx'
 import InviteDialog from './InviteDialog.tsx'
 import UserDialog from './UserDialog.tsx'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 // Administration › Users: every user with their flags and tenants, and
 // full logging for one user (debug for 24 hours). Access shows a user's
@@ -67,6 +69,12 @@ function UsersEditor() {
       fail(err)
     }
   }
+  const { shown, needed, box } = useListSearch(users, (u) => ({
+    id: u.id,
+    title: u.displayName,
+    keywords: `${u.username} ${u.email ?? ''}`,
+    text: `${u.tenantIds.map((id) => tenants.find((t) => t.id === id)?.name ?? '').join(' ')}${u.superAdmin ? ' Super Administrator' : ''}${u.disabled ? ' disabled' : ''}`,
+  }))
   const myId = s.account?.user.id ?? '1'
 
   return (
@@ -98,6 +106,7 @@ function UsersEditor() {
         </Alert>
       )}
       {mayInvite && tab === 'invitations' && <InvitationsTab onChanged={load} />}
+      {needed && !(mayInvite && tab === 'invitations') && <ListSearchBox {...box} label="Search users" sx={{ p: 1, maxWidth: 420 }} />}
       <TableContainer sx={{ flex: 1, minHeight: 0, display: mayInvite && tab === 'invitations' ? 'none' : undefined }}>
         <Table size="small" stickyHeader aria-label="Users">
           <TableHead>
@@ -111,7 +120,7 @@ function UsersEditor() {
             </TableRow>
           </TableHead>
           <TableBody>
-            {users.map((u) => {
+            {shown.map((u) => {
               const level = levels.find((l) => l.userId === u.id)
               return (
                 <TableRow key={u.id} hover>

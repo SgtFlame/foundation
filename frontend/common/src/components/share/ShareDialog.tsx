@@ -31,6 +31,8 @@ import { Authz, type Grant, type Role } from '../../services/Authz.ts'
 import { agentsFor, ancestors, describeResource, grantable, granteeOf, granteeRequest, grantKey, peopleFor, through, type Person } from './grants.ts'
 import { permissions, useCan } from '../../session/permissions.ts'
 import { useSession } from '../../session/session.ts'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 function GrantRow({ grant, role, person, onRevoke, mayRevoke }: { grant: Grant; role?: Role; person?: Person; onRevoke?: () => void; mayRevoke: boolean }) {
   const expiry = grant.expiresAt ? ` · until ${new Date(grant.expiresAt).toLocaleDateString()}` : ''
@@ -100,6 +102,7 @@ function ShareDialog({ resource, title, onClose }: { resource: string; title?: s
   // A role's caution for agents, when one is about to get it (forge 7p-4)
   const agentWarning = personById.get(user)?.agent ? roleById.get(role)?.agentWarning : undefined
 
+  const { shown, needed, box } = useListSearch(grants, (g) => ({ id: grantKey(g), title: personById.get(granteeOf(g))?.name ?? granteeOf(g), text: `${roleById.get(g.roleId)?.name ?? ''} ${g.group ?? ''}` }))
   const run = async (op: () => Promise<unknown>) => {
     setError(undefined)
     try {
@@ -120,8 +123,9 @@ function ShareDialog({ resource, title, onClose }: { resource: string; title?: s
             A role here applies to {title ?? describeResource(resource)} and everything in it
             {/\/record:[^/]+$/.test(resource) ? ', and, through its row rules, to records related to it' : ''}.
           </Typography>
+          {needed && <ListSearchBox {...box} label="Search who has a role here" />}
           <List dense disablePadding aria-label="Grants here">
-            {grants.map((g) => (
+            {shown.map((g) => (
               <GrantRow key={grantKey(g)} grant={g} role={roleById.get(g.roleId)} person={personById.get(granteeOf(g))} mayRevoke={mayGrant} onRevoke={g.groupId ? undefined : () => void run(() => Authz.revoke(g.id))} />
             ))}
             {grants.length === 0 && (

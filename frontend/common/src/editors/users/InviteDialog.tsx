@@ -11,6 +11,9 @@ import { Invitations, type InvitePlan, type OptionsResponse, type Pin } from '..
 import type { InviteAsk } from './askToInvite.ts'
 import { iconOf, useMenuSections } from '../../pages/workbench/menuEntries.ts'
 import { appOfPin, broughtBy, changed, choiceOf, choose, movePin, noPlan, pinOffers, planOf, type AppChoice } from './invitePlan.ts'
+import { searchGrouped } from '../../search/searchComponents.ts'
+
+const kindOfPin = (p: Pin) => (appOfPin(p) === undefined ? 'Axiom' : 'Applications')
 
 type SetPlan = (plan: InvitePlan) => void
 
@@ -116,7 +119,8 @@ function PinsList({ options, plan, onChange }: { options: OptionsResponse; plan:
         blurOnSelect
         getOptionLabel={(p) => p.title}
         getOptionKey={(p) => p.link}
-        groupBy={(p) => (appOfPin(p) === undefined ? 'Axiom' : 'Applications')}
+        groupBy={kindOfPin}
+        filterOptions={searchGrouped(kindOfPin)}
         onChange={(_, p) => p && onChange({ ...plan, pins: [...plan.pins, p] })}
         renderInput={(params) => <TextField {...params} label="Add a pin" />}
       />

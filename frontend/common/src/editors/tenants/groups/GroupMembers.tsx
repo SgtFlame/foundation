@@ -5,20 +5,21 @@ import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined'
 import { granteeRequest, type Person } from '../../../components/share/grants.ts'
 import { useQuery } from '../../../live/useQuery.ts'
 import { Groups, type Group, type GroupMember } from '../../../services/Groups.ts'
+import ListSearchBox from '../../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../../search/useListSearch.ts'
 
 const idOf = (m: GroupMember) => (m.agentId !== '0' ? `agent:${m.agentId}` : m.userId)
 
 // Who is in a group, each with their one role there
 function GroupMembers({ tenantId, group, people, onPerson, run }: { tenantId: string; group: Group; people: Person[]; onPerson: (p: Person) => void; run: (op: () => Promise<unknown>) => Promise<void> }) {
   const members = useQuery<{ members: GroupMember[] }>('groups.members', { tenant: tenantId, group: group.id }).data?.members
-  const [search, setSearch] = useState('')
   const [adding, setAdding] = useState<Person[]>([])
   const [picked, setPicked] = useState('')
   const as = group.roles.find((r) => r.id === picked) ?? group.roles.find((r) => /member/i.test(r.name)) ?? group.roles[0]
   const nameOf = (m: GroupMember) => people.find((p) => p.id === idOf(m))?.name ?? m.name ?? (m.agentId !== '0' ? `Agent ${m.agentId}` : `User ${m.userId}`)
   const set = (id: string, roleId?: string) => Groups.setMembers(tenantId, group.id, [{ ...granteeRequest(id), roleId }])
-  const words = search.trim().toLowerCase()
-  const shown = (members ?? []).filter((m) => !words || nameOf(m).toLowerCase().includes(words)).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
+  const sorted = [...(members ?? [])].sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
+  const { shown, needed, box } = useListSearch(sorted, (m) => ({ id: idOf(m), title: nameOf(m), text: group.roles.find((r) => r.id === m.roleId)?.name }))
   const others = people.filter((p) => !p.guest && !members?.some((m) => idOf(m) === p.id))
 
   return (
@@ -57,7 +58,7 @@ function GroupMembers({ tenantId, group, people, onPerson, run }: { tenantId: st
           Add
         </Button>
       </Stack>
-      {(members?.length ?? 0) > 8 && <TextField size="small" label="Search members" value={search} onChange={(e) => setSearch(e.target.value)} />}
+      {needed && <ListSearchBox {...box} label="Search members" />}
       <List dense disablePadding aria-label={`Members of ${group.name}`}>
         {shown.map((m) => {
           const name = nameOf(m)
@@ -95,9 +96,9 @@ function GroupMembers({ tenantId, group, people, onPerson, run }: { tenantId: st
           )
         })}
       </List>
-      {members && shown.length === 0 && (
+      {members?.length === 0 && (
         <Typography variant="body2" color="text.secondary">
-          {words ? 'Nobody matches.' : 'Nobody is in this group yet.'}
+          Nobody is in this group yet.
         </Typography>
       )}
     </Stack>

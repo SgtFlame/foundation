@@ -336,6 +336,7 @@ var Services = []services.Spec{
 		Ops: []services.OpSpec{
 			{Name: "Embed"},
 			{Name: "Describe"},
+			{Name: "Rank"},
 		},
 		Proxy: func(c *services.Client) any { return embedproxy.New(c) },
 		Serve: func(nc *nats.Conn, svc any, opts ...services.ServerOption) (*services.Server, error) {

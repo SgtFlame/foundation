@@ -42,3 +42,7 @@ func (p *Proxy) Embed(args embedservice.EmbedArgs) embedservice.EmbedResponse {
 func (p *Proxy) Describe(args embedservice.DescribeArgs) embedservice.DescribeResponse {
 	return services.Call[embedservice.DescribeResponse](p.C, Service, "Describe", args)
 }
+
+func (p *Proxy) Rank(args embedservice.RankArgs) embedservice.RankResponse {
+	return services.Call[embedservice.RankResponse](p.C, Service, "Rank", args)
+}

@@ -58,7 +58,7 @@ import {
   Typography,
 } from '@mui/material'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import MarkdownText from '../../../components/markdown/MarkdownText.tsx'
 import type { RendererProps } from '../../points.ts'
 import { ErrorBox } from '../../UiRenderer.tsx'
@@ -85,6 +85,8 @@ import { EmojiMenu } from '../../../emoji/EmojiMenu.tsx'
 import { useShortcodes } from '../../../emoji/useShortcodes.ts'
 import { SheetContext, useSheetClose } from '../../sheetContext.ts'
 import { useInPressedRow } from '../../rowContext.ts'
+import ListSearchBox from '../../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../../search/useListSearch.ts'
 
 // The least a finger can hit on a phone (forge 87a-2)
 const TOUCH = 44
@@ -608,12 +610,26 @@ interface ListItemDef {
   indent?: number
 }
 
+// How many items or rows a list or table has before it offers a search
+// (forge 89i), unless its search prop says always or never
+const SEARCHED = 10
+const offers = (p: P, needed: boolean) => p.props.search === true || (needed && p.props.search !== false)
+
 export function MuiList(p: P) {
   const items = (p.props.items as ListItemDef[]) ?? []
   const compact = useCompact()
-  return (
+  // An item is found by its section's title too, which stands under it while
+  // searching, since what is found is ordered by how well it matches
+  const section = new Map<string, string>()
+  let title = ''
+  for (const i of items) {
+    if (i.header) title = i.primary ?? i.id
+    else section.set(i.id, title)
+  }
+  const { shown, searching, needed, box } = useListSearch(items.filter((i) => !i.header), (i) => ({ id: i.id, title: i.primary ?? i.id, text: `${i.secondary ?? ''} ${section.get(i.id) ?? ''}` }), { min: SEARCHED })
+  const list = (
     <List dense={!!p.props.dense && !compact} disablePadding>
-      {items.map((i) =>
+      {(searching ? shown : items).map((i) =>
         i.header ? (
           <ListSubheader key={i.id} disableSticky sx={{ bgcolor: 'transparent', lineHeight: 2.5, mt: 1 }}>
             {i.primary ?? i.id}
@@ -625,7 +641,7 @@ export function MuiList(p: P) {
             // the selected item's id is the list's value for a guide's field until (170k-8)
             aria-current={p.props.selected === i.id ? 'true' : undefined}
             data-value={i.id}
-            sx={{ ...(i.indent ? { pl: 2 + 2 * Math.min(Math.max(i.indent, 0), 3) } : {}), ...(compact ? { minHeight: TOUCH + 4 } : {}) }}
+            sx={{ ...(i.indent && !searching ? { pl: 2 + 2 * Math.min(Math.max(i.indent, 0), 3) } : {}), ...(compact ? { minHeight: TOUCH + 4 } : {}) }}
             onClick={() => p.emit('select', { id: i.id })}
             onDoubleClick={() => p.emit('open', { id: i.id })}
           >
@@ -634,7 +650,7 @@ export function MuiList(p: P) {
                 <NamedIcon name={i.icon} />
               </ListItemIcon>
             )}
-            <ListItemText primary={i.primary ?? i.id} secondary={i.secondary} slotProps={{ primary: { noWrap: true, sx: { fontWeight: i.count ? 600 : undefined } } }} />
+            <ListItemText primary={i.primary ?? i.id} secondary={i.secondary || (searching && section.get(i.id)) || undefined} slotProps={{ primary: { noWrap: true, sx: { fontWeight: i.count ? 600 : undefined } } }} />
             {!!i.count && (
               <Typography variant="caption" sx={{ fontWeight: 600, ml: 1 }} data-count>
                 {i.count}
@@ -644,6 +660,13 @@ export function MuiList(p: P) {
         ),
       )}
     </List>
+  )
+  if (!offers(p, needed)) return list
+  return (
+    <Box>
+      <ListSearchBox {...box} sx={{ mb: 1 }} />
+      {list}
+    </Box>
   )
 }
 
@@ -798,26 +821,74 @@ function EditorCell({ column, field, row, rowKey, emit }: { column: Column; fiel
   )
 }
 
-export function MuiTable(p: P) {
-  // A phone draws the rows as cards (forge 87a-2)
-  if (useCompact()) return <TableCards {...p} />
-  return <TableGrid {...p} />
+// What a cell says, for the table's search
+function cellText(c: Column, row: Record<string, unknown>, names: Map<string, string>): string {
+  const v = at(row, c.field)
+  const options = c.options ?? c.recordField?.options?.map((o) => ({ value: o.id, label: o.name }))
+  const say = (x: unknown): string => {
+    if (x === null || x === undefined || typeof x === 'boolean') return ''
+    if (Array.isArray(x)) return x.map(say).join(' ')
+    if (typeof x === 'object') {
+      const o = x as Record<string, unknown>
+      return say(o._title ?? o.displayName ?? o.title ?? o.name)
+    }
+    return options?.find((o) => o.value === x)?.label ?? names.get(String(x)) ?? String(x)
+  }
+  const related = c.recordField && at(row, `_expanded.${c.recordField.id}`)
+  return say(related ?? v)
 }
+
+// The most rows a search asks the server for when it holds only the first
+const SEARCH_ROWS = 1000
+
+export function MuiTable(p: P) {
+  const compact = useCompact()
+  const columns = ((p.props.columns as Column[]) ?? []).filter((c) => c.type !== 'actions')
+  const rows = (p.props.rows as Record<string, unknown>[]) ?? []
+  const names = useUserNames()
+  const rowKey = str(p.props.rowKey) || 'id'
+  const keyed = rows.map((row, i) => ({ row, key: str(row[rowKey] ?? i) }))
+  const { shown, searching, needed, box } = useListSearch(keyed, ({ row, key }) => {
+    const [first, ...rest] = columns.map((c) => cellText(c, row, names))
+    return { id: key, title: first ?? '', text: rest.join(' ') }
+  }, { min: SEARCHED })
+  const total = (p.props.total as number) ?? rows.length
+  // A table holding the first of its rows asks for the rest while searching
+  const more = searching && rows.length < Math.min(total, SEARCH_ROWS) && p.handles('page')
+  const { emit } = p
+  const held = rows.length
+  useEffect(() => {
+    if (more) emit('page', { offset: held })
+    // once for each page that came
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [more, held])
+  // A phone draws the rows as cards (forge 87a-2)
+  const Rows = compact ? TableCards : TableGrid
+  const table = <Rows {...p} shown={shown} searching={searching} />
+  if (!offers(p, needed)) return table
+  return (
+    <Box sx={compact && p.props.height === undefined ? { height: '100%', display: 'flex', flexDirection: 'column', '& > :last-child': { flex: 1, minHeight: 240 } } : undefined}>
+      <ListSearchBox {...box} sx={{ mb: 1 }} note={searching && held < total ? `The first ${held} rows were searched` : undefined} />
+      {table}
+    </Box>
+  )
+}
+
+type TableProps = P & { shown: { row: Record<string, unknown>; key: string }[]; searching: boolean }
 
 // TableCards draws a table's rows as a list of cards: the first column as
 // the card's title, the others as label and value, actions at its foot.
-function TableCards(p: P) {
+function TableCards({ shown, searching, ...p }: TableProps) {
   const columns = (p.props.columns as Column[]) ?? []
   const rows = (p.props.rows as Record<string, unknown>[]) ?? []
-  const rowKey = str(p.props.rowKey) || 'id'
   const selection = (p.props.selection as string) ?? 'none'
   const selected = new Set(((p.props.selected as unknown[]) ?? []).map(String))
   const total = (p.props.total as number) ?? rows.length
   const scroller = useRef<HTMLDivElement>(null)
-  const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => 96, overscan: 6 })
+  const virtual = useVirtualizer({ count: shown.length, getScrollElement: () => scroller.current, estimateSize: () => 96, overscan: 6 })
   const items = virtual.getVirtualItems()
   const last = items[items.length - 1]
-  if (last && last.index >= rows.length - 1 && rows.length < total && p.handles('page')) {
+  if (!searching && last && last.index >= rows.length - 1 && rows.length < total && p.handles('page')) {
     queueMicrotask(() => p.emit('page', { offset: rows.length }))
   }
   const [head, ...rest] = columns.filter((c) => c.type !== 'actions')
@@ -834,8 +905,7 @@ function TableCards(p: P) {
     <Box ref={scroller} data-compact="table" sx={{ height: (p.props.height as number) ?? '100%', minHeight: 240, overflow: 'auto' }}>
       <Box sx={{ height: virtual.getTotalSize(), position: 'relative' }}>
         {items.map((v) => {
-          const row = rows[v.index]
-          const key = str(row[rowKey] ?? v.index)
+          const { row, key } = shown[v.index]
           return (
             <div key={key} data-index={v.index} ref={virtual.measureElement} style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${v.start}px)`, padding: '4px 0' }}>
               <Paper variant="outlined" onClick={() => tap(key)} sx={{ p: 1.5, minHeight: TOUCH, cursor: 'pointer', borderColor: selected.has(key) ? 'primary.main' : undefined }}>
@@ -868,20 +938,19 @@ function TableCards(p: P) {
   )
 }
 
-function TableGrid(p: P) {
+function TableGrid({ shown, searching, ...p }: TableProps) {
   const columns = (p.props.columns as Column[]) ?? []
   const rows = (p.props.rows as Record<string, unknown>[]) ?? []
-  const rowKey = str(p.props.rowKey) || 'id'
   const sort = p.props.sort as { field: string; direction: 'asc' | 'desc' } | undefined
   const selection = (p.props.selection as string) ?? 'none'
   const selected = new Set(((p.props.selected as unknown[]) ?? []).map(String))
   const height = (p.props.height as number) ?? 360
   const total = (p.props.total as number) ?? rows.length
   const scroller = useRef<HTMLDivElement>(null)
-  const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => 33, overscan: 10 })
+  const virtual = useVirtualizer({ count: shown.length, getScrollElement: () => scroller.current, estimateSize: () => 33, overscan: 10 })
   const items = virtual.getVirtualItems()
   const last = items[items.length - 1]
-  if (last && last.index >= rows.length - 1 && rows.length < total && p.handles('page')) {
+  if (!searching && last && last.index >= rows.length - 1 && rows.length < total && p.handles('page')) {
     queueMicrotask(() => p.emit('page', { offset: rows.length }))
   }
   const select = (key: string) => {
@@ -914,8 +983,7 @@ function TableGrid(p: P) {
         <TableBody>
           {pad > 0 && <TableRow style={{ height: pad }} />}
           {items.map((v) => {
-            const row = rows[v.index]
-            const key = str(row[rowKey] ?? v.index)
+            const { row, key } = shown[v.index]
             return (
               <TableRow key={key} hover selected={selected.has(key)} onClick={() => select(key)} onDoubleClick={() => p.emit('open', { key })} sx={{ cursor: selection !== 'none' ? 'pointer' : undefined }}>
                 {columns.map((c) => (

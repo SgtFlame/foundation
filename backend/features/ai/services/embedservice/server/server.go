@@ -15,6 +15,7 @@ func Ops(svc embedservice.Service) map[string]services.Handler {
 	return map[string]services.Handler{
 		"Embed":    services.Unary(svc.Embed),
 		"Describe": services.Unary(svc.Describe),
+		"Rank":     services.Unary(svc.Rank),
 	}
 }
 

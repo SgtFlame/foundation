@@ -13,6 +13,8 @@ type service struct {
 	// catalog's provider of the embedding model
 	config       config.Reader
 	providerName string
+	// vectors keeps the embeddings of the lists Rank has read
+	vectors vectorCache
 }
 
 // batch is the number of texts per provider call.

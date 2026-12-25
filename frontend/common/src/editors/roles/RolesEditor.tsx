@@ -4,7 +4,7 @@
 // the server's resource types: a row per type, grouped by feature, a column
 // per class of action, and a checkbox per action the type declares.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   Alert,
   Box,
@@ -40,6 +40,8 @@ import { Authz, type ActionClass, type Decision, type Grant, type ResourceType, 
 import { permissions, tenantOf, useCan } from '../../session/permissions.ts'
 import { useSession } from '../../session/session.ts'
 import ResourcePicker from './ResourcePicker.tsx'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 const classes: ActionClass[] = ['read', 'write', 'create', 'delete', 'execute', 'share', 'moderate', 'admin']
 
@@ -49,6 +51,14 @@ interface Draft {
   description: string
   permissions: Set<string>
   revision: number
+}
+
+const roleGroups = ['Application roles', 'Tenant roles', 'App roles', 'Custom roles'] as const
+
+function groupOf(r: Role): (typeof roleGroups)[number] {
+  if (r.app) return 'App roles'
+  if (!r.builtIn) return 'Custom roles'
+  return r.scope === 'app' ? 'Application roles' : 'Tenant roles'
 }
 
 const draftOf = (r: Role): Draft => ({ id: r.builtIn ? undefined : r.id, name: r.name, description: r.description ?? '', permissions: new Set(r.permissions), revision: r.revision ?? 0 })
@@ -68,8 +78,10 @@ function AppPermissions({ types, role }: { types: ResourceType[]; role: Role }) 
     const entity = scope.split('/').find((s) => s.startsWith('entity:'))?.slice('entity:'.length)
     return { key: p, entity: entity ?? scope, perm: p.slice(i + 1) }
   })
+  const { shown, needed, box } = useListSearch(rows, (r) => ({ id: r.key, title: title(r.perm), keywords: `${r.entity} ${r.key}` }))
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
+      {needed && <ListSearchBox {...box} label="Search permissions" sx={{ maxWidth: 420 }} />}
       <Table size="small" aria-label="Permissions">
         <TableHead>
           <TableRow>
@@ -79,7 +91,7 @@ function AppPermissions({ types, role }: { types: ResourceType[]; role: Role }) 
           </TableRow>
         </TableHead>
         <TableBody>
-          {rows.map((r) => (
+          {shown.map((r) => (
             <TableRow key={r.key}>
               <TableCell>{r.entity}</TableCell>
               <TableCell>
@@ -105,12 +117,11 @@ function AppPermissions({ types, role }: { types: ResourceType[]; role: Role }) 
 // The permission matrix. Read-only for built-in roles. A tenant role (every
 // custom role) holds only tenant permissions, so app actions are left out.
 function Matrix({ types, draft, scope, readOnly, onChange }: { types: ResourceType[]; draft: Draft; scope: Role['scope']; readOnly: boolean; onChange: (perms: Set<string>) => void }) {
-  const [filter, setFilter] = useState('')
   const all = draft.permissions.has('*')
-  const shown = types
+  const held = types
     .map((t) => ({ ...t, actions: t.actions.filter((a) => a.class !== 'self' && (scope === 'app' || a.on === 'tenant')) }))
     .filter((t) => t.actions.length > 0)
-    .filter((t) => !filter || `${t.title} ${t.id} ${t.actions.map((a) => `${a.title} ${t.id}.${a.name}`).join(' ')}`.toLowerCase().includes(filter.toLowerCase()))
+  const { shown, box } = useListSearch(held, (t) => ({ id: t.id, title: t.title, keywords: t.id, text: `${t.actions.map((a) => `${a.title} ${a.name}`).join(' ')} ${t.source}` }))
   const bySource = new Map<string, typeof shown>()
   for (const t of shown) bySource.set(t.source, [...(bySource.get(t.source) ?? []), t])
   const has = (p: string) => all || draft.permissions.has(p)
@@ -126,7 +137,7 @@ function Matrix({ types, draft, scope, readOnly, onChange }: { types: ResourceTy
 
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
-      <TextField size="small" placeholder="Filter by type or permission" value={filter} onChange={(e) => setFilter(e.target.value)} sx={{ maxWidth: 320 }} />
+      <ListSearchBox {...box} label="Search permissions" sx={{ maxWidth: 420 }} />
       {all && <Alert severity="info">This role holds every permission, including those of features added later.</Alert>}
       <Box sx={{ overflow: 'auto' }}>
         <Table size="small" stickyHeader aria-label="Permissions" sx={{ '& th, & td': { px: 0.5 }, '& th': { fontSize: 13 } }}>
@@ -208,6 +219,7 @@ function Grants({ role, people, fail }: { role: Role; people: Person[]; fail: (e
   }, [role.id, fail])
   useEffect(load, [load])
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? (id.startsWith('agent:') ? `Agent ${id.slice(6)}` : `User ${id}`)
+  const { shown, needed, box } = useListSearch(grants, (g) => ({ id: grantKey(g), title: name(granteeOf(g)), text: `${g.resource} ${g.group ?? ''}` }))
   const run = async (op: () => Promise<unknown>) => {
     try {
       await op()
@@ -220,8 +232,9 @@ function Grants({ role, people, fail }: { role: Role; people: Person[]; fail: (e
 
   return (
     <Stack spacing={1.5}>
+      {needed && <ListSearchBox {...box} label={`Search who holds ${role.name}`} sx={{ maxWidth: 420 }} />}
       <List dense disablePadding aria-label={`Holders of ${role.name}`}>
-        {grants.map((g) => (
+        {shown.map((g) => (
           <ListItemButton key={grantKey(g)} disableRipple sx={{ cursor: 'default' }}>
             {g.agentId && <SmartToyOutlined fontSize="small" sx={{ mr: 1 }} aria-label="Agent" />}
             <ListItemText
@@ -290,7 +303,7 @@ function AccessChecker({ types, people }: { types: ResourceType[]; people: Perso
   const [resource, setResource] = useState(tenant)
   const [decision, setDecision] = useState<Decision>()
   const [error, setError] = useState<string>()
-  const actions = types.flatMap((t) => t.actions.map((a) => `${t.id}.${a.name}`))
+  const actions = types.flatMap((t) => t.actions.map((a) => ({ id: `${t.id}.${a.name}`, title: a.title })))
 
   return (
     <Stack spacing={2} sx={{ p: 2, maxWidth: 720 }}>
@@ -309,8 +322,8 @@ function AccessChecker({ types, people }: { types: ResourceType[]; people: Perso
         </TextField>
         <TextField select size="small" label="Action" value={action} onChange={(e) => setAction(e.target.value)} sx={{ minWidth: 220 }}>
           {actions.map((a) => (
-            <MenuItem key={a} value={a}>
-              {a}
+            <MenuItem key={a.id} value={a.id} title={a.title}>
+              {a.id}
             </MenuItem>
           ))}
         </TextField>
@@ -385,15 +398,14 @@ function RolesEditor() {
 
   const role = roles.find((r) => r.id === selected)
   const readOnly = (!draft?.id && !!role?.builtIn) || !!role?.app
-  const grouped = useMemo(
-    () => [
-      { title: 'Application roles', list: roles.filter((r) => r.builtIn && r.scope === 'app') },
-      { title: 'Tenant roles', list: roles.filter((r) => r.builtIn && r.scope === 'tenant') },
-      { title: 'App roles', list: roles.filter((r) => r.app).sort((a, b) => a.app!.localeCompare(b.app!)) },
-      { title: 'Custom roles', list: roles.filter((r) => !r.builtIn && !r.app) },
-    ],
-    [roles],
-  )
+  const { shown, searching, needed, box } = useListSearch(roles, (r) => ({ id: r.id, title: r.name, keywords: r.app, text: `${r.description ?? ''} ${groupOf(r)}` }))
+  // What a search found is one list, the best first, not under the groups
+  const grouped = searching
+    ? [{ title: '', list: shown }]
+    : roleGroups.map((title) => {
+        const list = roles.filter((r) => groupOf(r) === title)
+        return { title, list: title === 'App roles' ? list.sort((a, b) => a.app!.localeCompare(b.app!)) : list }
+      })
   const tenantPermissions = (perms: Iterable<string>) => {
     const allowed = new Set(types.flatMap((t) => t.actions.filter((a) => a.on === 'tenant' && a.class !== 'self').map((a) => `${t.id}.${a.name}`)))
     const list = [...perms].includes('*') ? [...allowed] : [...perms].filter((p) => allowed.has(p))
@@ -453,14 +465,17 @@ function RolesEditor() {
                 <ContentCopyIcon />
               </ToolbarAction>
             </Stack>
+            {needed && <ListSearchBox {...box} label="Search roles" sx={{ p: 1 }} />}
             <List dense sx={{ overflow: 'auto', flex: 1 }} aria-label="Roles">
               {grouped.map((g) =>
                 g.list.length === 0
                   ? null
                   : [
-                      <ListSubheader key={g.title} sx={{ lineHeight: '32px' }}>
-                        {g.title}
-                      </ListSubheader>,
+                      g.title && (
+                        <ListSubheader key={g.title} sx={{ lineHeight: '32px' }}>
+                          {g.title}
+                        </ListSubheader>
+                      ),
                       ...g.list.map((r) => (
                         <ListItemButton
                           key={r.id}

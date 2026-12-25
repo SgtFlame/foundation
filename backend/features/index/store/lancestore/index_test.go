@@ -44,6 +44,10 @@ func (topicEmbedder) Describe(embedservice.DescribeArgs) embedservice.DescribeRe
 	return embedservice.DescribeResponse{Common: features.ServiceResponse{Code: http.StatusOK}, Model: "topics", Dimensions: len(topics), MaxBatch: 100}
 }
 
+func (topicEmbedder) Rank(embedservice.RankArgs) embedservice.RankResponse {
+	return embedservice.RankResponse{Common: features.OK()}
+}
+
 // TestIndexOnLanceDB runs the index service end to end on a real store.
 func TestIndexOnLanceDB(t *testing.T) {
 	ctx := context.Background()
