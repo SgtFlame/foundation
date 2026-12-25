@@ -46,9 +46,10 @@ func (h *GroupHandler) Save(c *gin.Context) {
 	if !ok {
 		return
 	}
-	a := groupservice.SaveArgs{ServiceArgs: args, TenantID: req.TenantID, GroupID: req.GroupID, Name: req.Name, Description: req.Description, Join: req.Join, Revision: req.Revision}
+	a := groupservice.SaveArgs{ServiceArgs: args, TenantID: req.TenantID, GroupID: req.GroupID, Name: req.Name, Description: req.Description, Join: req.Join, Revision: req.Revision,
+		Clone: req.Clone, ClonePeople: req.ClonePeople}
 	for _, r := range req.Roles {
-		a.Roles = append(a.Roles, groupservice.Role{ID: r.ID, Name: r.Name})
+		a.Roles = append(a.Roles, groupservice.Role{ID: r.ID, Name: r.Name, From: r.From})
 	}
 	resp := h.service.Save(a)
 	c.JSON(int(resp.Common.Code), groupdto.SaveResponse{Status: rest.StatusFrom(resp.Common), Group: groupdto.GroupFrom(resp.Group)})

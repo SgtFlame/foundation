@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"net/http"
@@ -16,6 +17,12 @@ import (
 // offered tells whether a group of the tenant may be given role.
 func (s *service) offered(r authz.Role, tenant uint64) bool {
 	return s.pol().GroupMay(r, tenant) && !r.ByApp
+}
+
+// gave is the audit of what a group's role gives in an app, or with app
+// empty in the tenant.
+func gave(role, gives, app string) authz.AccessAudit {
+	return authz.AccessAudit{Action: "access", Reason: fmt.Sprintf("%s gives %s in %s", role, gives, cmp.Or(app, "the tenant"))}
 }
 
 func (s *service) SetAccess(args groupservice.SetAccessArgs) groupservice.SetAccessResponse {
@@ -71,11 +78,7 @@ func (s *service) SetAccess(args groupservice.SetAccessArgs) groupservice.SetAcc
 					return err
 				}
 			}
-			on := c.App
-			if on == "" {
-				on = "the tenant"
-			}
-			audits = append(audits, authz.AccessAudit{Action: "access", Reason: fmt.Sprintf("%s gives %s in %s", roles[at].Name, name, on)})
+			audits = append(audits, gave(roles[at].Name, name, c.App))
 		}
 		return s.may(args.ServiceArgs, tx, args.TenantID, touched)
 	})

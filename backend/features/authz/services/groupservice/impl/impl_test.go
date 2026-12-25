@@ -262,6 +262,73 @@ func TestGroupsSaveAndJoin(t *testing.T) {
 	}
 }
 
+// A new group may be a copy of another: its roles, what they give and, if
+// asked, its people, refused whole when that would escalate; the two are
+// apart afterwards.
+func TestGroupsClone(t *testing.T) {
+	f := setup(t)
+	finance, r := f.group("Finance")
+	f.ok(f.gives(1, finance.ID,
+		groupservice.Access{RoleID: r["Manager"], App: "billing", AppRole: "manager"},
+		groupservice.Access{RoleID: r["Reader"], App: "billing", AppRole: "viewer"},
+		groupservice.Access{RoleID: r["Member"], App: "mail", AppRole: "user"}))
+	f.ok(f.put(1, finance.ID, 11, r["Manager"]))
+	f.ok(f.put(1, finance.ID, 12, r["Reader"]))
+	if err := f.pol.RemoveAppRoles(f.Context(), tenant, "mail"); err != nil {
+		t.Fatal(err)
+	}
+	save := func(by uint64, a groupservice.SaveArgs) groupservice.SaveResponse {
+		a.ServiceArgs, a.TenantID = as(by), tenant
+		return f.svc.Save(a)
+	}
+	people := func(g uint64) []groupservice.Member {
+		return f.svc.Members(groupservice.MembersArgs{ServiceArgs: as(1), TenantID: tenant, GroupID: g}).Members
+	}
+
+	// all of it, without its people; the app that is not installed too
+	c := save(1, groupservice.SaveArgs{Name: "Accounts", Clone: finance.ID})
+	f.ok(c.Common)
+	if len(c.Group.Roles) != 3 || len(c.Group.Access) != 3 || c.Group.JoinRoleID != 0 || len(people(c.Group.ID)) != 0 {
+		t.Fatalf("the copy: %+v", c.Group)
+	}
+	for _, x := range c.Group.Roles {
+		if x.ID == r[x.Name] || x.ID == 0 {
+			t.Errorf("%s is the source's own role", x.Name)
+		}
+	}
+	f.ok(f.put(1, c.Group.ID, 20, c.Group.Roles[0].ID))
+	if !f.may(20, "update", "billing/entity:bill") {
+		t.Error("the copy's Manager does not give what Finance's gives")
+	}
+
+	// some of its roles, one under another name, with the people who hold them
+	c = save(1, groupservice.SaveArgs{Name: "Payables", Clone: finance.ID, ClonePeople: true, Roles: []groupservice.Role{{Name: "Auditor", From: r["Reader"]}, {Name: "Temp"}}})
+	f.ok(c.Common)
+	if m := people(c.Group.ID); len(m) != 1 || m[0].UserID != 12 || m[0].RoleID != c.Group.Roles[0].ID || len(c.Group.Access) != 1 {
+		t.Errorf("Payables: %+v %+v", c.Group, m)
+	}
+
+	// changing the copy leaves the source alone
+	f.ok(f.gives(1, c.Group.ID, groupservice.Access{RoleID: c.Group.Roles[0].ID, App: "billing"}))
+	if !f.may(12, "read", "billing/entity:bill") || len(people(finance.ID)) != 2 {
+		t.Error("changing the copy changed Finance")
+	}
+
+	other, or := f.group("Owners")
+	f.ok(f.gives(1, other.ID, groupservice.Access{RoleID: or["Manager"], TenantRoleID: authz.RoleOwner}))
+	f.refused(save(2, groupservice.SaveArgs{Name: "Mine", Clone: other.ID}).Common, "access_denied") // an Administrator is no Owner
+	f.ok(save(2, groupservice.SaveArgs{Name: "Mine", Clone: other.ID, Roles: []groupservice.Role{{Name: "Member", From: or["Member"]}}}).Common)
+	before := len(f.svc.List(groupservice.ListArgs{ServiceArgs: as(1), TenantID: tenant}).Groups)
+	f.refused(save(1, groupservice.SaveArgs{Name: "X", Clone: 999}).Common, "group_not_found")
+	f.refused(save(1, groupservice.SaveArgs{Name: "X", Clone: finance.ID, Roles: []groupservice.Role{{Name: "A", From: or["Manager"]}}}).Common, "group_role_not_found")
+	f.refused(save(1, groupservice.SaveArgs{Name: "X", Clone: finance.ID, Roles: []groupservice.Role{{Name: "A", From: r["Reader"]}, {Name: "B", From: r["Reader"]}}}).Common, "group_role_not_found")
+	f.refused(save(1, groupservice.SaveArgs{Name: "X", Roles: []groupservice.Role{{Name: "A", From: r["Reader"]}}}).Common, "invalid_group")
+	f.refused(save(1, groupservice.SaveArgs{GroupID: other.ID, Revision: other.Revision, Name: "Owners", Clone: finance.ID}).Common, "invalid_group")
+	if n := len(f.svc.List(groupservice.ListArgs{ServiceArgs: as(1), TenantID: tenant}).Groups); n != before {
+		t.Errorf("a refused copy left %d groups, not %d", n, before)
+	}
+}
+
 // Who holds a tenant's roles counts those who hold one through a group,
 // and names the group; a direct grant and a record's grants do not.
 func TestHoldersThroughGroups(t *testing.T) {

@@ -15,7 +15,9 @@ type Service interface {
 	// Save makes a group (GroupID 0) or changes one: its name,
 	// description, roles and who joins it by themselves; 409 when the
 	// revision is stale, group_exists when another has the name, and
-	// group_role_in_use when a role someone holds is left out.
+	// group_role_in_use when a role someone holds is left out. A new group
+	// may be a copy of another (Clone), refused whole when the caller may
+	// not give a role the copy would.
 	Save(args SaveArgs) SaveResponse
 	// Delete deletes a group with what it gave.
 	Delete(args DeleteArgs) DeleteResponse
@@ -40,6 +42,9 @@ type Role struct {
 	ID     uint64
 	Name   string
 	People int // how many people and agents hold it
+	// From is, in a save that clones a group, the role of that group this
+	// one is a copy of; 0 for none.
+	From uint64
 }
 
 // Access is what a group role gives: an app's role, or with App empty a
@@ -82,6 +87,11 @@ type ListResponse struct {
 // SaveArgs: Roles is the whole list in order, ID 0 for a new one, and
 // empty for a new group with Manager, Member and Reader. Join names the
 // role every new member of the tenant is given, or is empty.
+//
+// Clone, for a new group, is a group of the same tenant to copy: each role
+// gives what the role it is From gives, and with ClonePeople whoever holds
+// that role holds this one. Empty Roles are then all of that group's. Who
+// joins by themselves is not copied: Join says it.
 type SaveArgs struct {
 	features.ServiceArgs
 	TenantID    uint64
@@ -91,6 +101,8 @@ type SaveArgs struct {
 	Roles       []Role
 	Join        string
 	Revision    int
+	Clone       uint64
+	ClonePeople bool
 }
 
 type SaveResponse struct {
