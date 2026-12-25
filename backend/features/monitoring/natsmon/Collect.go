@@ -152,6 +152,7 @@ func (m *monitor) read(ctx context.Context, b *metrics.Batch) error {
 	if err != nil {
 		return err
 	}
+	r.name()
 	at := time.Now().UTC()
 	servers, streams := m.state.take(ctx, r, at)
 	m.state.figures(b, r, servers, streams)

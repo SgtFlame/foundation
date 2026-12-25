@@ -134,6 +134,11 @@ func heard(m string) string { return "last_over_time(" + m + "[1m])" }
 
 func fixed(text string) func(float64) string { return func(float64) string { return text } }
 
+// natsUp is how long each NATS server has run. Figures from before forge
+// 099-046 may name a server by its id, another at each start: those are of
+// no server that could still be heard from.
+const natsUp = `axiom_nats_server_uptime_seconds{server!~"N[A-Z2-7]{55}"}`
+
 const requestTimes = `histogram_quantile(0.95, sum(increase(axiom_request_seconds_bucket[5m])) by (vmrange))`
 
 // services are looked for, and those never heard from are left out: a
@@ -178,7 +183,7 @@ var services = []service{
 	},
 	{
 		id: "nats", title: "NATS", icon: "hub", group: "bus", page: "/nats",
-		beat: `max(` + heard(`axiom_nats_server_uptime_seconds`) + `) by (server)`, up: `min(` + heard(`axiom_up{unit=~"nats-server|axiom-nats.*"}`) + `) by (machine, unit)`,
+		beat: `max(` + heard(natsUp) + `) by (server)`, up: `min(` + heard(`axiom_up{unit=~"nats-server|axiom-nats.*"}`) + `) by (machine, unit)`,
 		rules: []rule{
 			{Slow, `sum(` + heard(`axiom_nats_server_stored_bytes{type="disk"}`) + `) / sum(` + heard(`axiom_nats_server_stored_bytes{type="disk_limit"}`) + ` > 0)`, ruled("disk"),
 				func(v float64) string { return Say(v, Share) + " of what it may store is used" }},

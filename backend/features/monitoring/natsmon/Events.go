@@ -65,7 +65,7 @@ func listen(ctx context.Context, system, services *nats.Conn) {
 	on(system, "$SYS.SERVER.*.CLIENT.AUTH.ERR", func(m *nats.Msg) {
 		e, name := client(m)
 		if ok, held := n.again("auth/" + e.Client.Host + "/" + name); ok {
-			log.With("server", e.Server.Name).With("client", name).With("address", e.Client.Host).With("more", held).
+			log.With("server", named(e.Server.Name)).With("client", name).With("address", e.Client.Host).With("more", held).
 				Warn(ctx, "NATS refused the sign-in of a client %s: %s", name, e.Reason)
 		}
 	})
@@ -75,13 +75,14 @@ func listen(ctx context.Context, system, services *nats.Conn) {
 			return
 		}
 		if ok, held := n.again("slow/" + e.Client.Account + "/" + name); ok {
-			log.With("server", e.Server.Name).With("client", name).With("account", e.Client.NameTag).With("more", held).
+			log.With("server", named(e.Server.Name)).With("client", name).With("account", e.Client.NameTag).With("more", held).
 				Warn(ctx, "NATS cut the connection of %s, which did not keep up: %s", name, e.Reason)
 		}
 	})
 	on(system, "$SYS.SERVER.*.SHUTDOWN", func(m *nats.Msg) {
 		e, _ := client(m)
-		log.With("server", e.Server.Name).Warn(ctx, "the NATS server %s stopped", e.Server.Name)
+		name := named(e.Server.Name)
+		log.With("server", name).Warn(ctx, "the NATS server %s stopped", name)
 	})
 	for subject, what := range map[string]string{
 		"$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.>": "gave up a message after its last try",
