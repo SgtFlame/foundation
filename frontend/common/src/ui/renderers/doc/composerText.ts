@@ -9,6 +9,17 @@ export interface Mentionable {
   kind?: string // user, agent
 }
 
+const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+
+// mentionables reads the mentions prop
+export function mentionables(v: unknown): Mentionable[] {
+  if (!Array.isArray(v)) return []
+  return v
+    .map((x) => x as Record<string, unknown>)
+    .filter((x) => x && (typeof x.id === 'string' || typeof x.id === 'number') && typeof x.name === 'string')
+    .map((x) => ({ id: String(x.id), name: String(x.name).replace(/\s+/g, ''), label: text(x.label), kind: text(x.kind) }))
+}
+
 // Token is the word the caret ends, @ana, with where it starts.
 export interface Token {
   query: string

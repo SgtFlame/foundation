@@ -289,3 +289,7 @@ A run may start work in the background and collect it later, so one graph does s
 ## Changed in forge 68w-1: Plain text
 
 ***Plain text*** (`text.plain`, `text.Plain` in `features/text/Plain.go`, category *Text*, pure, allowed in every kind) turns Markdown into one line of text: `{markdown, max?}` → `text`. It keeps a link's label, an image's alt text and code itself, and drops the marks (emphasis, headings, quotes, lists and checkboxes, tables' rules, code fences), addresses and `[n]` citations. **It strips first and cuts after**: over `max` characters (a pin or the config field; 0 for no cut) it ends in `…`, never leaving half a mark and never parting an accent or a joined emoji from its base. Use it wherever something a person or model wrote becomes a notification, a push or a subject line, never a cut in an expression. Tests: `TestPlain`.
+
+## Changed in forge 68z-1: plainMarkdown
+
+Expressions (graphs, workflows' parameters and prefabs' `=` expressions) have `plainMarkdown(md, max?)` (`features/text/textexpr`): the words of a Markdown text on one line, cut to `max` characters after its signs are gone, for a title, a tab or an excerpt. It does what the *Plain text* node does.

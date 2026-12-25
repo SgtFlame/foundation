@@ -19,6 +19,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/cognition"
 	"github.com/SgtFlame/foundation/backend/features/decimal"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/text/textexpr"
 	"github.com/expr-lang/expr"
 	"github.com/expr-lang/expr/ast"
 	"github.com/expr-lang/expr/builtin"
@@ -95,7 +96,7 @@ func compile(src string) (*vm.Program, error) {
 	if err != nil {
 		return nil, err
 	}
-	opts := append([]expr.Option{expr.AllowUndefinedVariables()}, decimal.Functions...)
+	opts := append(append([]expr.Option{expr.AllowUndefinedVariables()}, decimal.Functions...), textexpr.Functions...)
 	for _, id := range ids {
 		if builtins[id] {
 			opts = append(opts, expr.DisableBuiltin(id)) // the input shadows it

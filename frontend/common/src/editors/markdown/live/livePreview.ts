@@ -13,6 +13,7 @@ import {
   WidgetType,
 } from '@codemirror/view'
 import type { SyntaxNodeRef } from '@lezer/common'
+import { openOutside } from '../../../components/markdown/links.ts'
 
 const hidden = Decoration.replace({})
 
@@ -289,11 +290,13 @@ export function livePreview({ revealSelection = true, onLink }: { revealSelectio
     {
       decorations: (plugin) => plugin.decorations,
       eventHandlers: {
-        // Ctrl/Cmd-click follows a rendered link; onLink may take a plain one
+        // Ctrl/Cmd-click follows a rendered link, and a plain click where
+        // nothing is edited; onLink may take a plain one. Only an address
+        // that is safe to open is (forge 68z-1)
         mousedown(event, view) {
           const link = (event.target as HTMLElement).closest('.cm-lp-link')
           const modified = event.ctrlKey || event.metaKey
-          if (!link || (!modified && !onLink)) return false
+          if (!link || (!modified && !onLink && revealSelection)) return false
           let node = syntaxTree(view.state).resolveInner(view.posAtDOM(link), 1)
           while (node.name !== 'Link' && node.parent) node = node.parent
           const url = node.getChild('URL')
@@ -303,8 +306,8 @@ export function livePreview({ revealSelection = true, onLink }: { revealSelectio
             event.preventDefault()
             return true
           }
-          if (!modified) return false
-          window.open(href, '_blank', 'noopener')
+          if (!modified && revealSelection) return false
+          openOutside(href)
           return true
         },
       },
