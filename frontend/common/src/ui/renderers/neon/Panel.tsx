@@ -34,7 +34,7 @@ export default function Panel(p: RendererProps) {
       onClick={opens ? open : undefined}
       onKeyDown={opens ? (e: KeyboardEvent) => e.key === 'Enter' && e.target === e.currentTarget && open() : undefined}
       sx={{
-        position: 'relative', minWidth: 0, boxSizing: 'border-box', pt: title ? 2.25 : 1.75, pb: 1.75, px: 2, height: typeof p.props.height === 'number' ? p.props.height : '100%',
+        position: 'relative', minWidth: 0, overflowWrap: 'break-word', boxSizing: 'border-box', pt: title ? 2.25 : 1.75, pb: 1.75, px: 2, height: typeof p.props.height === 'number' ? p.props.height : '100%',
         display: 'flex', flexDirection: 'column', cursor: opens ? 'pointer' : undefined, outline: 'none', ['--line' as string]: alpha(color, look.glow ? 0.55 : 0.5),
         ...(opens && { '&:hover, &:focus-visible': { ['--line' as string]: color } }), ...(p.props.sx as object),
       }}>

@@ -3,10 +3,14 @@ package natsmon
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nkeys"
 )
 
 // Reading is what the servers say at one moment.
@@ -26,6 +30,42 @@ type ServerReading struct {
 type StreamReading struct {
 	Account string
 	server.StreamDetail
+}
+
+// unnamed is what a server is called whose configuration gives it no name.
+const unnamed = "nats"
+
+// named is what a server is called. One without a name calls itself by its
+// id, which is another at each start, so its figures would seem to be those
+// of a new server while the old one went silent (forge 099-046).
+func named(name string) string {
+	if name == "" || nkeys.IsValidPublicServerKey(name) {
+		return unnamed
+	}
+	return name
+}
+
+// name gives every server a name that lasts, no two the same: several
+// without one are nats, nats-2 and so on.
+func (r *Reading) name() {
+	slices.SortStableFunc(r.Servers, func(a, b ServerReading) int { return strings.Compare(a.Name, b.Name) })
+	taken := map[string]bool{}
+	for _, s := range r.Servers {
+		if named(s.Name) == s.Name {
+			taken[s.Name] = true
+		}
+	}
+	for i := range r.Servers {
+		s := &r.Servers[i]
+		if named(s.Name) == s.Name {
+			continue
+		}
+		name := unnamed
+		for n := 2; taken[name]; n++ {
+			name = fmt.Sprintf("%s-%d", unnamed, n)
+		}
+		s.Name, taken[name] = name, true
+	}
 }
 
 // Source reads the servers.

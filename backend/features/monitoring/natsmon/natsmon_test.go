@@ -27,6 +27,7 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/nats-io/nkeys"
 )
 
 func init() { ctl.LeaseTTL = 3 * time.Second }
@@ -351,6 +352,64 @@ func TestStreamByStream(t *testing.T) {
 
 // TestNotTheSystemAccount: any other user is refused, not taken for a
 // server without streams.
+// A server without a name reports its id, another at each start: its
+// figures keep one name all the same (forge 099-046).
+func TestServersKeepTheirNames(t *testing.T) {
+	names := func(all ...string) string {
+		r := &Reading{}
+		for _, n := range all {
+			r.Servers = append(r.Servers, ServerReading{Name: n})
+		}
+		r.name()
+		out := []string{}
+		for _, s := range r.Servers {
+			out = append(out, s.Name)
+		}
+		return strings.Join(out, " ")
+	}
+	id := func() string {
+		kp, err := nkeys.CreateServer()
+		if err != nil {
+			t.Fatal(err)
+		}
+		key, _ := kp.PublicKey()
+		return key
+	}
+	for _, c := range [][2]string{
+		{names(id()), "nats"},
+		{names(id()), "nats"},
+		{names("n1-nats"), "n1-nats"},
+		{names(id(), id()), "nats nats-2"},
+		{names("nats", id()), "nats-2 nats"},
+	} {
+		if c[0] != c[1] {
+			t.Errorf("servers are called %q, want %q", c[0], c[1])
+		}
+	}
+
+	// What a real server says of itself, before and after a restart
+	for range 2 {
+		s, err := server.NewServer(&server.Options{Host: "127.0.0.1", Port: -1, NoLog: true, NoSigs: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Start()
+		if !s.ReadyForConnections(10 * time.Second) {
+			t.Fatal("NATS did not start")
+		}
+		r, err := Embedded{s}.Read(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		was := r.Servers[0].Name
+		r.name()
+		if was != s.ID() || r.Servers[0].Name != "nats" {
+			t.Errorf("the server %s said it is %q and is called %q", s.ID(), was, r.Servers[0].Name)
+		}
+		s.Shutdown()
+	}
+}
+
 func TestNotTheSystemAccount(t *testing.T) {
 	s := natsauth.StartTestSecure(t)
 	nc := must(t, func() *nats.Conn { c, _ := s.Conn(natsauth.App, "somebody", natsauth.Everything); return c }(), nil)

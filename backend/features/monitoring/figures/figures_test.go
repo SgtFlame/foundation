@@ -191,7 +191,7 @@ func healthy(expr string, from, to, step int64) []Series {
 	switch {
 	case strings.HasPrefix(expr, `max(last_over_time(axiom_process_start_seconds[1m]))`):
 		return []Series{line(from, to, step, map[string]string{"instance": "serve-1"}, always(1.7e9)), line(from, to, step, map[string]string{"instance": "serve-2"}, always(1.7e9))}
-	case strings.HasPrefix(expr, `max(last_over_time(axiom_nats_server_uptime_seconds[1m]))`):
+	case strings.HasPrefix(expr, `max(last_over_time(axiom_nats_server_uptime_seconds`):
 		return []Series{line(from, to, step, map[string]string{"server": "nats-1"}, always(1000))}
 	case expr == `sum(rate(axiom_nats_server_messages_total[1m]))`:
 		return []Series{line(from, to, step, nil, always(1234.5))}
@@ -302,6 +302,15 @@ func TestRealStore(t *testing.T) {
 	now := time.Now().Truncate(Tick)
 	demo := &figurestest.Demo{Now: now}
 	must.NoError(t, demo.Fill(base))
+	// A NATS server without a name that restarted ten minutes ago, as it was
+	// kept before forge 099-046: by its id
+	var old strings.Builder
+	for at := now.Add(-40 * time.Minute); at.Before(now.Add(-10 * time.Minute)); at = at.Add(Tick) {
+		fmt.Fprintf(&old, "axiom_nats_server_uptime_seconds{server=\"ND2TALUXLV5XFMMQTG6SQPQ7DQR2PXGQH5QTUWEI6HADI6VZQLNC2RZA\"} 1000 %d\n", at.UnixMilli())
+	}
+	sent, err := http.Post(base+"/api/v1/import/prometheus", "text/plain", strings.NewReader(old.String()))
+	must.NoError(t, err)
+	must.Equal(t, http.StatusNoContent, sent.StatusCode)
 	_, _ = http.Post(base+"/internal/force_flush", "", nil)
 
 	d := Deps{Store: NewStore(logging.Target{URL: base}), Names: func(context.Context) Names {
