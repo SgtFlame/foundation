@@ -72,6 +72,12 @@ func (f *fakeServe) handler(t *testing.T) http.Handler {
 				case "connection.create":
 					target = "c1"
 					f.connections = append(f.connections, map[string]any{"id": target, "name": args["name"], "type": args["type"], "owner": args["owner"], "settings": args["settings"]})
+				case "connection.enable":
+					for _, c := range f.connections {
+						if c["id"] == target {
+							c["status"] = "ok"
+						}
+					}
 				case "connection.update":
 					for _, c := range f.connections {
 						if c["id"] == target {
@@ -152,6 +158,20 @@ func TestConnect(t *testing.T) {
 	}
 	if _, ok := last["args"].(map[string]any)["secrets"]; ok {
 		t.Fatal("no secrets were given, none should be sent")
+	}
+
+	// One that failed to sign in is tried again though nothing changed, once.
+	f.mu.Lock()
+	f.connections[0]["status"] = "error"
+	f.mu.Unlock()
+	if r := run(ConnectArgs{Type: "infra.azure", Name: "Azure", Settings: changed}); !r.Updated {
+		t.Fatalf("a failed connection: %+v", r)
+	}
+	if last := f.commands[len(f.commands)-1]; last["command"] != "connection.enable" || last["target"] != "c1" {
+		t.Fatalf("a failed connection sent %v", last)
+	}
+	if r := run(ConnectArgs{Type: "infra.azure", Name: "Azure", Settings: changed}); r.Updated {
+		t.Fatalf("a working connection: %+v", r)
 	}
 
 	// Lookups.

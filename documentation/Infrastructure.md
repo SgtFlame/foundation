@@ -93,7 +93,7 @@ The first deployment ([forge plan 23d](https://github.com/SgtFlame/forge/blob/ma
 
 **Changed in forge 23e (2026-12-19):** the deploy scripts (the Azure bootstrap, the host seed and what runs on the VM) and their check, `deploycheck`, moved from Foundation's `backend/scripts/deploy` and `features/infra/deploycheck` to forge. Foundation keeps the pieces they call: `cli infra connect`, `cli infra deploy`, the `infra.azure` settings below, and Vault's operator scripts (`backend/scripts/secrets`).
 
-`cli infra connect` (`infracli.ConnectCommand`, Forge's `forge infra-connect`) signs in to a running serve and switches to the root tenant. It then makes the tenant-owned connection of `--type` (default `infra.azure`) named `--name`, or updates it (`infra.Connect`): only changed settings, and secrets only when given. Stdin holds the password on its first line, then optionally `{"settings": {...}, "secrets": {...}}`. With `--exists` it only prints the connection's id. `infra.FindConnection` is the lookup.
+`cli infra connect` (`infracli.ConnectCommand`, Forge's `forge infra-connect`) signs in to a running serve and switches to the root tenant. It then makes the tenant-owned connection of `--type` (default `infra.azure`) named `--name`, or updates it (`infra.Connect`): only changed settings, and secrets only when given; one that failed to sign in is enabled again even when nothing differs (forge 099-048). Stdin holds the password on its first line, then optionally `{"settings": {...}, "secrets": {...}}`. With `--exists` it only prints the connection's id. `infra.FindConnection` is the lookup.
 
 Since 23d-4 the operator also gets *Key Vault Secrets Officer* on the Key Vault, which keeps Vault's recovery keys.
 
