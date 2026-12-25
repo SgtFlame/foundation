@@ -266,7 +266,7 @@ function buildDecorations(view: EditorView, revealSelection: boolean): Decoratio
 // chat replies
 // onLink, when given, hears a plain click on a rendered link first; true
 // means it followed it (the chat's workbench: links, forge 06g)
-export function livePreview({ revealSelection = true, onLink }: { revealSelection?: boolean; onLink?: (url: string) => boolean } = {}) {
+export function livePreview({ revealSelection = true, onLink }: { revealSelection?: boolean; onLink?: (url: string, modified: boolean) => boolean } = {}) {
   return ViewPlugin.fromClass(
     class {
       decorations: DecorationSet
@@ -299,7 +299,7 @@ export function livePreview({ revealSelection = true, onLink }: { revealSelectio
           const url = node.getChild('URL')
           if (!url) return false
           const href = view.state.sliceDoc(url.from, url.to)
-          if (onLink?.(href)) {
+          if (onLink?.(href, modified)) {
             event.preventDefault()
             return true
           }

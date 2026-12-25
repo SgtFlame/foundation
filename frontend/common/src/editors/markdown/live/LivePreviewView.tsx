@@ -15,13 +15,20 @@ import { livePreview } from './livePreview.ts'
 import { obsidianTheme } from './obsidianTheme.ts'
 import { Tag, WikiLink } from './obsidianSyntax.ts'
 
-// Obsidian-style Live Preview in CodeMirror 6, bound to the session's shared text
-function LivePreviewView({ session }: { session: CollabSession }) {
+// Obsidian-style Live Preview in CodeMirror 6, bound to the session's shared
+// text. onLink hears a followed link first (a plain click where the file is
+// read only, else Ctrl/Cmd-click), and returns true when it opened it.
+function LivePreviewView({ session, onLink }: { session: CollabSession; onLink?: (href: string) => boolean }) {
   const theme = useTheme()
   const state = useCollabState(session)
   const parent = useRef<HTMLDivElement>(null)
   const [compartments] = useState(() => ({ theme: new Compartment(), readOnly: new Compartment() }))
   const [view, setView] = useState<EditorView>()
+  const closed = state.status === 'closed' || state.readOnly
+  const links = useRef({ onLink, closed })
+  useEffect(() => {
+    links.current = { onLink, closed }
+  })
 
   useEffect(() => {
     if (!parent.current) return
@@ -34,7 +41,15 @@ function LivePreviewView({ session }: { session: CollabSession }) {
           keymap.of([...yUndoManagerKeymap, ...defaultKeymap, indentWithTab]),
           markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [WikiLink, Tag] }),
           yCollab(session.ytext, session.awareness, { undoManager: new Y.UndoManager(session.ytext) }),
-          livePreview(),
+          livePreview({
+            onLink: (href, modified) => {
+              if (!modified && !links.current.closed) return false
+              if (links.current.onLink?.(href)) return true
+              if (modified) return false // livePreview opens it
+              window.open(href, '_blank', 'noopener')
+              return true
+            },
+          }),
           EditorView.lineWrapping,
           EditorView.updateListener.of((u) => {
             if (!u.selectionSet && !u.docChanged) return
@@ -70,7 +85,6 @@ function LivePreviewView({ session }: { session: CollabSession }) {
     view.focus()
   }, [view, state.loaded, revealWaiting, session])
 
-  const closed = state.status === 'closed' || state.readOnly
   useEffect(() => {
     view?.dispatch({
       effects: compartments.readOnly.reconfigure(closed ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []),
