@@ -1,9 +1,9 @@
 # Shared documentation files are generated from fragments (documentation/Fragments.md).
-# On main: regenerate them after every merge. On a pull request: refuse hand edits.
+# On main and the release branches: regenerate them after every merge. On a pull request: refuse hand edits.
 name: docs-index
 on:
   push:
-    branches: [main]
+    branches: [main, "release/axiom-*"]
   pull_request:
 permissions:
   contents: write
@@ -26,7 +26,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Regenerate documentation indexes from fragments"
           for i in 1 2 3 4; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:refs/heads/$GITHUB_REF_NAME" && exit 0
             sleep $((i * 5))
           done
           exit 1
