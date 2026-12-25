@@ -9,6 +9,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/samber/oops"
 )
 
 // Query is one named read. Its Descriptor's ID is the query, e.g.
@@ -210,6 +211,19 @@ func Apply(data any, d Delta) any {
 		}
 	}
 	return data
+}
+
+// StatusOf is the status a query that ended with err fails with: a
+// refusal is an answer to whoever asked (403), so nobody is alerted as if
+// the server had failed (forge 099-043); anything else is the server's (500).
+func StatusOf(err error) uint16 {
+	if o, ok := oops.AsOops(err); ok {
+		switch o.Code() {
+		case "access_denied", "forbidden", "not_for_guests", "not_a_guest":
+			return http.StatusForbidden
+		}
+	}
+	return http.StatusInternalServerError
 }
 
 // NotForGuests refuses a guest what is not marked for guests (forge

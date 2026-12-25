@@ -8,7 +8,7 @@
 
 import { Avatar, Box, Button, Chip, Divider, Stack, Typography } from '@mui/material'
 import SmartToyOutlined from '@mui/icons-material/SmartToyOutlined'
-import { useQuery } from '../live/useQuery.ts'
+import { useLiveTenant, useQuery } from '../live/useQuery.ts'
 import { fileUrl } from '../services/Records.ts'
 import { useViewerZone, useMinute } from '../time/zone.ts'
 import { useContributions } from '../workbench/extensions/index.ts'
@@ -54,7 +54,10 @@ function PersonCard({ user, name, registry, onDone }: PeopleCardProps & { user: 
   const members = useMembers()
   const nameOf = (id: string) => members.find((m) => m.id === id)?.displayName ?? ''
   const shown = name || nameOf(user) || 'Someone'
-  const profile = useQuery<Profile | null>('records.get', { entity: EntityProfile, id: user })
+  // In a page of another tenant (a guest's channel) the card is the name
+  // alone: a guest may read nobody's profile (forge 099-043)
+  const elsewhere = !!useLiveTenant()
+  const profile = useQuery<Profile | null>(elsewhere ? undefined : 'records.get', { entity: EntityProfile, id: user })
   const prof = profile.error ? null : profile.data
   const avail = useAvailability([user])[user]
   const online = useOnline().has(user)
