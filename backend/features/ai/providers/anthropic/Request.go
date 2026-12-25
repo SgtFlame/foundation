@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -16,6 +17,11 @@ import (
 // the history so the model continues its reasoning. A signature without it
 // (Gemini's) is left out.
 const thinkingPrefix = "anthropic-thinking:"
+
+// contentPrefix marks a Signature holding the whole reply that made the
+// call, every block as it came and in its order: the newest models refuse
+// their thinking when anything before it has moved or changed.
+const contentPrefix = "anthropic-content:"
 
 type body struct {
 	Model        string         `json:"model"`
@@ -45,6 +51,9 @@ type toolParam struct {
 	Name        string          `json:"name"`
 	Description string          `json:"description,omitempty"`
 	InputSchema json.RawMessage `json:"input_schema"`
+	// DeferLoading keeps a tool out of the model's context, and out of what
+	// its thinking is bound to, until a tool_reference names it
+	DeferLoading bool `json:"defer_loading,omitempty"`
 }
 
 type toolChoice struct {
@@ -65,8 +74,9 @@ type cacheControl struct {
 	Type string `json:"type"`
 }
 
-// request is the Messages API body for in.
-func request(in chatservice.ChatInput, stream bool) ([]byte, error) {
+// request is the Messages API body for in; without keepThinking the earlier
+// replies' thinking blocks are left out.
+func request(in chatservice.ChatInput, stream, keepThinking bool) ([]byte, error) {
 	v := version(in.Model)
 	b := body{Model: in.Model, System: in.System, Stream: stream, CacheControl: &cacheControl{Type: "ephemeral"}}
 	b.MaxTokens = defaultMaxTokens
@@ -118,12 +128,22 @@ func request(in chatservice.ChatInput, stream bool) ([]byte, error) {
 		b.OutputConfig.Format = &outputFormat{Type: "json_schema", Schema: closed(schema)}
 	}
 
+	// Tools found during the run are added as deferred ones, and the search's
+	// result refers to them; at least one tool must not be deferred
+	deferred := map[string]bool{}
+	if v.toolSearch() && slices.ContainsFunc(in.Tools, func(t chatservice.ToolSpec) bool { return !t.Found }) {
+		for _, t := range in.Tools {
+			if t.Found {
+				deferred[t.Name] = true
+			}
+		}
+	}
 	for _, t := range in.Tools {
 		schema := t.Parameters
 		if len(schema) == 0 {
 			schema = json.RawMessage(`{"type": "object", "properties": {}}`)
 		}
-		b.Tools = append(b.Tools, toolParam{Name: t.Name, Description: t.Description, InputSchema: schema})
+		b.Tools = append(b.Tools, toolParam{Name: t.Name, Description: t.Description, InputSchema: schema, DeferLoading: deferred[t.Name]})
 	}
 	if len(b.Tools) > 0 {
 		switch in.ToolChoice {
@@ -139,7 +159,7 @@ func request(in chatservice.ChatInput, stream bool) ([]byte, error) {
 		}
 	}
 
-	msgs, err := messages(providers.WithCallIDs(in.Messages))
+	msgs, err := messages(providers.WithCallIDs(in.Messages), deferred, keepThinking)
 	if err != nil {
 		return nil, err
 	}
@@ -149,8 +169,9 @@ func request(in chatservice.ChatInput, stream bool) ([]byte, error) {
 
 // messages maps the history to the API's: tool results are the user's
 // tool_result blocks, and a reply's tool calls are tool_use blocks after
-// its thinking blocks.
-func messages(in []chatservice.Message) ([]msgParam, error) {
+// its thinking blocks, or the reply exactly as it came when the call kept
+// it. A search's result refers to the deferred tools it found.
+func messages(in []chatservice.Message, deferred map[string]bool, keepThinking bool) ([]msgParam, error) {
 	out := make([]msgParam, 0, len(in))
 	for _, m := range in {
 		var content []json.RawMessage
@@ -158,7 +179,15 @@ func messages(in []chatservice.Message) ([]msgParam, error) {
 		switch m.Role {
 		case chatservice.RoleAssistant:
 			role = "assistant"
+			if keepThinking {
+				if content = kept(m); content != nil {
+					break
+				}
+			}
 			for _, c := range m.ToolCalls {
+				if !keepThinking {
+					break
+				}
 				if s := string(c.Signature); strings.HasPrefix(s, thinkingPrefix) {
 					var blocks []json.RawMessage
 					if json.Unmarshal([]byte(strings.TrimPrefix(s, thinkingPrefix)), &blocks) == nil {
@@ -182,6 +211,10 @@ func messages(in []chatservice.Message) ([]msgParam, error) {
 			}
 		case chatservice.RoleTool:
 			for _, r := range m.Results {
+				if refs := references(r.Found, deferred); len(refs) > 0 {
+					content = append(content, block(map[string]any{"type": "tool_result", "tool_use_id": r.CallID, "content": refs}))
+					continue
+				}
 				result := string(r.Result)
 				if result == "" {
 					result = "{}"
@@ -194,6 +227,47 @@ func messages(in []chatservice.Message) ([]msgParam, error) {
 		out = append(out, msgParam{Role: role, Content: content})
 	}
 	return out, nil
+}
+
+// kept is the reply that made m's calls as it came, or nil when m does not
+// carry it or its calls are no longer the same.
+func kept(m chatservice.Message) []json.RawMessage {
+	if len(m.ToolCalls) == 0 {
+		return nil
+	}
+	raw, ours := strings.CutPrefix(string(m.ToolCalls[0].Signature), contentPrefix)
+	if !ours {
+		return nil
+	}
+	var blocks []json.RawMessage
+	if json.Unmarshal([]byte(raw), &blocks) != nil {
+		return nil
+	}
+	var ids []string
+	for _, raw := range blocks {
+		var b contentBlock
+		if json.Unmarshal(raw, &b) != nil {
+			return nil
+		}
+		if b.Type == "tool_use" {
+			ids = append(ids, b.ID)
+		}
+	}
+	if !slices.EqualFunc(ids, m.ToolCalls, func(id string, c chatservice.ToolCall) bool { return id == c.ID }) {
+		return nil
+	}
+	return blocks
+}
+
+// references are the tool_reference blocks for the tools a search found.
+func references(found []string, deferred map[string]bool) []map[string]any {
+	var out []map[string]any
+	for _, name := range found {
+		if deferred[name] {
+			out = append(out, map[string]any{"type": "tool_reference", "tool_name": name})
+		}
+	}
+	return out
 }
 
 func block(v map[string]any) json.RawMessage {
@@ -282,6 +356,9 @@ func (v modelVersion) legacyThinking() bool { return !v.atLeast(4, 6) }
 
 // sampling: from 4.7 a temperature is refused.
 func (v modelVersion) sampling() bool { return !v.atLeast(4, 7) }
+
+// toolSearch: from 4.5 a tool may be deferred and referred to later.
+func (v modelVersion) toolSearch() bool { return v.atLeast(4, 5) }
 
 // forcedToolChoice: Opus and Sonnet 5.5, Fable and Mythos 5.1 and later
 // refuse tool_choice any.

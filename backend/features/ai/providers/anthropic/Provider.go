@@ -110,13 +110,29 @@ func (p *Provider) Stream(ctx context.Context, in chatservice.ChatInput, onDelta
 	return acc.msg.output(), nil
 }
 
-// post sends the request and returns a 2xx response, or the API's error.
+// boundElsewhere is in the API's refusal of a thinking block when what came
+// before it is not what it was when the block was made.
+const boundElsewhere = "bound to a different conversation"
+
+// post sends the request and returns a 2xx response, or the API's error. A
+// request refused for its earlier thinking is sent once more without it:
+// the model thinks again, which is better than no reply. Nothing should
+// come to that, so it is logged.
 func (p *Provider) post(ctx context.Context, in chatservice.ChatInput, stream bool) (*http.Response, error) {
+	resp, err := p.send(ctx, in, stream, true)
+	if pe, ok := errors.AsType[*providers.Error](err); ok && pe.Code == http.StatusBadRequest && strings.Contains(pe.Message, boundElsewhere) {
+		log.With("model", in.Model).Warn(ctx, "%s refused its earlier thinking, so the request is sent again without it: %s", in.Model, pe.Message)
+		return p.send(ctx, in, stream, false)
+	}
+	return resp, err
+}
+
+func (p *Provider) send(ctx context.Context, in chatservice.ChatInput, stream, keepThinking bool) (*http.Response, error) {
 	ep := p.endpoint(ctx)
 	if ep.APIKey == "" {
 		return nil, providers.ErrNotConfigured
 	}
-	body, err := request(in, stream)
+	body, err := request(in, stream, keepThinking)
 	if err != nil {
 		return nil, err
 	}

@@ -207,4 +207,5 @@ A call that offers many tools sends every description and schema with each messa
 - Permissions, the approval gate and *Always allow here* are the same for a tool that was found.
 - A deferred spec's JSON has no description or schema, so a run's trace stays small.
 - **A new tool needs a description that says in everyday words what it is for**: that, its title and its name are all it is found by.
+- **What was sent never changes or moves within a run** (forge 099-052): found tools come after the ones a run began with, in the order they were found and marked `ToolSpec.Found`, because the newest Claude models refuse their earlier thinking otherwise (`AIChatEmbed.md`). A tool called by its name without being found, with wrong arguments, is answered with its `inputSchema`.
 - Tests: `features/tools/Find_test.go`.

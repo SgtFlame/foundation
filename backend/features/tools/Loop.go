@@ -282,6 +282,7 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, offer *off
 			args.OnCall(rec)
 		}
 	}
+	var foundTools []string // what a search loaded
 	end := func(status Status, content map[string]any, failure string) (ToolCall, chatservice.ToolResult) {
 		if failure != "" {
 			// What a failed tool returns beside its error (a command's
@@ -307,17 +308,21 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, offer *off
 			}
 		}
 		notify()
-		return rec, chatservice.ToolResult{CallID: c.ID, Name: c.Name, Result: body}
+		return rec, chatservice.ToolResult{CallID: c.ID, Name: c.Name, Result: body, Found: foundTools}
 	}
 
 	if !found {
 		return end(StatusFailed, nil, fmt.Sprintf("There is no tool named %q.", c.Name))
 	}
-	// Called by its name without being found first: its schema goes with
-	// the next step, so a call that does not match can be corrected
-	offer.load(tool.ID)
+	// Called by its name without being found first: it is sent from the next
+	// step on, and a call that does not match is answered with its schema
+	unseen := offer.load(tool)
 	if err := CheckArgs(tool.Input, c.Args); err != nil {
-		return end(StatusFailed, nil, "The call does not match the tool's input schema: "+err.Error()+". Correct the arguments and call it again.")
+		var content map[string]any
+		if unseen && len(tool.Input) > 0 {
+			content = map[string]any{"inputSchema": tool.Input}
+		}
+		return end(StatusFailed, content, "The call does not match the tool's input schema: "+err.Error()+". Correct the arguments and call it again.")
 	}
 
 	rec.Approval = ApprovalAuto
@@ -390,6 +395,7 @@ func (l Loop) call(args RunArgs, step, n int, c chatservice.ToolCall, offer *off
 		return end(StatusFailed, res.Content, err.Error())
 	}
 	rec.Summary = res.Summary
+	foundTools = res.found
 	content := res.Content
 	if len(res.Segments) > 0 {
 		segments := res.Segments

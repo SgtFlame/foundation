@@ -199,7 +199,7 @@ function RoundView({
       )}
       {!streaming && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-          {(round.reply || (onBranch && !round.id.startsWith('local-'))) && (
+          {(round.reply || ((onBranch || onDebug) && !round.id.startsWith('local-'))) && (
             <Stack
               direction="row"
               className="round-feedback"
@@ -219,18 +219,18 @@ function RoundView({
                   </IconButton>
                 </Tooltip>
               )}
+              {onDebug && !round.id.startsWith('local-') && (
+                <Tooltip title="Debug this round: every model call, its prompt and tools">
+                  <IconButton size="small" aria-label="Debug this round" onClick={() => onDebug(round)} sx={{ opacity: 0.6 }}>
+                    <BugReportOutlinedIcon sx={{ fontSize: 16 }} />
+                  </IconButton>
+                </Tooltip>
+              )}
               {judgeable && onFeedback && <FeedbackButtons value={round.feedback} onChange={(f) => onFeedback(round, f)} />}
             </Stack>
           )}
           {changedSomething(round) && <RoundUndo round={round} />}
           {round.reply && <TimeStamp value={answeredAt(round)} more={round.latencyMs ? `Answered in ${(round.latencyMs / 1000).toFixed(1)} s` : undefined} />}
-          {onDebug && !round.id.startsWith('local-') && (
-            <Tooltip title="Debug this round: every model call, its prompt and tools">
-              <IconButton className="round-footer" size="small" aria-label="Debug this round" onClick={() => onDebug(round)} sx={{ opacity: 0, transition: 'opacity 120ms', '&:focus-visible': { opacity: 1 } }}>
-                <BugReportOutlinedIcon sx={{ fontSize: 16 }} />
-              </IconButton>
-            </Tooltip>
-          )}
           <Typography className="round-footer" variant="caption" color="text.secondary" sx={{ opacity: 0, transition: 'opacity 120ms' }}>
             {footer(round, levels)}
           </Typography>
