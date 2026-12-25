@@ -70,7 +70,7 @@ REST lives under `/api/v1/usage`, with a `vite.config.ts` proxy entry and a `src
   - **Pricing**: each record is priced as it is queued, from `ai.models` through `config.Read`, by `aisettings.Pricing.CostMicros`. Input includes cached tokens, and thinking bills as output. The tier with the highest threshold the prompt exceeds wins.
   - **Writing**: a queue of 1024, written in batches of 100 or every second. When the queue is full, a record is dropped with a warning rather than blocking. `Close` flushes on shutdown.
   - **Events**: every stored record is published on `usage.Events`.
-- **`usageservice.Records`**: `POST /usage/records` (`from`, `to`, `feature`, `page`, `pageSize`), newest first, within the principal's tenant. The browser client is `src/services/Usage.ts`.
+- **`usageservice.Records`**: `POST /usage/records` (`from`, `to`, `feature`, `page`, `pageSize`), newest first, within the principal's tenant and, without `usage.viewAll`, only the caller's own records. The browser client is `src/services/Usage.ts`.
 - **DevTools › Usage** lists the records with tokens, cost, latency and status.
 - **Provider usage**: `chatservice.Usage` gained `CachedTokens` and `ThinkingTokens`, and `OutputTokens` no longer includes thinking. The chat REST responses carry both.
 
@@ -138,4 +138,5 @@ A record may carry a `Quantity` (`quantity` in `usagedto.UsageRecord` and `Usage
 - **Every chat call's record keeps what its input was made of**, in bytes and without any text: `SystemBytes`, `MessageBytes` (the messages and the calls they made), `ResultBytes` (tools' results), `ToolBytes` and `ToolCount`. Records from before have none.
 - **A capture keeps the tools** the call offered (`Capture.Tools`: name, description, parameters), and its messages come back with their tool calls and results.
 - **Another person's capture needs `usage.viewAll`.** `usage.readCapture`, which every member holds, let anyone in the tenant who knew a record's id read its prompt and reply. Test: `usageservice/impl/Capture_test.go`.
+- **`Records` and `Summary`** cover the whole tenant for a caller with `usage.viewAll` (an administrator), else the caller's own usage. Test: `usageservice/impl/Records_test.go`.
 - A chat reply's records now carry `RunID` and `NodeID`; the record DTO gives both.

@@ -29,6 +29,9 @@ func (s *service) Records(args usageservice.RecordsArgs) usageservice.RecordsRes
 	}
 
 	q := s.db.WithContext(args.Context()).Model(&usage.Record{}).Scopes(db.InTenant(args.Principal.TenantID))
+	if !ownsAll(args.ServiceArgs) {
+		q = q.Where("user_id = ?", args.Principal.UserID)
+	}
 	if !args.From.IsZero() {
 		q = q.Where("created_at >= ?", args.From)
 	}
