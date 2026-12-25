@@ -29,6 +29,7 @@ import { emojiShortcodes } from '../../../emoji/codemirror.ts'
 import { EmojiButton } from '../../../emoji/EmojiPicker.tsx'
 import { obsidianTheme } from '../../../editors/markdown/live/obsidianTheme.ts'
 import type { RendererProps } from '../../points.ts'
+import { fieldKey, onFocusField } from '../../focusField.ts'
 import { describeSelection, placeHighlights, type Highlight, type Selected } from './highlights.ts'
 import { highlightExtension, highlightRange, setHighlights, type HighlightHandlers } from './highlightField.ts'
 
@@ -159,6 +160,16 @@ function DocEditor({ fileId, readOnly, p, onClosed }: { fileId: string; readOnly
   useEffect(() => {
     view?.dispatch({ effects: compartments.readOnly.reconfigure(locked ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : []) })
   }, [view, locked, compartments])
+
+  // A handler asked for the cursor here (Reply made this draft): at the start
+  const key = fieldKey(p.entity, p.id, p.field)
+  useEffect(() => {
+    if (!view || locked) return
+    return onFocusField(key, () => {
+      view.dispatch({ selection: { anchor: 0 }, effects: EditorView.scrollIntoView(0, { y: 'center' }) })
+      view.focus()
+    })
+  }, [view, locked, key])
 
   const closedRef = useRef(onClosed)
   closedRef.current = onClosed

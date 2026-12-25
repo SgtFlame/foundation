@@ -19,6 +19,7 @@ import { useWorkbenchSubject } from '../workbench/context/WorkbenchContext.ts'
 import { openWorkbenchLink } from '../workbench/links.ts'
 import { AppEditorObject, parseKind } from './AppEditorObject.ts'
 import { onNavigateRequest, openAppAt } from './editorKinds.ts'
+import { fieldKey, focusField } from './focusField.ts'
 import type { UiAction, UiNode } from './types.ts'
 import { UiHostContext, type UiHost } from './UiHostContext.ts'
 import UiRenderer from './UiRenderer.tsx'
@@ -133,6 +134,9 @@ function AppHost({ object, registry, tabId, page, formFactor }: AppHostProps) {
             if (blob) setTimeout(() => URL.revokeObjectURL(blob), 1000)
             break
           }
+          case 'focus':
+            if (a.kind && a.id && a.name) focusField(fieldKey(a.kind, a.id, a.name))
+            break
           case 'share':
             if (a.resource) setShare({ resource: a.resource, title: a.name || undefined })
             break

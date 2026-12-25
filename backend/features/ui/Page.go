@@ -262,7 +262,9 @@ type Action struct {
 	Name     string          `json:"name,omitempty"`
 	HelpText string          `json:"helpText,omitempty"`
 	Params   json.RawMessage `json:"params,omitempty"`
-	// navigate, focus (a key path), download, copy
+	// focus: the field Name of the record ID of the entity type Kind, where
+	// a doc.markdown editor of it is shown (forge 099-051)
+	// navigate, download, copy
 	Page     string   `json:"page,omitempty"`
 	Path     []string `json:"path,omitempty"`
 	URL      string   `json:"url,omitempty"`
