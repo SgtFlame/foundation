@@ -152,3 +152,4 @@ What is built. Each document describes a feature as it works now, with what was 
 | [Domains.md](Domains.md) | Domains whose DNS Axiom keeps: `dns.zone@1` (Azure DNS, the DNS test server), `infraDomain`, its checks and the `domain.*` tools (forge 23k-2) |
 | [MailService.md](MailService.md) | Mail on Axiom's servers per domain and tenant: `mail.hosting@1` (Azure, the Mail hosting test server), `infraMailService` with its mailboxes, preparing a domain, who may send and the hour's shares (forge 23k-3); receiving, the mail server `axiomd mail`, device passwords for phones and mail programs (forge 23h) |
 | [Apps.md](Apps.md) › *Changed in forge 170j-8* | An installed app's *Documentation* link to its document in a managed Volume; managed Volumes a release carries put in place at the start |
+| [ListSearch.md](ListSearch.md) | Searching any long list, table or dropdown in place: the BM25 index in the browser, the optional search by meaning, how an editor adds it |

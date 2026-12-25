@@ -23,11 +23,15 @@ import ToolbarAction from '../../components/folders/ToolbarAction.tsx'
 import { useFolderListing } from '../../components/folders/useFolderListing.ts'
 import { useWorkbenchSubject } from '../../workbench/context/WorkbenchContext.ts'
 import type { EditorProps } from '../../workbench/points.ts'
-import { Volume, fileTypes } from '../../services/Volume.ts'
+import { Volume, fileTypes, type FileEntry, type FolderEntry } from '../../services/Volume.ts'
 import { openMarkdown } from '../markdown/openMarkdown.ts'
 import { openDocument } from '../richtext/openDocument.ts'
 import { openVolume } from './openVolume.ts'
 import type { VolumeObject } from './VolumeObject.ts'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
+
+type Entry = { folder: FolderEntry; file?: undefined } | { folder?: undefined; file: FileEntry }
 
 function fileLabel(name: string, type: string): string {
   const fileType = fileTypes.find((t) => t.type === type)
@@ -52,6 +56,7 @@ function VolumeEditor({ object, registry, tabId }: EditorProps<VolumeObject>) {
     setSubfolders(next)
     setSelected(undefined)
     listing.clearError()
+    box.onQuery('')
   }
 
   const makeFolder = (name: string) => {
@@ -66,6 +71,10 @@ function VolumeEditor({ object, registry, tabId }: EditorProps<VolumeObject>) {
     )
   }
 
+  const entries: Entry[] = [...listing.folders.map((folder) => ({ folder })), ...listing.files.map((file) => ({ file }))]
+  const { shown, needed, box } = useListSearch(entries, ({ folder, file }) =>
+    folder ? { id: `folder:${folder.name}`, title: folder.name } : { id: `file:${file.name}:${file.type}`, title: file.name, keywords: file.type },
+  )
   const empty = listing.folders.length === 0 && listing.files.length === 0
 
   return (
@@ -97,48 +106,50 @@ function VolumeEditor({ object, registry, tabId }: EditorProps<VolumeObject>) {
       )}
 
       <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+        {needed && <ListSearchBox {...box} label="Search this folder" sx={{ px: 2, pt: 1 }} />}
         {empty ? (
           <Typography color="text.secondary" sx={{ p: 2 }}>
             Empty folder
           </Typography>
         ) : (
           <List dense>
-            {listing.folders.map((entry) => (
-              <ListItemButton
-                key={`folder:${entry.name}`}
-                selected={selected === `folder:${entry.name}`}
-                onClick={() => setSelected(`folder:${entry.name}`)}
-                onDoubleClick={() =>
-                  entry.isVolume
-                    ? void listing.run(() => openVolume(registry, [...path, entry.name]))
-                    : navigate([...subfolders, entry.name])
-                }
-              >
-                <ListItemIcon>
-                  {entry.isVolume ? <LibraryBooksIcon color="primary" /> : <FolderIcon />}
-                </ListItemIcon>
-                <ListItemText
-                  primary={entry.name}
-                  secondary={entry.isVolume ? 'Volume' : undefined}
-                />
-              </ListItemButton>
-            ))}
-            {listing.files.map((entry) => (
-              <ListItemButton
-                key={`file:${entry.name}:${entry.type}`}
-                selected={selected === `file:${entry.name}:${entry.type}`}
-                onClick={() => setSelected(`file:${entry.name}:${entry.type}`)}
-                onDoubleClick={() => {
-                  if (entry.type === 'markdown') void listing.run(() => openMarkdown(registry, [...path, entry.name], entry.type))
-                  else if (entry.type === 'document') void listing.run(() => openDocument(registry, [...path, entry.name]))
-                }}
-              >
-                <ListItemIcon>
-                  <DescriptionIcon />
-                </ListItemIcon>
-                <ListItemText primary={fileLabel(entry.name, entry.type)} />
-              </ListItemButton>
-            ))}
+            {shown.map(({ folder: entry, file }) =>
+              entry ? (
+                <ListItemButton
+                  key={`folder:${entry.name}`}
+                  selected={selected === `folder:${entry.name}`}
+                  onClick={() => setSelected(`folder:${entry.name}`)}
+                  onDoubleClick={() =>
+                    entry.isVolume
+                      ? void listing.run(() => openVolume(registry, [...path, entry.name]))
+                      : navigate([...subfolders, entry.name])
+                  }
+                >
+                  <ListItemIcon>
+                    {entry.isVolume ? <LibraryBooksIcon color="primary" /> : <FolderIcon />}
+                  </ListItemIcon>
+                  <ListItemText
+                    primary={entry.name}
+                    secondary={entry.isVolume ? 'Volume' : undefined}
+                  />
+                </ListItemButton>
+              ) : (
+                <ListItemButton
+                  key={`file:${file.name}:${file.type}`}
+                  selected={selected === `file:${file.name}:${file.type}`}
+                  onClick={() => setSelected(`file:${file.name}:${file.type}`)}
+                  onDoubleClick={() => {
+                    if (file.type === 'markdown') void listing.run(() => openMarkdown(registry, [...path, file.name], file.type))
+                    else if (file.type === 'document') void listing.run(() => openDocument(registry, [...path, file.name]))
+                  }}
+                >
+                  <ListItemIcon>
+                    <DescriptionIcon />
+                  </ListItemIcon>
+                  <ListItemText primary={fileLabel(file.name, file.type)} />
+                </ListItemButton>
+              ),
+            )}
           </List>
         )}
       </Box>

@@ -27,6 +27,8 @@ import { AppCatalog, bundlesFirst, type TenantApp } from '../../services/AppCata
 import type { TenantSummary } from '../../services/Tenants.ts'
 import { useCan } from '../../session/permissions.ts'
 import { iconComponent } from '../../ui/renderers/mui/iconMap.ts'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 type Action = { app: TenantApp; kind: 'install' | 'update' | 'uninstall' }
 type Filter = 'all' | 'installed' | 'available' | 'included'
@@ -101,7 +103,6 @@ function ApplicationsTab({ tenant }: { tenant: TenantSummary }) {
   const can = useCan()
   const mayOffer = can('appCatalog.offer', 'app')
   const { data, error, loading } = useQuery<{ apps: TenantApp[] }>('apps.tenant', { tenant: tenant.id })
-  const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
   const [action, setAction] = useState<Action>()
   const [busy, setBusy] = useState<string>()
@@ -118,13 +119,12 @@ function ApplicationsTab({ tenant }: { tenant: TenantSummary }) {
       setBusy(undefined)
     }
   }
-  const words = search.trim().toLowerCase()
-  const apps = (data?.apps ?? []).filter((a) => filters[filter].has(a) && (!words || `${a.name} ${a.description}`.toLowerCase().includes(words))).sort(bundlesFirst)
+  const { shown: apps, searching, box } = useListSearch((data?.apps ?? []).filter(filters[filter].has).sort(bundlesFirst), (a) => ({ id: a.app, title: a.name, keywords: a.app, text: `${a.description} ${a.contains.join(' ')}` }))
 
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
       <Stack direction="row" spacing={1}>
-        <TextField size="small" label="Search applications" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ flex: 1 }} />
+        <ListSearchBox {...box} label="Search applications" sx={{ flex: 1 }} />
         <TextField select size="small" label="Show" value={filter} onChange={(e) => setFilter(e.target.value as Filter)} sx={{ width: 200 }}>
           {(Object.keys(filters) as Filter[]).map((f) => (
             <MenuItem key={f} value={f}>
@@ -210,9 +210,9 @@ function ApplicationsTab({ tenant }: { tenant: TenantSummary }) {
           </ListItem>
         ))}
       </List>
-      {data && apps.length === 0 && (
+      {data && apps.length === 0 && !searching && (
         <Typography variant="body2" color="text.secondary">
-          {words || filter !== 'all' ? 'No application matches.' : 'No applications are offered to this tenant yet. A Super Administrator offers them.'}
+          {filter !== 'all' ? 'No application matches.' : 'No applications are offered to this tenant yet. A Super Administrator offers them.'}
         </Typography>
       )}
       {action && (

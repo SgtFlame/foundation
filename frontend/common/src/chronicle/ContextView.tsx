@@ -6,10 +6,8 @@ import {
   Collapse,
   FormControlLabel,
   IconButton,
-  InputAdornment,
   Stack,
   Switch,
-  TextField,
   Tooltip,
   Typography,
 } from '@mui/material'
@@ -20,7 +18,6 @@ import CloseIcon from '@mui/icons-material/Close'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import FlagIcon from '@mui/icons-material/Flag'
 import RefreshIcon from '@mui/icons-material/Refresh'
-import SearchIcon from '@mui/icons-material/Search'
 import { log } from '../logging/index.ts'
 import { Chronicle, type Entry } from '../services/Chronicle.ts'
 import type { WorkbenchContext } from '../workbench/points.ts'
@@ -33,6 +30,8 @@ import { kindChronicle, kindVolume } from '../workspace/context.ts'
 import { useActiveKnowledge, type ActiveKnowledge } from '../workspace/contextStore.ts'
 import { useChatFocus, type ChatFocus } from './chatFocus.ts'
 import { ancestorsOf, inputOf, refreshChronicles, typeOf, useChronicles } from './chronicleStore.ts'
+import ListSearchBox from '../search/ListSearchBox.tsx'
+import { useListSearch } from '../search/useListSearch.ts'
 
 const chronicleLog = log.In('chronicle')
 
@@ -154,7 +153,6 @@ function ContextView({ registry }: WorkbenchContext) {
   const focus = useChatFocus()
   const active = useActiveKnowledge()
   const { volumes } = useVolumes()
-  const [filter, setFilter] = useState('')
   const [onlyActive, setOnlyActive] = useState(false)
   const [failure, setFailure] = useState<string>()
 
@@ -168,16 +166,22 @@ function ContextView({ registry }: WorkbenchContext) {
   const proposed = useMemo(() => entries.filter((e) => e.status === 'proposed'), [entries])
   const checkedIds = useMemo(() => Object.entries(active.context[kindChronicle] ?? {}).filter(([, on]) => on).map(([id]) => id), [active.context])
   const implied = useMemo(() => new Set(checkedIds.flatMap((id) => ancestorsOf(activeEntries, id))), [checkedIds, activeEntries])
-  const q = filter.trim().toLowerCase()
+  // One search over the Volumes and the entries, which keep their places:
+  // the tree says what an entry is under
+  const both = useMemo(() => [...volumes.map((v) => ({ id: `v:${v.id}`, title: v.name, keywords: v.path })), ...[...activeEntries, ...sharedWithMe].map((e) => ({ id: `e:${e.id}`, title: e.title, text: e.shortSummary }))], [volumes, activeEntries, sharedWithMe])
+  const search = useListSearch(both, (d) => d)
+  const q = search.searching
+  const foundIds = search.shown.map((d) => d.id).join('\n')
+  const found = useMemo(() => new Set(foundIds.split('\n')), [foundIds])
 
-  // What the filter and the in-use toggle keep, with the parents of what they keep
+  // What the search and the in-use toggle keep, with the parents of what they keep
   const shown = useMemo(() => {
     const inUse = new Set([...checkedIds, ...(focus?.chosen ?? []), ...implied])
     const keep = activeEntries.filter(
-      (e) => (!q || e.title.toLowerCase().includes(q) || e.shortSummary.toLowerCase().includes(q)) && (!onlyActive || inUse.has(e.id)),
+      (e) => (!q || found.has(`e:${e.id}`)) && (!onlyActive || inUse.has(e.id)),
     )
     return new Set(keep.flatMap((e) => [e.id, ...ancestorsOf(activeEntries, e.id)]))
-  }, [activeEntries, q, onlyActive, focus, implied, checkedIds])
+  }, [activeEntries, q, found, onlyActive, focus, implied, checkedIds])
 
   const { roots, children } = useMemo(() => {
     const ids = new Set(activeEntries.map((e) => e.id))
@@ -192,7 +196,7 @@ function ContextView({ registry }: WorkbenchContext) {
 
   // Volumes: the readable ones, then those the workspace names that the
   // person can no longer read, greyed
-  const shownVolumes = volumes.filter((v) => (!q || v.name.toLowerCase().includes(q)) && (!onlyActive || active.checked(kindVolume, v.id)))
+  const shownVolumes = volumes.filter((v) => (!q || found.has(`v:${v.id}`)) && (!onlyActive || active.checked(kindVolume, v.id)))
   const goneVolumes = Object.keys(active.context[kindVolume] ?? {}).filter((id) => !volumes.some((v) => v.id === id))
   const goneEntries = loaded ? checkedIds.filter((id) => !entries.some((e) => e.id === id)) : []
 
@@ -220,14 +224,7 @@ function ContextView({ registry }: WorkbenchContext) {
   return (
     <Stack spacing={0.5} sx={{ pb: 1 }}>
       <Stack direction="row" sx={{ px: 1, alignItems: 'center' }} spacing={0.5}>
-        <TextField
-          size="small"
-          placeholder="Filter"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }, htmlInput: { 'aria-label': 'Filter the context' } }}
-          sx={{ flex: 1 }}
-        />
+        <ListSearchBox {...search.box} label="Search the context" sx={{ flex: 1 }} />
         <Tooltip title="New entry">
           <IconButton size="small" aria-label="New entry" onClick={() => registry.edit(new ChronicleObject())}>
             <AddIcon fontSize="small" />
@@ -318,7 +315,7 @@ function ContextView({ registry }: WorkbenchContext) {
       {sharedWithMe.length > 0 && (
         <Group title="🤝 Shared with you" count={sharedWithMe.length}>
           {sharedWithMe
-            .filter((e) => !q || e.title.toLowerCase().includes(q))
+            .filter((e) => !q || found.has(`e:${e.id}`))
             .map((e) => (
               <EntryNode key={e.id} entry={e} depth={0} childrenOf={noChildren} shown={new Set([e.id])} focus={focus} active={active} implied={implied} onOpen={open} />
             ))}

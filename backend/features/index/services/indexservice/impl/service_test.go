@@ -56,6 +56,10 @@ func (f *fakeEmbedder) Describe(embedservice.DescribeArgs) embedservice.Describe
 	return embedservice.DescribeResponse{Common: features.ServiceResponse{Code: http.StatusOK}, Model: f.model, Dimensions: len(fakeWords), MaxBatch: 10}
 }
 
+func (*fakeEmbedder) Rank(embedservice.RankArgs) embedservice.RankResponse {
+	return embedservice.RankResponse{Common: features.OK()}
+}
+
 func (f *fakeEmbedder) count() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

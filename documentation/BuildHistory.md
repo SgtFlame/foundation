@@ -2591,3 +2591,7 @@ A new group may be a copy of another: `groupservice.Save` takes `Clone` and `Clo
 ### Forge 89h
 
 The menu's Apps section is sorted by title, the workspace's five last used entries that are not favorites above a line (`documentation/Workspaces.md` › *Changed in forge 89h*): `workspace.used`, `workspace/recentApps.ts`. An entry's `order` does nothing in that section.
+
+### Forge 89i
+
+Search in every long list (`documentation/ListSearch.md`): the browser's BM25 index and `useListSearch` (`frontend/common/src/search/`), dropdowns through the theme's `searchComponents`, `mui.list` and `mui.table`'s `search`, and `embedservice.Rank` (`POST /ai/embed/rank`) for the optional search by meaning. A new service operation cannot be generated with `cli gen services` while the generated proxy lacks it, since `cli` does not compile: call the generator's `Write` from a temporary test in `features/services/gen`.

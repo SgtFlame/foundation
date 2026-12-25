@@ -32,6 +32,8 @@ import ToolbarAction from '../../components/folders/ToolbarAction.tsx'
 import { log } from '../../logging/index.ts'
 import { useCan } from '../../session/permissions.ts'
 import { Secrets, type Secret, type StatusResponse } from '../../services/Secrets.ts'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 const secretsLog = log.In('secrets')
 
@@ -294,8 +296,9 @@ function SecretsEditor() {
     load()
   }
 
-  const server = secrets.filter((s) => s.kind === 'server')
-  const settings = secrets.filter((s) => s.kind === 'setting')
+  const { shown, needed, box } = useListSearch(secrets, (s) => ({ id: s.name, title: s.title ?? s.name, keywords: s.name }))
+  const server = shown.filter((s) => s.kind === 'server')
+  const settings = shown.filter((s) => s.kind === 'setting')
 
   return (
     <Stack sx={{ height: '100%', minHeight: 0 }}>
@@ -320,6 +323,7 @@ function SecretsEditor() {
         </Alert>
       )}
       <Box sx={{ p: 1.5, overflow: 'auto', flex: 1, maxWidth: 1000 }}>
+        {needed && <ListSearchBox {...box} label="Search secrets" sx={{ maxWidth: 420, mb: 1 }} />}
         {status?.vault && (
           <Group
             title="Server secrets"

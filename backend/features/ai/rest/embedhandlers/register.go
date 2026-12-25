@@ -16,4 +16,5 @@ func (eh *EmbedHandler) Register(router gin.IRouter, service embedservice.Servic
 
 	group.POST("", eh.Embed)
 	group.POST("/describe", eh.Describe)
+	group.POST("/rank", eh.Rank)
 }

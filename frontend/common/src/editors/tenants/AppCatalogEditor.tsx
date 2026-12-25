@@ -4,6 +4,8 @@ import { useQuery } from '../../live/useQuery.ts'
 import { AppCatalog, bundlesFirst, type AppOffer, type Audience } from '../../services/AppCatalog.ts'
 import { Tenants, type TenantSummary } from '../../services/Tenants.ts'
 import { iconComponent } from '../../ui/renderers/mui/iconMap.ts'
+import ListSearchBox from '../../search/ListSearchBox.tsx'
+import { useListSearch } from '../../search/useListSearch.ts'
 
 // Administration › Application catalog (forge 88b): which tenants each
 // application is offered to. None by default; withdrawing an offer
@@ -11,7 +13,6 @@ import { iconComponent } from '../../ui/renderers/mui/iconMap.ts'
 function AppCatalogEditor() {
   const { data, error, loading } = useQuery<{ apps: AppOffer[] }>('apps.offers')
   const [tenants, setTenants] = useState<TenantSummary[]>([])
-  const [search, setSearch] = useState('')
   const [failed, setFailed] = useState<string>()
   // Selected with no tenant yet is kept here until one is chosen
   const [choosing, setChoosing] = useState<string[]>([])
@@ -24,15 +25,14 @@ function AppCatalogEditor() {
     setFailed(undefined)
     AppCatalog.setOffer(app, audience, to).catch(fail)
   }
-  const words = search.trim().toLowerCase()
-  const apps = (data?.apps ?? []).filter((a) => !words || `${a.name} ${a.description}`.toLowerCase().includes(words)).sort(bundlesFirst)
+  const { shown: apps, box } = useListSearch([...(data?.apps ?? [])].sort(bundlesFirst), (a) => ({ id: a.app, title: a.name, keywords: a.app, text: a.description }))
 
   return (
     <Stack spacing={1} sx={{ height: '100%', boxSizing: 'border-box', minHeight: 0, p: 2, overflow: 'auto' }}>
       <Typography variant="body2" color="text.secondary">
         Tenants can install only the applications offered to them. Withdrawing an offer leaves the application where it is installed. Offering a bundle also offers the applications in it.
       </Typography>
-      <TextField size="small" label="Search applications" value={search} onChange={(e) => setSearch(e.target.value)} sx={{ maxWidth: 400 }} />
+      <ListSearchBox {...box} label="Search applications" sx={{ maxWidth: 420 }} />
       {(failed || error) && (
         <Alert severity="error" onClose={failed ? () => setFailed(undefined) : undefined}>
           {failed ?? error?.message}

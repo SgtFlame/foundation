@@ -20,18 +20,26 @@ function parse(value: unknown): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d
 }
 
+// isDateOnly is whether value is a date without a time (2026-11-20). It names
+// a day, not an instant, so it is that day in every zone, and is formatted in
+// UTC, where parse puts its midnight (forge 099-038)
+export function isDateOnly(value: unknown): boolean {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+}
+
 // dayKey is the local date of value in zone, YYYY-MM-DD ('' for a value
 // that is not a time), so a list splits days at the viewer's midnight
 export function dayKey(value: unknown, zone?: string): string {
   const d = parse(value)
   if (!d) return ''
+  if (isDateOnly(value)) return value as string
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d)
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? ''
   return `${get('year')}-${get('month')}-${get('day')}`
 }
 
 // daysBetween counts calendar days from key a to key b (b later is positive)
-function daysBetween(a: string, b: string): number {
+export function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / day)
 }
 
@@ -59,14 +67,36 @@ function relative(d: Date, now: Date, locale?: string): string {
   return capital(new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'second'))
 }
 
+// dateText is stampText for a value that is only a date, d its midnight UTC
+function dateText(value: string, d: Date, format: StampFormat, now: Date, { locale, zone }: StampOptions): string {
+  const show = (f: Intl.DateTimeFormatOptions) => d.toLocaleDateString(locale, { ...f, timeZone: 'UTC' })
+  const today = dayKey(now, zone)
+  const ago = daysBetween(value, today)
+  switch (format) {
+    case 'time':
+      return ''
+    case 'date':
+    case 'dateTime':
+      return show({ dateStyle: 'medium' })
+    case 'relative':
+      return ago === 0 ? relativeDay(0, locale) : relative(d, new Date(`${today}T00:00:00Z`), locale)
+  }
+  if (ago === 0 || ago === 1) return relativeDay(-ago, locale)
+  if (ago > 1 && ago < 7) return show({ weekday: 'short' })
+  if (ago >= 0 && value.slice(0, 4) === today.slice(0, 4)) return show({ month: 'short', day: 'numeric' })
+  return show({ month: 'short', day: 'numeric', year: 'numeric' })
+}
+
 // stampText is how a stamp reads: auto is the time today, Yesterday and the
 // time, the weekday and time within the week, the date and time this year
-// and the date before; '' for a value that is not a time
+// and the date before; '' for a value that is not a time. A value that is
+// only a date reads the same way without a time of day
 export function stampText(value: unknown, format: StampFormat = 'auto', o: StampOptions = {}): string {
   const d = parse(value)
   if (!d) return ''
   const { locale, zone } = o
   const now = o.now ?? new Date()
+  if (isDateOnly(value)) return dateText(value as string, d, format, now, o)
   const time = () => d.toLocaleTimeString(locale, { timeStyle: 'short', timeZone: zone })
   switch (format) {
     case 'time':
@@ -108,11 +138,13 @@ export function offsetText(minutes: number): string {
 }
 
 // stampTitle is a stamp's tooltip: the full date and time with seconds, the
-// zone's short name where the language has one, and its offset
+// zone's short name where the language has one, and its offset; the full
+// date alone for a value that is only a date
 export function stampTitle(value: unknown, o: StampOptions = {}): string {
   const d = parse(value)
   if (!d) return ''
   const { locale, zone } = o
+  if (isDateOnly(value)) return d.toLocaleDateString(locale, { dateStyle: 'full', timeZone: 'UTC' })
   const main = d.toLocaleString(locale, { dateStyle: 'full', timeStyle: 'medium', timeZone: zone })
   const short = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'short' }).formatToParts(d).find((p) => p.type === 'timeZoneName')?.value ?? ''
   const off = offsetText(offsetMinutes(d, zone))
@@ -124,12 +156,15 @@ export function stampTitle(value: unknown, o: StampOptions = {}): string {
 export function dayLabel(value: unknown, o: StampOptions = {}): string {
   const d = parse(value)
   if (!d) return ''
-  const { locale, zone } = o
+  const { locale } = o
   const now = o.now ?? new Date()
-  const ago = daysBetween(dayKey(d, zone), dayKey(now, zone))
+  const key = dayKey(value, o.zone)
+  const today = dayKey(now, o.zone)
+  const zone = isDateOnly(value) ? 'UTC' : o.zone
+  const ago = daysBetween(key, today)
   if (ago === 0 || ago === 1) return relativeDay(-ago, locale)
   if (ago > 1 && ago < 7) return d.toLocaleDateString(locale, { weekday: 'long', timeZone: zone })
-  const sameYear = dayKey(d, zone).slice(0, 4) === dayKey(now, zone).slice(0, 4)
+  const sameYear = key.slice(0, 4) === today.slice(0, 4)
   return d.toLocaleDateString(locale, sameYear ? { month: 'long', day: 'numeric', timeZone: zone } : { month: 'long', day: 'numeric', year: 'numeric', timeZone: zone })
 }
 

@@ -9,6 +9,9 @@ import (
 type Service interface {
 	Embed(args EmbedArgs) EmbedResponse
 	Describe(args DescribeArgs) DescribeResponse
+	// Rank orders the items of a short list by how close their meaning is
+	// to a query's (forge 89i), for a list the caller already holds.
+	Rank(args RankArgs) RankResponse
 }
 
 // Purpose tells providers that embed documents and queries differently (such
@@ -52,4 +55,32 @@ type DescribeResponse struct {
 	Model      string
 	Dimensions int
 	MaxBatch   int // texts per provider call
+}
+
+// MaxRankItems is the most items one Rank takes.
+const MaxRankItems = 1000
+
+// RankItem is one item of a list: its id there and what it says.
+type RankItem struct {
+	ID   string
+	Text string
+}
+
+type RankArgs struct {
+	features.ServiceArgs
+	Query string
+	Items []RankItem
+	Limit int // the most matches; 10 when 0
+}
+
+type RankMatch struct {
+	ID    string
+	Score float64 // cosine similarity to the query
+}
+
+// RankResponse is the items closest to the query, best first, without those
+// far behind the best.
+type RankResponse struct {
+	Common  features.ServiceResponse
+	Matches []RankMatch
 }
