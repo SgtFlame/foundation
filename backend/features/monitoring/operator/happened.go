@@ -194,6 +194,7 @@ type alert struct {
 	State     string          `json:"state"`
 	Severity  string          `json:"severity"`
 	ValueText string          `json:"valueText"`
+	Detail    string          `json:"detail"`
 	Rule      string          `json:"rule"`
 	Since     time.Time       `json:"since"`
 	OpenedAt  time.Time       `json:"openedAt"`
@@ -260,7 +261,7 @@ func (d Deps) alerts(call tools.Call) (tools.Result, error) {
 		}
 		r := rules[one.Rule]
 		o := map[string]any{"alert": one.ID, "title": title, "state": one.State, "severity": one.Severity, "value": one.ValueText, "since": when(one.Since, loc), "openedAt": when(one.OpenedAt, loc)}
-		for k, v := range map[string]string{"whatToDo": r.Advice, "figure": r.Expr, "logs": r.Logs, "unit": r.Unit, "note": one.Note, "heldBack": one.HeldBack} {
+		for k, v := range map[string]string{"whatToDo": r.Advice, "figure": r.Expr, "logs": r.Logs, "unit": r.Unit, "note": one.Note, "logSays": one.Detail, "heldBack": one.HeldBack} {
 			if v != "" {
 				o[k] = v
 			}
