@@ -2627,3 +2627,6 @@ A workbench tab of another tenant's app (`AppEditorObject.tenant`) opens its pag
 ### Forge 68z-1
 
 Messages with formatting: `chat.text`, `chat.textField` and the box and WYSIWYG editor behind them and `chat.composer`, and `plainMarkdown` in expressions (`documentation/ServerUI.md` and `Cognition.md` › *Changed in forge 68z-1*).
+
+### Forge 099-065: a long side menu scrolls by itself (2026-12-25)
+The children of a `mui.stack` that is a filled row scroll by themselves when they are taller than it (`renderers/mui/components.tsx` `rowOf`), so an app's side menu no longer runs out below its background and takes the page with it ([ServerUI.md](ServerUI.md) › *Changed in forge 099-065*). Checked by Forge's walk `099-065.cjs`.
