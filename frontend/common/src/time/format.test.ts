@@ -83,3 +83,31 @@ test('relative times', () => {
   assert.equal(stampText('2026-12-01T17:55:00Z', 'relative', { now, locale: 'en-US' }), '5 min. ago')
   assert.equal(stampText('2026-12-01T17:59:50Z', 'relative', { now, locale: 'en-US' }), 'Now')
 })
+
+test('a value that is only a date is the same day in every zone (forge 099-038)', () => {
+  const now = new Date('2026-12-03T15:00:00Z')
+  for (const zone of [chicago, 'UTC', 'Asia/Tokyo']) {
+    const o = { now, locale: 'en-US', zone }
+    assert.equal(dayKey('2026-11-20', zone), '2026-11-20')
+    assert.equal(stampText('2026-11-20', 'date', o), 'Nov 20, 2026')
+    assert.equal(stampText('2026-11-20', 'dateTime', o), 'Nov 20, 2026')
+    assert.equal(stampText('2026-11-20', 'time', o), '')
+    assert.equal(stampText('2026-11-20', 'auto', o), 'Nov 20')
+    assert.equal(stampText('2025-11-20', 'auto', o), 'Nov 20, 2025')
+    assert.equal(stampTitle('2026-11-20', o), 'Friday, November 20, 2026')
+    assert.equal(dayLabel('2026-11-20', o), 'November 20')
+  }
+  // An instant still follows the zone
+  assert.equal(stampText('2026-11-20T00:00:00Z', 'date', { now, locale: 'en-US', zone: chicago }), 'Nov 19, 2026')
+  assert.equal(stampText('2026-13-45', 'date', { now }), '')
+})
+
+test('a date counts days from today in the zone', () => {
+  // 9 PM on Dec 2 in Chicago, already Dec 3 in Tokyo
+  const now = new Date('2026-12-03T03:00:00Z')
+  for (const format of ['auto', 'relative'] as const) {
+    assert.equal(stampText('2026-12-02', format, { now, locale: 'en-US', zone: chicago }), 'Today')
+    assert.match(stampText('2026-12-02', format, { now, locale: 'en-US', zone: 'Asia/Tokyo' }), /^yesterday$/i)
+  }
+  assert.equal(dayLabel('2026-12-02', { now, locale: 'en-US', zone: chicago }), 'Today')
+})
