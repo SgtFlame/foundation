@@ -204,6 +204,12 @@ A **managed Volume** is a Volume only a deploy writes, at `<tenant root>/managed
 - **The first** is forge's documentation, the *Axiom Documentation* (`axiom-docs`, class `public`), deployed by `forge docs deploy` from an allow list in forge.
 - Tests: `volumeservice/impl` `TestDeployManagedVolume`, `index/source` `TestGlobalVolumesSearched`, `collabservice/impl` `TestGlobalVolumeRooms`.
 
+### Changed in forge 170j-8: what a release carries, and apps' documents
+- `volumeservice.ShipManaged(base, tenant, events, deploy, class)` puts a managed Volume a server was built with in place at its start, into the global tenant when it is `Global`, else into `tenant`. `managed.shipped` stamps its files, title, reach, apps and class: the same content is left alone, so a deploy made by hand since stays until a release carries something else.
+- A deploy's `apps` (`{appId: file}`, kept as `managed.apps`) names the file that documents an application; one naming a file outside the deploy is refused. `volumeservice.DocumentOf(args, base, app)` finds it, in the caller's own tenant's managed Volumes first, then the global ones, for a caller who may read it, never a guest.
+- Setting an AI provider's key indexes the Volumes' files that are not indexed yet, as a new embedding model does, rather than at the next start.
+- Test: `volumeservice/impl` `TestShipManaged`.
+
 ## Built in forge 88g: inviting people to a tenant of their own
 Administration › Users has **Invite someone** and an **Invitations** tab for who holds `user.invite`, `tenant.create` and `appCatalog.offer` on `app` (today a *Super Administrator*). Not in single-user mode (409 `no_accounts`), which a first invited person would end.
 

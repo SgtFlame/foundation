@@ -116,3 +116,70 @@ func same(got []string, want ...string) bool {
 	}
 	return true
 }
+
+// What a release ships is put in place once (forge 170j-8): a deploy made by
+// hand stays until a release ships something else, and an app's document is
+// found by those who may read its Volume.
+func TestShipManaged(t *testing.T) {
+	base := t.TempDir()
+	d := volumeservice.Deploy{Name: "axiom-docs", Title: "Axiom Documentation", Global: true, Apps: map[string]string{"sales": "apps/CRM.md"},
+		Files: []volumeservice.ManagedFile{{Path: "apps/CRM.md", Text: "# CRM"}}}
+	ship := func(want bool) {
+		t.Helper()
+		if done, err := volumeservice.ShipManaged(base, 0, nil, d, dataclass.Public); err != nil || done != want {
+			t.Fatalf("shipped %v, %v", done, err)
+		}
+	}
+	file := filepath.Join(volumeservice.ManagedDir(kbservice.TenantRoot(base, features.GlobalTenantID), "axiom-docs"), "apps", "CRM.md")
+	reads := func(want string) {
+		t.Helper()
+		if got, _ := os.ReadFile(file); string(got) != want {
+			t.Fatalf("the file holds %q, not %q", got, want)
+		}
+	}
+	ship(true)
+	ship(false)
+	s := &service{root: base, events: volumeservice.NewFileEvents()}
+	admin := features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: 1, TenantID: 3}}
+	if r := s.Deploy(volumeservice.DeployArgs{ServiceArgs: admin, Name: d.Name, Title: d.Title, Global: true, Class: dataclass.Public, Apps: d.Apps,
+		Files: []volumeservice.ManagedFile{{Path: "apps/CRM.md", Text: "# CRM, by hand"}}}); r.Common.Code != 200 {
+		t.Fatalf("deploy: %+v", r.Common)
+	}
+	ship(false)
+	reads("# CRM, by hand")
+	d.Files[0].Text = "# CRM, next release"
+	ship(true)
+	reads("# CRM, next release")
+
+	if m, _ := volumeservice.ManagedOf(kbservice.TenantRoot(base, features.GlobalTenantID), "axiom-docs"); m.Class != dataclass.Public {
+		t.Fatalf("class %q", m.Class)
+	}
+	if p, ok := volumeservice.DocumentOf(admin, base, "sales"); !ok || p != "managed/axiom-docs/apps/CRM.md" {
+		t.Fatalf("a member of another tenant finds %q, %v", p, ok)
+	}
+	if _, ok := volumeservice.DocumentOf(admin, base, "other"); ok {
+		t.Fatal("an app without a document has one")
+	}
+	guest := admin
+	guest.Principal.Guest = true
+	if _, ok := volumeservice.DocumentOf(guest, base, "sales"); ok {
+		t.Fatal("a guest finds it")
+	}
+	// One of a single tenant is that tenant's alone
+	ops := volumeservice.Deploy{Name: "operations", Apps: map[string]string{"infraops": "I.md"}, Files: []volumeservice.ManagedFile{{Path: "I.md", Text: "# I"}}}
+	if _, err := volumeservice.ShipManaged(base, 3, nil, ops, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := volumeservice.DocumentOf(admin, base, "infraops"); !ok {
+		t.Fatal("its own tenant does not find it")
+	}
+	other := admin
+	other.Principal.TenantID = 4
+	if _, ok := volumeservice.DocumentOf(other, base, "infraops"); ok {
+		t.Fatal("another tenant finds it")
+	}
+	ops.Apps["infraops"] = "missing.md"
+	if _, err := volumeservice.ShipManaged(base, 3, nil, ops, ""); err == nil {
+		t.Fatal("an app's document outside the deploy was taken")
+	}
+}

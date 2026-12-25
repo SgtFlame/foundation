@@ -15,6 +15,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/dataclass"
+	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
 )
 
 // Managed Volumes (forge 170j-6, documentation/MultiTenant.md › Changed
@@ -46,6 +47,8 @@ type Deploy struct {
 	Title  string
 	Global bool
 	Files  []ManagedFile
+	// Apps names the file that documents an application, by app id (forge 170j-8).
+	Apps   map[string]string
 	DryRun bool
 }
 
@@ -95,6 +98,11 @@ func CheckDeploy(d Deploy) error {
 			return fmt.Errorf("%q is in the deploy twice", f.Path)
 		}
 		seen[f.Path] = true
+	}
+	for app, p := range d.Apps {
+		if app == "" || !seen[p] {
+			return fmt.Errorf("the documentation of the app %q is %q, which is not in the deploy", app, p)
+		}
 	}
 	return nil
 }
@@ -187,10 +195,79 @@ func DeployManaged(root string, events FileEvents, d Deploy) (Deployed, error) {
 	}
 	// The marker last: a deploy cut short is finished by the next, and
 	// the Volume's version is only the new one once its files are.
+	shipped := ""
+	if marker.Managed != nil {
+		shipped = marker.Managed.Shipped
+	}
 	marker.Managed = &Managed{Name: d.Name, Title: d.Title, Global: d.Global, Version: out.Version,
-		DeployedAt: time.Now().UTC(), Files: len(d.Files)}
+		DeployedAt: time.Now().UTC(), Files: len(d.Files), Apps: d.Apps, Shipped: shipped}
 	data, _ := json.MarshalIndent(marker, "", "  ")
 	return out, writeAtomic(filepath.Join(dir, MarkerFile), data)
+}
+
+// ShipManaged deploys what a release carries itself (forge 170j-8) into
+// base: the global tenant's root when d.Global, else tenant's. A bundle
+// already shipped is left alone, so a deploy made by hand since stays until
+// a release carries something else. It reports whether it deployed.
+func ShipManaged(base string, tenant uint64, events FileEvents, d Deploy, class dataclass.Class) (bool, error) {
+	if d.Global {
+		tenant = features.GlobalTenantID
+	}
+	root := kbservice.TenantRoot(base, tenant)
+	stamp, err := json.Marshal([]any{ManagedVersion(d.Files), d.Title, d.Global, d.Apps, class})
+	if err != nil {
+		return false, err
+	}
+	sum := sha256.Sum256(stamp)
+	shipped := hex.EncodeToString(sum[:8])
+	if m, ok := ManagedOf(root, d.Name); ok && m.Managed.Shipped == shipped {
+		return false, nil
+	}
+	d.DryRun = false
+	if _, err := DeployManaged(root, events, d); err != nil {
+		return false, err
+	}
+	if class == dataclass.Default {
+		class = ""
+	}
+	marker, err := ReadMarker(ManagedDir(root, d.Name))
+	if err != nil {
+		return false, err
+	}
+	marker.Class, marker.Managed.Shipped = class, shipped
+	data, _ := json.MarshalIndent(marker, "", "  ")
+	return true, writeAtomic(filepath.Join(ManagedDir(root, d.Name), MarkerFile), data)
+}
+
+// DocumentOf is the file that documents an application, as a path from the
+// caller's root (managed/<name>/…, which Locate finds), for a caller who may
+// read it: one of a managed Volume of the caller's tenant, else of a global
+// one. False when no deployed Volume documents the app.
+func DocumentOf(args features.ServiceArgs, base, app string) (string, bool) {
+	if args.Principal.Guest {
+		return "", false // guests have no workbench to open it in
+	}
+	own := kbservice.RootFor(base, args.Principal)
+	roots := []string{own}
+	if global := kbservice.TenantRoot(base, features.GlobalTenantID); global != own {
+		roots = append(roots, global)
+	}
+	for i, root := range roots {
+		entries, err := os.ReadDir(filepath.Join(root, ManagedFolder))
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			m, ok := ManagedOf(root, e.Name())
+			if !ok || m.Managed.Apps[app] == "" || (i > 0 && !m.Managed.Global) {
+				continue
+			}
+			if May(args, root, ManagedDir(root, e.Name()), "read") {
+				return ManagedFolder + "/" + e.Name() + "/" + m.Managed.Apps[app], true
+			}
+		}
+	}
+	return "", false
 }
 
 // ManagedOf reads the managed Volume name's marker in root.

@@ -69,6 +69,10 @@ type Deps struct {
 	// catalog's); nil lets every app be installed. The service principal,
 	// which seeding and the catalog install as, is not asked.
 	Offered func(ctx context.Context, tenant uint64, app string) (bool, error)
+	// Documentation is the Volume file that documents an app, for a caller
+	// who may read it (volumeservice.DocumentOf, forge 170j-8); nil, or
+	// false, gives the app no Documentation link.
+	Documentation func(args features.ServiceArgs, app string) (string, bool)
 }
 
 type change struct {

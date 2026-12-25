@@ -112,6 +112,7 @@ type DeployArgs struct {
 	Global bool // the global tenant's, read by every member of every tenant
 	Class  dataclass.Class
 	Files  []ManagedFile
+	Apps   map[string]string // the file documenting an application, by app id (forge 170j-8)
 	DryRun bool
 }
 
