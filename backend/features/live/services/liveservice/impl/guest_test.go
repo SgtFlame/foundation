@@ -13,6 +13,7 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
+	"github.com/SgtFlame/foundation/backend/features/live/presence"
 	"github.com/SgtFlame/foundation/backend/features/live/project"
 	"github.com/SgtFlame/foundation/backend/features/live/services/liveservice"
 	"github.com/SgtFlame/foundation/backend/features/live/subscribe"
@@ -98,6 +99,8 @@ func guestCore(t *testing.T) liveservice.Service {
 	live.Queries.Register(reg, live.Query{Descriptor: extensions.Descriptor{ID: "test.count"}, Title: "Count", Run: run, Guests: true})
 	live.Queries.Register(reg, live.Query{Descriptor: extensions.Descriptor{ID: "test.secret"}, Title: "Secret", Run: run})
 	ns := natsd.StartTest(t)
+	here := presence.New(ns.JS(), nil)
+	presence.Contribute(reg, func() *presence.Presence { return here })
 	p := project.New(ns.JS(), reg)
 	t.Cleanup(p.Close)
 	return New(WithBus(bus.New(p)), WithSubscriptions(subscribe.New(p, reg)), WithStore(p), WithRegistry(reg))
@@ -197,6 +200,16 @@ func TestGuestFrames(t *testing.T) {
 	if e := g.expect("subError", "s2"); e["errorCode"] != "not_for_guests" {
 		t.Fatalf("unmarked query: %v", e)
 	}
+
+	// Presence outside the Nexus app's records is refused, as a refusal and
+	// not as a failure of the server, which would raise an alert (forge
+	// 099-043).
+	g.send(liveservice.SubscribeFrame{Sub: "p1", Query: "live.presence", Params: json.RawMessage(`{"object":"people.online"}`), Tenant: "7"})
+	if e := g.expect("subError", "p1"); e["errorCode"] != "not_for_guests" || e["code"] != float64(403) || e["message"] != "guests cannot see who is here" {
+		t.Fatalf("presence outside: %v", e)
+	}
+	g.send(liveservice.SubscribeFrame{Sub: "p2", Query: "live.presence", Params: json.RawMessage(`{"object":"record_nexusChannel.c1"}`), Tenant: "7"})
+	g.expect("snapshot", "p2")
 
 	// Once the membership ends, the next frame there is refused.
 	book.set(guest, 7, false)

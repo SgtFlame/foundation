@@ -286,7 +286,7 @@ func Contribute(reg *extensions.Registry, presence func() *Presence) {
 				var p struct{ Object string }
 				_ = json.Unmarshal(f.Params(), &p)
 				if !GuestObject(p.Object) {
-					return live.Log.Code("not_for_guests").Errorf("guests see presence only in the Nexus app's records")
+					return live.Log.Code("not_for_guests").Public("guests cannot see who is here").Errorf("guests see presence only in the Nexus app's records")
 				}
 			}
 			return presence().run(f)
@@ -301,7 +301,7 @@ func (p *Presence) run(f live.Feed) error {
 		return log.Code("invalid_object").Errorf("%q is not an object (<type>.<id>)", params.Object)
 	}
 	if !Allowed(f.Args().Principal, params.Object) {
-		return log.Code("forbidden").Errorf("%s is another person's", params.Object)
+		return log.Code("forbidden").Public("you cannot see who is here").Errorf("%s is another person's", params.Object)
 	}
 	ctx := f.Context()
 	tenant := f.Args().Principal.TenantID

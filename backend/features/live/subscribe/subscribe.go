@@ -115,7 +115,7 @@ func (s *Subscriptions) open(args OpenArgs, m *measured) *features.ServiceRespon
 				return
 			}
 			if err != nil {
-				args.Sink.Failed(*args.Fail(http.StatusInternalServerError, log.Wrapf(err, "query %s failed", args.Query)))
+				args.Sink.Failed(*args.Fail(live.StatusOf(err), log.Wrapf(err, "query %s failed", args.Query)))
 				return
 			}
 			if !again {

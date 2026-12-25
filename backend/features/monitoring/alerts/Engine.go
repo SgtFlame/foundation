@@ -115,6 +115,7 @@ type alert struct {
 	State       string            `json:"state"`
 	Severity    string            `json:"severity"`
 	ValueText   string            `json:"valueText"`
+	Detail      string            `json:"detail"`
 	Since       time.Time         `json:"since"`
 	OpenedAt    time.Time         `json:"openedAt"`
 	ClosedAt    *time.Time        `json:"closedAt"`
@@ -377,9 +378,13 @@ func (e *Engine) open(ctx context.Context, r Rule, t thing, key string, s spell,
 	id := r.ID + "_" + ctl.ScriptKey(ctl.HashOf([]byte(key)))[7:15] + "_" + text(number)
 	subject := words(t.labels, names)
 	log.Info(ctx, "alert: %s: %s", r.Title, subject)
-	return create(ctx, d, EntityAlert, id, "mon-open-"+id, map[string]any{
+	values := map[string]any{
 		"title": r.Title, "rule": r.ID, "subject": subject, "subjectKey": key, "labels": t.labels, "number": number, "state": "open",
-		"severity": r.severity(v), "value": v, "valueText": figures.Say(v, r.Unit), "since": s.since.UTC(), "openedAt": now.UTC()})
+		"severity": r.severity(v), "value": v, "valueText": figures.Say(v, r.Unit), "since": s.since.UTC(), "openedAt": now.UTC()}
+	if detail := e.detail(ctx, r, t.labels, now); detail != "" {
+		values["detail"] = detail
+	}
+	return create(ctx, d, EntityAlert, id, "mon-open-"+id, values)
 }
 
 func (e *Engine) end(ctx context.Context, a alert, now time.Time, how string) error {

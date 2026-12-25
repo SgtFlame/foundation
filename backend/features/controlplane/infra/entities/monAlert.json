@@ -17,6 +17,7 @@
       {"id": "urgent", "name": "Urgent"}, {"id": "soon", "name": "Soon"}], "default": "soon"},
     {"id": "value", "name": "Figure", "type": "number", "description": "The figure when it opened, or when it became urgent"},
     {"id": "valueText", "name": "Figure in words", "type": "text", "description": "That figure as a person reads it"},
+    {"id": "detail", "name": "What the log says", "type": "text", "description": "The commonest message among the log records that opened it; empty for an alert about figures"},
     {"id": "since", "name": "Since", "type": "dateTime", "description": "When the limit was passed"},
     {"id": "openedAt", "name": "Opened", "type": "dateTime", "description": "When it had lasted long enough to be an alert"},
     {"id": "seenAt", "name": "Seen", "type": "dateTime", "description": "When somebody marked it seen"},
