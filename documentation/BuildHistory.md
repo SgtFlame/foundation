@@ -2568,3 +2568,15 @@ A page left open over a deploy asks to be reloaded when a file of its build is g
 ### Forge 099-051
 
 *Focus field* (`ui.focus`): a handler puts the person's cursor in a record's markdown field, waiting for its editor to appear (2026-12-25; `ServerUI.md`).
+
+### Forge 099-052
+
+A reply that found tools partway no longer fails with *bound to a different conversation* (`AIChatEmbed.md`, `Tools.md`). Code that changes the system text, the tools or earlier messages within a run breaks the newest Claude models' thinking: add tools with `ToolSpec.Found`, and test with `anthropictest.Server.Thinks`.
+
+### Forge 099-053
+
+*Debug this round* sits beside *Branch from here*, so it shows wherever that does, and the Role Editor's filter finds a permission by its name (`conversation.debug`).
+
+### Forge 099-054
+
+`workbench/TabBoundary.tsx` around every editor and border tab: a tab that fails says why, offers a reload when its file did not load, and is logged.
