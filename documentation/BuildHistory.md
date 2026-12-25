@@ -2581,6 +2581,10 @@ A reply that found tools partway no longer fails with *bound to a different conv
 
 `workbench/TabBoundary.tsx` around every editor and border tab: a tab that fails says why, offers a reload when its file did not load, and is logged.
 
+### Forge 23d-8
+
+An open page learns by itself that Axiom was upgraded, and asks to be reloaded with *Reload* and *Later* (`maintenance/staleBuild.ts`, `ControlPlane.md` › *Maintenance notices*). A client's entry calls `watchBuild(live)`, now with its live connection; `VITE_VERSION` at build time names the version.
+
 ### Forge 88i
 A new group may be a copy of another: `groupservice.Save` takes `Clone` and `ClonePeople` ([RBAC.md](RBAC.md) › *Changed in forge 88i*; 2026-12-25).
 
