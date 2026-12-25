@@ -272,6 +272,9 @@ func (p *Projections) allowAtomic(ctx context.Context, js jetstream.JetStream, s
 	return nil
 }
 
+// consumerName is a projector's durable consumer.
+func consumerName(id string) string { return "prj_" + strings.ReplaceAll(id, ".", "_") }
+
 // run starts the projector's durable consumer on the stream. MaxAckPending
 // 1 keeps events strictly in order.
 func (p *Projections) run(ctx context.Context, tenant uint64, pr live.Projector, stream jetstream.Stream, kv jetstream.KeyValue) error {
@@ -289,7 +292,7 @@ func (p *Projections) run(ctx context.Context, tenant uint64, pr live.Projector,
 		}
 	}
 	cons, err := stream.CreateOrUpdateConsumer(ctx, jetstream.ConsumerConfig{
-		Durable: "prj_" + strings.ReplaceAll(pr.ID, ".", "_"), Description: "Keeps the projection " + cmp.Or(pr.Title, pr.ID) + ".", FilterSubjects: filters,
+		Durable: consumerName(pr.ID), Description: "Keeps the projection " + cmp.Or(pr.Title, pr.ID) + ".", FilterSubjects: filters,
 		AckPolicy: jetstream.AckExplicitPolicy, DeliverPolicy: jetstream.DeliverAllPolicy, MaxAckPending: 1, AckWait: 30 * time.Second,
 	})
 	if err != nil {
@@ -742,7 +745,7 @@ func (p *Projections) Settle(ctx context.Context, tenant uint64, projector strin
 		return log.Wrap(err)
 	}
 	last := info.State.LastSeq
-	cons, err := stream.Consumer(ctx, "prj_"+strings.ReplaceAll(pr.ID, ".", "_"))
+	cons, err := stream.Consumer(ctx, consumerName(pr.ID))
 	if err != nil {
 		return log.Wrap(err)
 	}
@@ -770,6 +773,31 @@ func (p *Projections) Settle(ctx context.Context, tenant uint64, projector strin
 		case <-time.After(wait):
 		}
 	}
+}
+
+// Resume starts a projector that has run in the tenant before, in this
+// process or an earlier one, so it goes on folding without waiting to be
+// read; it reports whether there was one. One that never ran is left for
+// its first read. For a projection that nothing reads as its events come,
+// such as the operation log (forge 099-060).
+func (p *Projections) Resume(ctx context.Context, tenant uint64, projector string) (bool, error) {
+	pr, err := p.resolve(ctx, tenant, projector)
+	if err != nil {
+		return false, err
+	}
+	js, err := p.JetStreamFor(ctx, tenant)
+	if err != nil {
+		return false, err
+	}
+	_, err = js.Consumer(ctx, live.StreamName(tenant, pr.Area), consumerName(pr.ID))
+	if errors.Is(err, jetstream.ErrStreamNotFound) || errors.Is(err, jetstream.ErrConsumerNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, log.Wrapf(err, "cannot look for projector %s", pr.ID)
+	}
+	_, err = p.Bucket(ctx, tenant, projector)
+	return err == nil, err
 }
 
 // SettleOnce waits, the first time this process reads a projector's
@@ -810,7 +838,7 @@ func (p *Projections) Folded(ctx context.Context, tenant uint64, projector strin
 	if err != nil {
 		return nil, err
 	}
-	cons, err := stream.Consumer(ctx, "prj_"+strings.ReplaceAll(pr.ID, ".", "_"))
+	cons, err := stream.Consumer(ctx, consumerName(pr.ID))
 	if err != nil {
 		return nil, log.Wrap(err)
 	}

@@ -164,6 +164,34 @@ func Contribute(reg *extensions.Registry) {
 	})
 }
 
+// settleWithin is the longest that the log's first read waits for it.
+const settleWithin = 5 * time.Second
+
+// settlesOnce is a projection store that can wait for a projector's first
+// fold (project.Projections).
+type settlesOnce interface {
+	SettleOnce(ctx context.Context, tenant uint64, projector string, wait time.Duration)
+}
+
+// resumes is a projection store that can start a projector which ran
+// before (project.Projections).
+type resumes interface {
+	Resume(ctx context.Context, tenant uint64, projector string) (bool, error)
+}
+
+// Resume has a tenant's log, once it has been read, go on folding from the
+// server's start. Nothing reads it as ops come, so it would otherwise fall
+// behind by every change made until someone opens an Activity tab (forge
+// 099-060).
+func Resume(ctx context.Context, store live.Store, tenant uint64) error {
+	st, ok := store.(resumes)
+	if !ok {
+		return nil
+	}
+	_, err := st.Resume(ctx, tenant, Projector)
+	return err
+}
+
 func run(f live.Feed) error {
 	var q Params
 	if err := json.Unmarshal(f.Params(), &q); err != nil {
@@ -178,6 +206,12 @@ func run(f live.Feed) error {
 			return log.Code("invalid_params").Wrap(err)
 		}
 		q.scope = &scope
+	}
+	// The log's first read in this process waits for it to fold what was
+	// committed while nobody read it, such as an upgrade's seeding (forge
+	// 099-060)
+	if st, ok := f.Store().(settlesOnce); ok {
+		st.SettleOnce(f.Context(), f.Args().Principal.TenantID, Projector, settleWithin)
 	}
 	title := storeTitles(f.Store())
 	entries, err := f.Store().Watch(f.Context(), f.Args().Principal.TenantID, Projector, q.pattern())
