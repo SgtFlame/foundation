@@ -2546,3 +2546,5 @@ The `mail.devices` component makes and removes a mailbox's device passwords with
 ### Forge 099-042
 
 `LogRow`'s level colours follow the colour scheme (`levelStyles`): a tint of the level's colour over the page's background, on the record's line only. A fixed background under text from the theme cannot be read in one of the two schemes (2026-12-25).
+
+- **Forge 45h** (2026-12-25): a form's `submitText` is its button's text, *Send* when empty; `form.revert` drops a form's unpublished changes, which `forms.definition`'s `changed` tells of (`Forms.md` › *Built in forge 45h*).
