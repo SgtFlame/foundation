@@ -38,6 +38,7 @@ type connectionView struct {
 	Type     string         `json:"type"`
 	Owner    string         `json:"owner"`
 	Settings map[string]any `json:"settings"`
+	Status   string         `json:"status"`
 }
 
 // FindConnection signs in, switches to the root tenant and gives the id of
@@ -86,7 +87,8 @@ func findConnection(ctx context.Context, c *liveclient.Client, typ, name string)
 // Connect makes or updates the root tenant's connection to a provider
 // account, as the bootstrap does with the service principal it made
 // (forge 23d-1). A connection of the type and name that exists is updated
-// only when a setting differs or secrets are given; one that does not is
+// only when a setting differs or secrets are given, and enabled again when
+// it failed to sign in and nothing differs; one that does not exist is
 // created, owned by the tenant, and needs its secrets. Secrets travel only
 // in the command, which the server seals before anything stores it.
 func Connect(ctx context.Context, c *liveclient.Client, a ConnectArgs) (ConnectResult, error) {
@@ -129,6 +131,12 @@ func Connect(ctx context.Context, c *liveclient.Client, a ConnectArgs) (ConnectR
 		}
 	}
 	if len(changed) == 0 && len(a.Secrets) == 0 {
+		if v.Status == "error" { // nothing to change, but no call reaches it until it is tried again (forge 099-048)
+			if _, err := send("connection.enable", v.ID, map[string]any{}); err != nil {
+				return ConnectResult{}, err
+			}
+			return ConnectResult{ID: v.ID, Updated: true}, nil
+		}
 		return ConnectResult{ID: v.ID}, nil
 	}
 	args := map[string]any{}
