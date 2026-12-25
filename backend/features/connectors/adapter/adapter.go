@@ -257,8 +257,8 @@ type Options struct {
 	LeaseEvery time.Duration
 	// Host names this process in its leases (the host name when empty).
 	Host string
-	// AnnounceEvery is how often announcements are refreshed (5s), and
-	// TTL how long one stays online unrefreshed (three times that).
+	// AnnounceEvery is how often this instance's heartbeat is written (5s),
+	// and TTL how long its types stay online without one (three times that).
 	AnnounceEvery time.Duration
 	TTL           time.Duration
 	// MaxConcurrent is how many calls run at once (64).
@@ -464,7 +464,10 @@ func (s *server) run(ctx context.Context) error {
 			}
 		}()
 	}
-	s.announce(ctx)
+	// Every type once, then only a heartbeat for them all; the types again
+	// before the bucket drops them, or when one could not be written
+	announced := time.Now()
+	written := s.announce(ctx, s.announcements())
 	// Event sources: this instance contends for the leases of its types'
 	s.wg.Add(1)
 	go func() {
@@ -481,7 +484,10 @@ loop:
 		case <-ctx.Done():
 			break loop
 		case <-tick.C:
-			s.announce(ctx)
+			if !written || time.Since(announced) >= connectors.ReannounceEvery {
+				announced, written = time.Now(), s.announce(ctx, s.announcements())
+			}
+			s.announce(ctx, []connectors.Announcement{s.heartbeat()})
 		case <-idle.C:
 			s.closeIdle()
 		}
@@ -492,7 +498,7 @@ loop:
 	// Gone at once rather than when the announcements expire
 	bg, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	for _, a := range s.announcements() {
+	for _, a := range append(s.announcements(), s.heartbeat()) {
 		_ = s.books.Withdraw(bg, a.Key())
 	}
 	s.mu.Lock()
@@ -533,12 +539,22 @@ func (s *server) announcements() []connectors.Announcement {
 	return out
 }
 
-func (s *server) announce(ctx context.Context) {
-	for _, a := range s.announcements() {
+// heartbeat keeps this instance's announcements from expiring.
+func (s *server) heartbeat() connectors.Announcement {
+	now := time.Now().UTC()
+	return connectors.Announcement{Adapter: s.o.Name, Instance: s.instance, Tenants: s.o.Tenants, At: now, ExpiresAt: now.Add(s.o.TTL)}
+}
+
+// announce reports whether every announcement was written.
+func (s *server) announce(ctx context.Context, all []connectors.Announcement) bool {
+	ok := true
+	for _, a := range all {
 		if err := s.books.Announce(ctx, a); err != nil && ctx.Err() == nil {
 			log.Warn(ctx, "announcing %s failed: %v", a.Key(), err)
+			ok = false
 		}
 	}
+	return ok
 }
 
 // receive takes a call from the bus; it runs beside the others, at most

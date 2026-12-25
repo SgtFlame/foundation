@@ -100,15 +100,24 @@ func (b jsBooks) Announcements(ctx context.Context) ([]Announcement, error) {
 		return nil, err
 	}
 	var out []Announcement
+	alive := map[string]time.Time{} // by instance
 	for k := range keys.Keys() {
 		e, err := kv.Get(ctx, k)
 		if err != nil {
 			continue
 		}
 		var a Announcement
-		if json.Unmarshal(e.Value(), &a) == nil {
+		if json.Unmarshal(e.Value(), &a) != nil {
+			continue
+		}
+		if a.Heartbeat() {
+			alive[a.Instance] = a.ExpiresAt
+		} else {
 			out = append(out, a)
 		}
+	}
+	for i, a := range out {
+		out[i] = a.extend(alive[a.Instance])
 	}
 	return out, nil
 }

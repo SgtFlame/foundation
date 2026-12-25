@@ -86,9 +86,11 @@ func ReadCallHeaders(hdr nats.Header) (CallHeaders, error) {
 }
 
 // Announcement is what an adapter instance writes to cx_adapters for
-// each type and surface it serves, and refreshes every few seconds. A
-// type is online while one of its instances' announcements has not
-// expired.
+// each type and surface it serves, when it starts and every
+// ReannounceEvery. One naming neither is the instance's heartbeat, written
+// every few seconds, which keeps all its others from expiring (forge
+// 099-045). A type is online while one of its instances' announcements has
+// not expired.
 type Announcement struct {
 	Adapter  string `json:"adapter"`  // the adapter's name, such as forge or mail-adapter
 	Instance string `json:"instance"` // this instance, unique
@@ -114,6 +116,17 @@ func (a Announcement) Key() string {
 	return "_." + a.Instance
 }
 
+// Heartbeat reports whether the announcement is an instance's heartbeat.
+func (a Announcement) Heartbeat() bool { return a.Type == nil && a.Surface == nil }
+
+// extend is the announcement kept from expiring until, at least.
+func (a Announcement) extend(until time.Time) Announcement {
+	if until.After(a.ExpiresAt) {
+		a.ExpiresAt = until
+	}
+	return a
+}
+
 // Serves reports whether the announcement serves tenant.
 func (a Announcement) Serves(tenant uint64) bool {
 	return len(a.Tenants) == 0 || slices.Contains(a.Tenants, tenant)
@@ -126,12 +139,16 @@ func (a Announcement) Online(now time.Time) bool { return now.Before(a.ExpiresAt
 // refreshes, after which it is gone rather than offline.
 const keepAnnouncements = 10 * time.Minute
 
+// ReannounceEvery is how often an instance writes its types and surfaces
+// again, so that the bucket keeps them.
+const ReannounceEvery = keepAnnouncements / 3
+
 // AdaptersKV is the cx_adapters bucket, made on first use.
 func AdaptersKV(ctx context.Context, js jetstream.JetStream) (jetstream.KeyValue, error) {
 	kv, err := js.KeyValue(ctx, AdaptersBucket)
 	if errors.Is(err, jetstream.ErrBucketNotFound) {
 		kv, err = js.CreateKeyValue(ctx, natsd.KV(jetstream.KeyValueConfig{Bucket: AdaptersBucket, History: 1, TTL: keepAnnouncements,
-			Description: "Connector adapters' announcements: <type>.<instance>, surface.<surface>.<instance> (forge 07b)"}))
+			Description: "Connector adapters' announcements: <type>.<instance>, surface.<surface>.<instance>, and heartbeats: _.<instance> (forge 07b)"}))
 		if errors.Is(err, jetstream.ErrBucketExists) {
 			kv, err = js.KeyValue(ctx, AdaptersBucket)
 		}
