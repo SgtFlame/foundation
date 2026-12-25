@@ -32,6 +32,8 @@ export interface FillView {
   description?: string
   pages: FillPage[]
   fields: FillField[]
+  // the text of the button that sends it; Send when left out
+  submitText?: string
   confirmation?: string
   // where the public page goes after the confirmation
   next?: { url: string; site: string; seconds: number }

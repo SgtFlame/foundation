@@ -110,3 +110,10 @@ The Forms library app (forge iteration 45, `forge/documentation/plans/045-Forms.
 - **Embedded**, the page asks its parent to go (`{type: 'axiom-form-redirect', url}`), and `embed.js` moves the whole page, to https or the form's own site only. In a bare `iframe` the frame then tries to move the page itself; where the browser refuses, the link (`target="_top"`) stays.
 - **In the app**, `forms.fill` gives `next {url, site, seconds}` and `draft`, and `form.fill` shows *Continue to <site>* (a new tab), or in a preview what the public page does (`nextText`); it never leaves the workbench by itself.
 - Tests: `TestConfirmation`, `TestRedirect`, `TestEmbed`; `fill.test.ts`.
+
+## Built in forge 45h: the button's text and going back to the published form
+- A form's **`submitText`** (at most 40 characters) is what the button that sends it says, *Send* when empty: on the public page's last step, and in `form.fill`, where it wins over the component's `submitLabel` (`forms.fill` gives it as `submitText`). Like the confirmation it is read from the form as it is now, so a change shows without publishing again.
+- `CheckSettings` checks it with the confirmation: a longer one is a problem (`submitText`, `too_long`) in `forms.definition`, and `form.publish` refuses it.
+- **`form.revert`** drops a form's unpublished changes in one commit: its title, record type, match, pages, fields and their order, and extra targets become what `form.publish` last froze (`Revert.go`). A published field's id is its record's, so removed fields come back under their own ids, and conditions and answers still fit. What takes effect without publishing stays. With `definition` the form becomes that one instead, so a page can undo a revert. An unpublished form is refused (`form_unpublished`).
+- `forms.definition` gives `changed`: whether a published form differs from what it serves (`Same`, which ignores the targets' order).
+- Tests: `TestRevert`; `TestSubmitText` in `features/forms` and in `features/forms/public`.

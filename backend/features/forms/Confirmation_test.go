@@ -36,3 +36,17 @@ func TestConfirmation(t *testing.T) {
 		t.Errorf("problems %+v", ps)
 	}
 }
+
+func TestSubmitText(t *testing.T) {
+	for in, want := range map[string]string{`"  Join \n now "`: "Join now", `null`: "", `""`: "", `7`: ""} {
+		if got := SubmitTextOf(json.RawMessage(in)); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+	if ps := CheckSubmitText(json.RawMessage(`"Rejoignez-nous dès aujourd’hui, à bientôt"`)); len(ps) != 1 || ps[0].Path != "submitText" {
+		t.Errorf("41 characters: %+v", ps)
+	}
+	if ps := CheckSubmitText(json.RawMessage(`"éééééééééééééééééééééééééééééééééééééééé"`)); len(ps) != 0 {
+		t.Errorf("40 characters: %+v", ps)
+	}
+}

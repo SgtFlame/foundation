@@ -342,6 +342,20 @@ func TestSubmitterPrincipal(t *testing.T) {
 // A confirmation with a redirect says where it goes and in how many
 // seconds, with a link, and goes there without scripts too; an address a
 // form may not send people to leaves the message alone.
+// The button that sends a form says what its settings say, as text, at
+// once (forge 45h).
+func TestSubmitText(t *testing.T) {
+	f := setup(t)
+	token, _ := f.form("public")
+	for _, c := range []struct{ text, want string }{{"", "Send"}, {"Join", "Join"}, {"<b>Join</b>", "&lt;b&gt;Join&lt;/b&gt;"}} {
+		f.ok("record.update", f.formID(token), map[string]any{"entity": forms.EntityForm, "set": map[string]any{"submitText": c.text}})
+		f.all(forms.EntityForm)
+		if _, body := f.get(public.Path + token); !strings.Contains(body, `<button type="submit">`+c.want+`</button>`) {
+			t.Errorf("%q: no button saying %s", c.text, c.want)
+		}
+	}
+}
+
 func TestRedirect(t *testing.T) {
 	f := setup(t)
 	token, ids := f.form("public")

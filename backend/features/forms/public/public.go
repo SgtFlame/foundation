@@ -212,7 +212,9 @@ func find(ctx context.Context, d Deps, token string) (published, bool) {
 // view is what the page template draws.
 type view struct {
 	Title, Description, Action, Upload, Stamp, Error, Message string
-	Script                                                    template.JS
+	// SubmitText is the text of the button that sends the form
+	SubmitText string
+	Script     template.JS
 	// Branding: the tenant's name and logo, the form's theme tokens
 	Brand string
 	// Logo is checked by logoOf (https, or a data: image other than SVG)
@@ -285,6 +287,7 @@ func inputOf(kind string) string {
 func (s *Server) render(c *gin.Context, status int, d Deps, p published, values url.Values, probs []forms.Problem, msg string) {
 	v := view{Title: p.def.Title, Action: c.Request.URL.RequestURI(), Upload: Path + c.Param("token") + "/upload", Error: msg, Script: script}
 	_ = json.Unmarshal(p.form["description"], &v.Description)
+	v.SubmitText = forms.SubmitTextOf(p.form["submitText"])
 	ctx := c.Request.Context()
 	st := settingsOf(ctx, d, p.tenant)
 	s.brand(&v, st, p)

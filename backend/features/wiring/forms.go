@@ -14,7 +14,7 @@ import (
 )
 
 // Forms (forge 45a): the form resource type and form.publish,
-// form.unpublish, form.rotateToken and form.submit, the
+// form.unpublish, form.revert, form.rotateToken and form.submit, the
 // forms.definition, forms.submissions, forms.fill (the Form view, 45c) and forms.share (the Share dialog, 45e-2) queries; the public pages at /f/<token> (forge 45b) with the tenant's forms section (branding, Turnstile; 45b-2b); the forms library app's
 // definitions are features/forms/app, seeded by Forge's starter.
 func init() {
