@@ -747,10 +747,43 @@ func (b *Backend) Get(ctx context.Context, id string) (infra.ProviderHost, error
 }
 
 // List lists the subscription's VMs tagged axiom-host, with their power
-// state.
+// state. Azure gives a VM's tags and size in one list and its power state in
+// another, whose VMs have no tags (forge 099-049).
 func (b *Backend) List(ctx context.Context, region string) ([]infra.ProviderHost, error) {
-	var out []infra.ProviderHost
-	path, q := b.sub()+"/providers/Microsoft.Compute/virtualMachines", url.Values{"statusOnly": {"true"}}
+	all, err := b.vms(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	var ours []vm
+	for _, v := range all {
+		if v.Tags[HostTag] != "" && (region == "" || v.Location == region) {
+			ours = append(ours, v)
+		}
+	}
+	if len(ours) == 0 {
+		return nil, nil
+	}
+	statuses, err := b.vms(ctx, url.Values{"statusOnly": {"true"}})
+	if err != nil {
+		return nil, err
+	}
+	views := map[string]vm{} // by id, whose case differs between Azure's answers
+	for _, v := range statuses {
+		views[strings.ToLower(v.ID)] = v
+	}
+	out := make([]infra.ProviderHost, 0, len(ours))
+	for _, v := range ours {
+		v.Properties.InstanceView = views[strings.ToLower(v.ID)].Properties.InstanceView
+		out = append(out, host(v))
+	}
+	sort.Slice(out, func(a, c int) bool { return out[a].ID < out[c].ID })
+	return out, nil
+}
+
+// vms reads every page of the subscription's list of VMs.
+func (b *Backend) vms(ctx context.Context, q url.Values) ([]vm, error) {
+	var out []vm
+	path := b.sub() + "/providers/Microsoft.Compute/virtualMachines"
 	for n := 0; n < 100; n++ {
 		var r struct {
 			Value    []vm   `json:"value"`
@@ -759,11 +792,7 @@ func (b *Backend) List(ctx context.Context, region string) ([]infra.ProviderHost
 		if _, err := b.do(ctx, http.MethodGet, path, computeVersion, q, nil, &r); err != nil {
 			return nil, err
 		}
-		for _, v := range r.Value {
-			if v.Tags[HostTag] != "" && (region == "" || v.Location == region) {
-				out = append(out, host(v))
-			}
-		}
+		out = append(out, r.Value...)
 		if r.NextLink == "" {
 			break
 		}
@@ -774,7 +803,6 @@ func (b *Backend) List(ctx context.Context, region string) ([]infra.ProviderHost
 		path, q = u.Path, u.Query()
 		q.Del("api-version")
 	}
-	sort.Slice(out, func(a, c int) bool { return out[a].ID < out[c].ID })
 	return out, nil
 }
 
