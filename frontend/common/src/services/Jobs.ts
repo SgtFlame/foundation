@@ -35,6 +35,7 @@ export interface Job {
   event?: string
   trigger?: string
   inputs?: unknown
+  withheld?: boolean // shown without its inputs: not the reader's own job
   as: JobPrincipal
   app?: string
   queue: string

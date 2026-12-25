@@ -81,7 +81,7 @@ func visibilityOf(args features.ServiceArgs, d Deps, params ListParams) *visibil
 func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "jobs.list", Source: "jobs"}, Title: "Background jobs",
-		Description: "The tenant's background jobs the user may see (their own; an app's jobs when they may read the app; every one with job.manage or job.readAll), keyed job.<id>, each {id, graph, app, trigger, queue, key, as, status (queued, running, retrying, dead, done, canceled), attempts, runAt, enqueuedAt, startedAt, finishedAt, retryAt, error, runs: [{attempt, runId, status, error, failedNode, startedAt, finishedAt}]}; done and canceled jobs for the jobs section's doneHours. Changes as jobs run.",
+		Description: "The tenant's background jobs the user may see (their own; an app's jobs when they may read the app; every one with job.manage or job.readAll), keyed job.<id>, each {id, graph, app, trigger, queue, key, as, status (queued, running, retrying, dead, done, canceled), attempts, runAt, enqueuedAt, startedAt, finishedAt, retryAt, error, runs: [{attempt, runId, status, error, failedNode, startedAt, finishedAt}]}; done and canceled jobs for the jobs section's doneHours. A job that is not the user's own comes without its inputs, withheld true, unless they hold job.manage. Changes as jobs run.",
 		Params:      json.RawMessage(listParams), Examples: []json.RawMessage{json.RawMessage(`{"status":"dead"}`)},
 		Action: "job.read",
 		Run: func(f live.Feed) error {
@@ -96,7 +96,7 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 	})
 	live.Queries.Register(reg, live.Query{
 		Descriptor: extensions.Descriptor{ID: "jobs.trace", Source: "jobs"}, Title: "A job run's trace",
-		Description: "The Cognition trace of one attempt of a background job the user may see (as jobs.list decides): {run: {id, graphId, status, error, failedNode, startedAt, durationMs, steps}, steps: [{seq, nodeId, nodeType, inputs, outputs, execPin, durationMs, error}]}. Whoever sees the job only by job.readAll gets no inputs and outputs, and withheld is true. A trace does not change once its run ends.",
+		Description: "The Cognition trace of one attempt of a background job the user may see (as jobs.list decides): {run: {id, graphId, status, error, failedNode, startedAt, durationMs, steps}, steps: [{seq, nodeId, nodeType, inputs, outputs, execPin, durationMs, error}]}. Whoever sees someone else's job without job.manage gets no inputs and outputs, and withheld is true. A trace does not change once its run ends.",
 		Params:      json.RawMessage(`{"type":"object","properties":{"id":{"type":"string","description":"The job's id"},"runId":{"type":"string","description":"The attempt's run id, from the job's runs"}},"required":["id","runId"]}`),
 		Examples:    []json.RawMessage{json.RawMessage(`{"id":"sync-42","runId":"114032675894073755"}`)},
 		Action:      "job.read",
@@ -139,8 +139,15 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 			if !whole { // someone who only sees how others' jobs went (forge 77b-4)
 				run.Outputs = ""
 				steps = slices.Clone(steps)
+				words := readsAll(args)
+				if !words {
+					withhold(&run.Error)
+				}
 				for i := range steps {
 					steps[i].Inputs, steps[i].Outputs = "", ""
+					if !words {
+						withhold(&steps[i].Error)
+					}
 				}
 			}
 			// As /cognition/trace gives it
@@ -152,16 +159,47 @@ func contributeQueries(reg *extensions.Registry, deps func() Deps) {
 	})
 }
 
-// opens tells whether p may see what the steps of a job handled, which may
-// be records: its own job, one of an app they use, or anyone's when they
-// manage jobs. Someone helping the tenant holds app.read without using the
-// app (forge 77b-4).
+// opens tells whether p may see what a job was given and what its steps
+// handled: its own job, or anyone's when they manage jobs. Someone helping
+// the tenant sees an app's when they were given a role of it too (forge
+// 77b-4).
 func opens(args features.ServiceArgs, j Job) bool {
 	p := args.Principal
-	if j.As == p.Ref() || authz.Check(args.Context(), p, "job.manage", Resource(p)).Allowed || authz.HoldsAppRole(p, j.App) {
-		return true
+	return j.As == p.Ref() || authz.Check(args.Context(), p, "job.manage", Resource(p)).Allowed ||
+		authz.Helping(p) && authz.HoldsAppRole(p, j.App)
+}
+
+// WithheldError stands for a failure's own words, which may quote what the
+// job handled, for a reader who sees only that it failed.
+const WithheldError = "It failed. Someone who manages background jobs can see why."
+
+func withhold(message *string) {
+	if *message != "" {
+		*message = WithheldError
 	}
-	return !authz.Helping(p) && j.As.Kind == features.PrincipalApp && j.App != "" && authz.Check(args.Context(), p, "app.read", apps.Resource(p, j.App)).Allowed
+}
+
+// forReader is the job's entry as the subscriber sees it: whole, or without
+// its inputs (withheld), and without its errors' words unless they may see
+// how everyone's jobs went (job.readAll).
+func forReader(args features.ServiceArgs, j Job, raw json.RawMessage) (json.RawMessage, error) {
+	if opens(args, j) {
+		return raw, nil
+	}
+	j.Inputs, j.Withheld = nil, true
+	if !readsAll(args) {
+		withhold(&j.Error)
+		j.Runs = slices.Clone(j.Runs)
+		for i := range j.Runs {
+			withhold(&j.Runs[i].Error)
+		}
+	}
+	return json.Marshal(j)
+}
+
+// readsAll tells whether p may see how everyone's jobs went.
+func readsAll(args features.ServiceArgs) bool {
+	return authz.Check(args.Context(), args.Principal, "job.readAll", Resource(args.Principal)).Allowed
 }
 
 // list sends the jobs v sees, then their changes; a job leaving what v
@@ -184,15 +222,21 @@ func list(f live.Feed, v *visibility) error {
 		pos = pos.Merge(e.Value.Position())
 		var j Job
 		visible := !e.Deleted && json.Unmarshal(e.Value.Value, &j) == nil && v.sees(j)
+		value := e.Value.Value
+		if visible {
+			if value, err = forReader(f.Args(), j, value); err != nil {
+				return log.Wrap(err)
+			}
+		}
 		switch {
 		case !started && visible:
-			initial[e.Key], shown[e.Key] = e.Value.Value, true
+			initial[e.Key], shown[e.Key] = value, true
 		case !started:
 			delete(initial, e.Key)
 			delete(shown, e.Key)
 		case visible:
 			shown[e.Key] = true
-			f.Change(live.Delta{Op: "upsert", Key: e.Key, Value: e.Value.Value}, pos)
+			f.Change(live.Delta{Op: "upsert", Key: e.Key, Value: value}, pos)
 		case shown[e.Key]:
 			delete(shown, e.Key)
 			f.Change(live.Delta{Op: "remove", Key: e.Key}, pos)
