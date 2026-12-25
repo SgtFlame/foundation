@@ -16,7 +16,7 @@ import ExpandMore from '@mui/icons-material/ExpandMore'
 import StarIcon from '@mui/icons-material/Star'
 import EditFavoritesDialog from '../../favorites/EditFavoritesDialog.tsx'
 import { useFavoriteMenu } from '../../favorites/FavoriteMenu.tsx'
-import type { Favorite } from '../../favorites/favorites.ts'
+import { viewLink, type Favorite } from '../../favorites/favorites.ts'
 import { useFavorites } from '../../favorites/useFavorites.ts'
 import { log } from '../../logging/index.ts'
 import NotificationBell from '../../notifications/NotificationBell.tsx'
@@ -26,9 +26,11 @@ import { openSubject, parseWorkbenchLink } from '../../workbench/links.ts'
 import { sideBarItems } from '../../workbench/points.ts'
 import { onOpenSideView } from '../../workbench/sideView.ts'
 import { useMenuState, type OpenView } from '../../workspace/menuStore.ts'
+import { readRecent, splitRecent } from '../../workspace/recentApps.ts'
+import { recordUse } from '../../workspace/recentAppsStore.ts'
 import WorkspaceMenu from '../../workspace/WorkspaceMenu.tsx'
 import type { EditorRegistry } from './EditorRegistry.ts'
-import { showFavorite, useMenuSections, type MenuEntry, type MenuIcon, type ShownFavorite } from './menuEntries.ts'
+import { appsId, showFavorite, useMenuSections, type MenuEntry, type MenuIcon, type ShownFavorite } from './menuEntries.ts'
 
 const menuLog = log.In('workbench').Tags('menu')
 const favoritesId = 'Favorites'
@@ -73,6 +75,7 @@ function MainMenu({ registry, wide, asked }: { registry: EditorRegistry; wide?: 
 
   const sectionOf = (view: string) => sections.find((s) => s.entries.some((e) => e.view?.id === view))?.id
   const showView = (view: OpenView, from?: string) => {
+    if (sectionOf(view.id) === appsId) recordUse(viewLink(view.id))
     if (!collapsed) {
       setView(view)
       return
@@ -96,6 +99,7 @@ function MainMenu({ registry, wide, asked }: { registry: EditorRegistry; wide?: 
       return
     }
     closeFly()
+    if (e.section === appsId) recordUse(e.link)
     e.command?.run({ registry })
   }
   const runFavorite = (s: ShownFavorite) => {
@@ -127,12 +131,17 @@ function MainMenu({ registry, wide, asked }: { registry: EditorRegistry; wide?: 
   )
   const entriesOf = (id: string) => {
     if (id === favoritesId) return favoriteEntries
+    const draw = (e: MenuEntry) => {
+      const favorite: Favorite = { link: e.link, title: e.title }
+      return <Entry key={e.link} title={e.title} icon={e.icon} view={!!e.view} wide={wide} guide={guideOf(e)} onClick={() => run(e, id)} onContextMenu={(ev) => context.open(ev, favorite)} />
+    }
+    const entries = sections.find((s) => s.id === id)?.entries ?? []
+    const { recent, rest } = id === appsId ? splitRecent(entries, readRecent(favorites.workspace?.recent), new Set(favorites.list.map((f) => f.link))) : { recent: [], rest: entries }
     return (
       <List disablePadding aria-label={id}>
-        {sections.find((s) => s.id === id)?.entries.map((e) => {
-          const favorite: Favorite = { link: e.link, title: e.title }
-          return <Entry key={e.link} title={e.title} icon={e.icon} view={!!e.view} wide={wide} guide={guideOf(e)} onClick={() => run(e, id)} onContextMenu={(ev) => context.open(ev, favorite)} />
-        })}
+        {recent.map(draw)}
+        {recent.length > 0 && rest.length > 0 && <Divider component="li" sx={{ my: 0.5, ml: 3, mr: 1.5 }} />}
+        {rest.map(draw)}
       </List>
     )
   }

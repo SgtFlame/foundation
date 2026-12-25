@@ -3,6 +3,8 @@ package workspace_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -441,5 +443,41 @@ func TestMenu(t *testing.T) {
 	}
 	if ws[0].Menu != nil {
 		t.Fatalf("Default's menu %+v", ws[0].Menu)
+	}
+}
+
+// Each workspace remembers the apps last used in it (forge 89h), newest
+// first and each once, without making a layout's save stale.
+func TestRecentApps(t *testing.T) {
+	pr := setup(t, 1)[0]
+	list(t, pr, ana)
+	ok(t, cmd(pr, ana, "workspace.create", "w1", map[string]any{"name": "Support"}))
+	settle(t, pr)
+	before := list(t, pr, ana)[1]
+	for _, link := range []string{"command:open-app-tasks", "view:spaces", "command:open-app-mail", "command:open-app-tasks", "command:open-app-tasks"} {
+		ok(t, cmd(pr, ana, "workspace.used", "w1", map[string]any{"link": link}))
+	}
+	refused(t, cmd(pr, ana, "workspace.used", "w1", map[string]any{"link": "workbench:page/1"}), "bad_link")
+	refused(t, cmd(pr, ana, "workspace.used", "w1", map[string]any{"link": "view:"}), "bad_link")
+	refused(t, cmd(pr, ana, "workspace.used", "nope", map[string]any{"link": "view:spaces"}), "workspace_not_found")
+	ok(t, cmd(pr, ana, "workspace.update", "w1", map[string]any{"version": before.Version, "layout": map[string]any{"tabs": []string{}}}))
+	ok(t, cmd(pr, ana, "workspace.create", "w2", map[string]any{"name": "Copy", "from": "w1"}))
+	settle(t, pr)
+	ws := list(t, pr, ana)
+	want := []string{"command:open-app-tasks", "command:open-app-mail", "view:spaces"}
+	for _, w := range ws[1:] {
+		if !slices.Equal(w.Recent, want) {
+			t.Fatalf("%s's last used apps %v, want %v", w.Name, w.Recent, want)
+		}
+	}
+	if len(ws[0].Recent) != 0 {
+		t.Fatalf("Default's last used apps %v", ws[0].Recent)
+	}
+	for i := range workspace.MaxRecent + 1 {
+		ok(t, cmd(pr, ana, "workspace.used", "w1", map[string]any{"link": fmt.Sprintf("command:open-app-a%d", i)}))
+	}
+	settle(t, pr)
+	if got := list(t, pr, ana)[1].Recent; len(got) != workspace.MaxRecent || got[0] != fmt.Sprintf("command:open-app-a%d", workspace.MaxRecent) {
+		t.Fatalf("%d remembered, the first %v", len(got), got[0])
 	}
 }
