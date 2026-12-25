@@ -32,6 +32,7 @@ type Registry struct {
 
 	mu      sync.Mutex
 	ann     map[string]Announcement // valid announcements by key
+	alive   map[string]time.Time    // until when, by instance: its heartbeat
 	refused map[string]uint64       // keys refused, by the revision logged
 	subs    map[chan struct{}]struct{}
 	now     func() time.Time
@@ -40,7 +41,7 @@ type Registry struct {
 // NewRegistry is the registry over the extension registry's builtins and
 // the JetStream holding cx_adapters.
 func NewRegistry(reg *extensions.Registry, js jetstream.JetStream) *Registry {
-	return &Registry{reg: reg, js: js, every: time.Second, ready: make(chan struct{}), ann: map[string]Announcement{},
+	return &Registry{reg: reg, js: js, every: time.Second, ready: make(chan struct{}), ann: map[string]Announcement{}, alive: map[string]time.Time{},
 		refused: map[string]uint64{}, subs: map[chan struct{}]struct{}{}, now: time.Now}
 }
 
@@ -111,9 +112,9 @@ func (r *Registry) watch(ctx context.Context, w jetstream.KeyWatcher) {
 				}
 				continue
 			}
-			r.apply(ctx, e)
-			if readied {
-				last = r.onlineSet()
+			listed := r.apply(ctx, e)
+			if now := r.onlineSet(); readied && (listed || now != last) {
+				last = now
 				r.notify()
 			}
 		case <-ticker.C:
@@ -126,27 +127,42 @@ func (r *Registry) watch(ctx context.Context, w jetstream.KeyWatcher) {
 }
 
 // apply takes one cx_adapters entry in, refusing one whose metadata fails
-// the check (logged once per revision).
-func (r *Registry) apply(ctx context.Context, e jetstream.KeyValueEntry) {
+// the check (logged once per revision). It reports whether what is listed
+// may have changed, which a heartbeat alone does not.
+func (r *Registry) apply(ctx context.Context, e jetstream.KeyValueEntry) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	key := e.Key()
 	if e.Operation() != jetstream.KeyValuePut {
+		if instance, ok := strings.CutPrefix(key, "_."); ok {
+			delete(r.alive, instance)
+			return false
+		}
 		delete(r.ann, key)
 		delete(r.refused, key)
-		return
+		return true
 	}
 	var a Announcement
 	if err := json.Unmarshal(e.Value(), &a); err != nil {
 		r.refuse(ctx, key, e.Revision(), []Problem{{Path: "", Message: "cannot be read: " + err.Error()}})
-		return
+		return true
+	}
+	if a.Heartbeat() && a.Instance != "" && key == a.Key() {
+		r.alive[a.Instance] = a.ExpiresAt
+		for k, x := range r.ann {
+			if x.Instance == a.Instance {
+				r.ann[k] = x.extend(a.ExpiresAt)
+			}
+		}
+		return false
 	}
 	if problems := r.checkAnnouncement(a); len(problems) > 0 {
 		r.refuse(ctx, key, e.Revision(), problems)
-		return
+		return true
 	}
 	delete(r.refused, key)
-	r.ann[key] = a
+	r.ann[key] = a.extend(r.alive[a.Instance])
+	return true
 }
 
 func (r *Registry) refuse(ctx context.Context, key string, rev uint64, problems []Problem) {

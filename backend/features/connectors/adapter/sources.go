@@ -156,7 +156,6 @@ func (r *sourcesRun) step(ctx context.Context) {
 		}
 	}
 	// Take free sources while this instance holds fewer than its share
-	share := r.shares(ctx)
 	r.mu.Lock()
 	var free []string
 	count := map[string]int{}
@@ -169,6 +168,10 @@ func (r *sourcesRun) step(ctx context.Context) {
 		}
 	}
 	r.mu.Unlock()
+	if len(free) == 0 {
+		return // the share takes a read of every announcement
+	}
+	share := r.shares(ctx)
 	sort.Strings(free)
 	for _, k := range free {
 		r.mu.Lock()
