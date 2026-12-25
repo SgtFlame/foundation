@@ -19,6 +19,7 @@ import { session } from '../../session/session.ts'
 import { onKindsRemoved, openDeepLink } from '../../ui/editorKinds.ts'
 import { layoutFromTabs, layoutToSave, readLayout, rowToShow, sameLayout, tabsOf, type LayoutNode, type SavedLayout, type SavedTabs } from '../../workspace/layout.ts'
 import { LayoutSaver } from '../../workspace/layoutSaver.ts'
+import { followUsedApps } from '../../workspace/recentAppsStore.ts'
 import { useWorkspaceWindows, workspaceWindows } from '../../workspace/windows.ts'
 import WorkspaceWindowsDialog from '../../workspace/WorkspaceWindowsDialog.tsx'
 import { useWorkspace, workspaces } from '../../workspace/workspaceStore.ts'
@@ -286,6 +287,8 @@ function Workbench() {
   }, [registry])
   // The focused tab's subject, for the person's recent activity (forge 15c)
   useEffect(() => startActivityFocus(), [])
+  // The apps last used, first in the menu's Apps section (forge 89h)
+  useEffect(() => followUsedApps(), [])
   // The person's layout is there: the workbench can be used (forge 72e-2)
   useEffect(() => {
     if (loaded) usable()

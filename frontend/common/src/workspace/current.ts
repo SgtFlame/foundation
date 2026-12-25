@@ -12,6 +12,7 @@ export interface Workspace {
   context?: unknown
   favorites?: unknown // read through useFavorites (forge 89b)
   menu?: unknown // through useMenuState (forge 89a)
+  recent?: unknown // the apps last used, through readRecent (forge 89h)
   version: number
   createdAt?: string
   updatedAt?: string
