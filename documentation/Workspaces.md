@@ -255,5 +255,16 @@ Each workspace remembers the entries of the menu's Apps section used in it (2026
 - **In the browser**: `workspace/recentAppsStore.ts` sends it when a tab of an app comes to the front (`followUsedApps`, once per workbench) and when an entry is chosen (`recordUse`). `workspace/recentApps.ts` holds the order: `splitRecent` gives the five last used that are there and are no favorite, and the rest, each by title.
 - Tested by `TestRecentApps`, `recentApps.test.ts` and forge's walk `walks/089h.json`.
 
+## Changed in forge 89j
+One menu switches tenant and workspace (2026-12-25). The button at the foot of the side bar shows `<tenant>/<workspace>`, and *Switch Tenant…* in its menu pulls out the person's tenants, each with their own workspaces there. The account menu no longer lists tenants.
+
+- **`workspace.everywhere`** is a live query without parameters: `{tenants: [{id, name, workspaces: [{id, name, isDefault}]}]}`, the caller's memberships (`Deps.Tenants`, `identity.TenantLister`; a guest's are left out) with the caller's own workspaces in each. It watches only `ws_<userId>.*` in each tenant, sends names and never a layout or context, sends nothing when only a layout was saved, and makes nothing: a tenant not opened yet shows the *Default* it will have. A tenant that cannot be read hides no other. The tenants are read when it opens, so the menu follows it only while *Switch Tenant…* is open.
+- **`workspaces.switchTenant({tenantId, workspaceId}, force?)`** moves the tab: the switch guard asks about unsaved work and saves the layout, the session moves (`session.switchTenant(tenantId, arrived)`), the chosen workspace is remembered under the new tenant, and the page loads again. Use it rather than `session.switchTenant` where a workspace is chosen.
+- **`CascadeMenu`** is a menu pulled out of another's item: a rest of the pointer or a click opens it, → and ← go in and back, a search field shows from nine items, and on a phone it takes its parent's place with a *Back* row.
+- *Switch Tenant…* (`data-guide="switch-tenant"`) shows only to people in more than one tenant. The button's accessible name still starts *Workspace: <name>*.
+- Tested by `TestEverywhere`, `everywhere.test.ts` and forge's walk `walks/089j.cjs`.
+
+![Switch Tenant… with a tenant's workspaces pulled out](../../forge/documentation/images/workspaces-switch-tenant.png)
+
 ## Changed in forge 15m
 A workspace's chats are listed by their latest round, so a switch opens the chat used last there, not the newest. The *Chat history* side view lists the tab's workspace's chats, or every workspace's with *All workspaces*; a chat of another workspace opened from it stays where it belongs, and a branch belongs to the tab's workspace ([ChatCompletion.md](ChatCompletion.md#changed-in-forge-15m)).

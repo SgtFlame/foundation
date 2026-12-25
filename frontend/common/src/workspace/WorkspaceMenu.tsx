@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider,
   ListItemIcon, ListItemText, ListSubheader, Menu, MenuItem, TextField,
@@ -6,15 +6,22 @@ import {
 import AddIcon from '@mui/icons-material/Add'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
+import BusinessIcon from '@mui/icons-material/Business'
 import CheckIcon from '@mui/icons-material/Check'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
 import DeleteIcon from '@mui/icons-material/Delete'
 import EditIcon from '@mui/icons-material/Edit'
 import SyncIcon from '@mui/icons-material/Sync'
 import SyncDisabledIcon from '@mui/icons-material/SyncDisabled'
+import { useQuery } from '../live/index.ts'
 import { log } from '../logging/Logger.ts'
+import { useSession } from '../session/session.ts'
+import { useFormFactor } from '../ui/formFactor.ts'
 import { MenuButton } from '../workbench/MenuButton.tsx'
+import CascadeMenu from './CascadeMenu.tsx'
 import { nameProblem, type Workspace } from './current.ts'
+import { tenantRows, type Choice, type Everywhere, type TenantRow } from './everywhere.ts'
 import { useWorkspace, workspaces } from './workspaceStore.ts'
 import { useWorkspaceWindows, workspaceWindows } from './windows.ts'
 
@@ -79,9 +86,26 @@ function NameDialog({ title, action, initial, list, self, onClose, onSave }: {
 
 type Asking = { kind: 'new' } | { kind: 'rename'; workspace: Workspace } | { kind: 'delete'; workspace: Workspace }
 
-// The Workspaces button in the main menu, above the account button (forge
-// 16a question 6): the current workspace's initials, and a menu that
-// switches, makes, renames, duplicates, moves and deletes workspaces.
+// How long the pointer rests on an item before its menu opens or another's
+// closes, so that crossing the items between does neither
+const rest = 150
+
+// Where the person is, on the button: <tenant>/<workspace>. A long tenant
+// name is cut before the workspace's.
+function Place({ tenant, workspace }: { tenant: string; workspace: string }) {
+  return (
+    <Box component="span" sx={{ display: 'flex', minWidth: 0 }}>
+      <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', minWidth: '3ch' }}>{tenant}</Box>
+      <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', flexShrink: 0, maxWidth: '65%' }}>/{workspace}</Box>
+    </Box>
+  )
+}
+
+// The button in the main menu that says where the person is, above the
+// account button: <tenant>/<workspace> (forge 89j; the workspace alone
+// without accounts). Its menu switches, makes, renames, duplicates, moves
+// and deletes this tenant's workspaces, and Switch Tenant… pulls out the
+// person's tenants, each pulling out their workspaces there.
 function WorkspaceMenu({ collapsed }: { collapsed?: boolean }) {
   const { workspaces: list, current } = useWorkspace()
   const windows = useWorkspaceWindows()
@@ -89,7 +113,34 @@ function WorkspaceMenu({ collapsed }: { collapsed?: boolean }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [asking, setAsking] = useState<Asking>()
   const [error, setError] = useState<string>()
-  const close = () => setAnchor(null)
+  const account = useSession().account
+  const phone = useFormFactor() === 'phone'
+  const everywhere = useQuery<Everywhere>(anchor && account ? 'workspace.everywhere' : undefined)
+  const rows = tenantRows(account, list, everywhere.data, !!everywhere.error)
+  // The menus pulled out: the tenants, and one tenant's workspaces
+  const [tenantsAt, setTenantsAt] = useState<HTMLElement | null>(null)
+  const [into, setInto] = useState<{ id: string; at: HTMLElement }>()
+  const inside = into && rows.find((t) => t.id === into.id)
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const stay = () => clearTimeout(resting.current)
+  const afterRest = (fn: () => void) => {
+    stay()
+    if (!phone) resting.current = setTimeout(fn, rest)
+  }
+  useEffect(() => stay, [])
+  const showTenants = (at: HTMLElement | null) => {
+    stay()
+    setInto(undefined)
+    setTenantsAt(at)
+  }
+  const showInto = (next?: { id: string; at: HTMLElement }) => {
+    stay()
+    setInto(next)
+  }
+  const close = () => {
+    showTenants(null)
+    setAnchor(null)
+  }
   const index = current ? list.findIndex((w) => w.id === current.id) : -1
   const run = (what: string, fn: () => Promise<unknown>) => {
     close()
@@ -99,10 +150,37 @@ function WorkspaceMenu({ collapsed }: { collapsed?: boolean }) {
     })
   }
 
-  const title = current ? `Workspace: ${current.name}${unsaved ? ' (not saved in this window)' : ''}` : 'Workspaces'
+  const switchTo = (tenant: TenantRow, workspace: Choice) => {
+    if (tenant.current) {
+      close()
+      workspaces.switchTo(workspace.id)
+      return
+    }
+    run('switch tenants', () => workspaces.switchTenant({ tenant, workspace }))
+  }
+  // An item that pulls out a menu: by a click, by → or by resting on it
+  const pulls = (open: (at: HTMLElement) => void) => ({
+    'data-pulls': true,
+    'aria-haspopup': 'menu' as const,
+    onClick: (e: MouseEvent<HTMLElement>) => open(e.currentTarget),
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
+      if (e.key !== 'ArrowRight') return
+      e.preventDefault()
+      open(e.currentTarget)
+    },
+    onMouseEnter: (e: MouseEvent<HTMLElement>) => {
+      const at = e.currentTarget
+      afterRest(() => open(at))
+    },
+  })
+
+  const tenant = account?.tenants.find((t) => t.id === account.tenantId)?.name
+  const note = unsaved ? ' (not saved in this window)' : ''
+  const label = `${tenant ? `${tenant}/` : ''}${current?.name ?? '…'}`
+  const title = current ? `Workspace: ${current.name}${tenant ? ` · ${tenant}` : ''}${note}` : 'Workspaces'
   return (
     <>
-      <MenuButton guide="workspace-menu" name={title} label={current?.name ?? 'Workspaces'} tooltip={title} popup="menu" collapsed={collapsed} onClick={(e) => setAnchor(e.currentTarget)}>
+      <MenuButton guide="workspace-menu" name={title} label={label} text={tenant ? <Place tenant={tenant} workspace={current?.name ?? '…'} /> : undefined} tooltip={`${label}${note}`} popup="menu" collapsed={collapsed} onClick={(e) => setAnchor(e.currentTarget)}>
         <Box
           sx={{
             width: 26, height: 26, borderRadius: 1, border: 1, borderColor: 'primary.main', color: 'primary.main',
@@ -116,11 +194,20 @@ function WorkspaceMenu({ collapsed }: { collapsed?: boolean }) {
         )}
       </MenuButton>
       <Menu
-        anchorEl={anchor} open={!!anchor} onClose={close}
+        anchorEl={anchor} open={!!anchor && !(phone && tenantsAt)} onClose={close}
         anchorOrigin={{ vertical: 'top', horizontal: 'right' }} transformOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{ list: { 'aria-label': 'Workspaces', dense: true }, paper: { sx: { minWidth: 240 } } }}
+        slotProps={{
+          list: { 'aria-label': 'Workspaces', dense: !phone },
+          paper: {
+            sx: { minWidth: 240 },
+            // Resting on another item puts the tenants away
+            onMouseOver: (e: MouseEvent) => {
+              if (tenantsAt && !(e.target as HTMLElement).closest('[data-pulls]')) afterRest(() => showTenants(null))
+            },
+          },
+        }}
       >
-        <ListSubheader sx={{ lineHeight: 2.5 }}>Workspaces</ListSubheader>
+        <ListSubheader sx={{ lineHeight: 2.5, backgroundImage: 'var(--Paper-overlay)' }}>{tenant ? `Workspaces in ${tenant}` : 'Workspaces'}</ListSubheader>
         {list.map((w) => (
           <MenuItem key={w.id} selected={w.id === current?.id} onClick={() => { close(); workspaces.switchTo(w.id) }}>
             <ListItemIcon>{w.id === current?.id && <CheckIcon fontSize="small" />}</ListItemIcon>
@@ -143,6 +230,14 @@ function WorkspaceMenu({ collapsed }: { collapsed?: boolean }) {
             <ListItemText secondary={`Open in ${windows.others === 1 ? 'another window' : `${windows.others} other windows`}`}>Don't save this window</ListItemText>
           </MenuItem>
         )}
+        {rows.length > 1 && [
+          <Divider key="tenants-line" />,
+          <MenuItem key="tenants" data-guide="switch-tenant" aria-expanded={!!tenantsAt} selected={!!tenantsAt} {...pulls(showTenants)}>
+            <ListItemIcon><BusinessIcon fontSize="small" /></ListItemIcon>
+            <ListItemText>Switch Tenant…</ListItemText>
+            <ChevronRightIcon fontSize="small" sx={{ color: 'text.secondary', ml: 1 }} />
+          </MenuItem>,
+        ]}
         <Divider />
         <MenuItem onClick={() => { close(); setAsking({ kind: 'new' }) }}>
           <ListItemIcon><AddIcon fontSize="small" /></ListItemIcon>
@@ -177,6 +272,33 @@ function WorkspaceMenu({ collapsed }: { collapsed?: boolean }) {
           ),
         ]}
       </Menu>
+      {anchor && tenantsAt && !(phone && inside) && (
+        <CascadeMenu
+          title="Tenants" anchor={phone ? anchor : tenantsAt} items={rows} phone={phone} onBack={() => showTenants(null)} onEnter={stay}
+          row={(t) => (
+            <MenuItem key={t.id} data-row selected={into ? into.id === t.id : t.current} aria-expanded={into?.id === t.id} {...pulls((at) => showInto({ id: t.id, at }))}>
+              <ListItemIcon>{t.current && <CheckIcon fontSize="small" />}</ListItemIcon>
+              <ListItemText slotProps={{ primary: { noWrap: true } }}>{t.name}</ListItemText>
+              <ChevronRightIcon fontSize="small" sx={{ color: 'text.secondary', ml: 1 }} />
+            </MenuItem>
+          )}
+        />
+      )}
+      {anchor && tenantsAt && into && inside && (
+        <CascadeMenu
+          key={into.id} title={`Workspaces in ${inside.name}`} anchor={phone ? anchor : into.at} items={inside.workspaces ?? []} loading={!inside.workspaces}
+          phone={phone} onBack={() => showInto()} onEnter={stay}
+          row={(w) => {
+            const here = inside.current && w.id === current?.id
+            return (
+              <MenuItem key={w.id} data-row selected={here} onClick={() => switchTo(inside, w)}>
+                <ListItemIcon>{here && <CheckIcon fontSize="small" />}</ListItemIcon>
+                <ListItemText slotProps={{ primary: { noWrap: true } }}>{w.name}</ListItemText>
+              </MenuItem>
+            )
+          }}
+        />
+      )}
 
       {asking?.kind === 'new' && (
         <NameDialog

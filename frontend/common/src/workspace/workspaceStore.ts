@@ -55,7 +55,14 @@ let pending: { id: string; until: number } | undefined
 // Asked before this tab switches (forge 16b): false keeps the current
 // workspace, e.g. while the workbench asks about an editor with unsaved
 // changes, and switches later with force
-let switchGuard: ((to: string) => boolean) | undefined
+let switchGuard: SwitchGuard | undefined
+
+// Another tenant's workspace, as the switch menu names it (forge 89j)
+export interface Elsewhere {
+  tenant: { id: string; name: string }
+  workspace: { id: string; name: string }
+}
+export type SwitchGuard = (to: string, elsewhere?: Elsewhere) => boolean
 
 function set(workspaces: Workspace[]) {
   if (pending && !workspaces.some((w) => w.id === pending!.id) && Date.now() < pending.until) {
@@ -104,7 +111,7 @@ export const workspaces = {
   start,
 
   // Asks guard before every switch but a forced one; returns the remover
-  setSwitchGuard(guard: (to: string) => boolean) {
+  setSwitchGuard(guard: SwitchGuard) {
     switchGuard = guard
     return () => {
       if (switchGuard === guard) switchGuard = undefined
@@ -128,6 +135,19 @@ export const workspaces = {
     write(() => sessionStorage, tabKey(), id)
     write(() => localStorage, lastKey(), id)
     set(state.workspaces)
+    return true
+  },
+
+  // Shows a workspace of another tenant in this tab: starts a session there
+  // and loads the page again. Asks the switch guard as switchTo does; false
+  // when it holds the switch back (forge 89j).
+  async switchTenant(to: Elsewhere, force = false): Promise<boolean> {
+    if (!force && switchGuard && !switchGuard(to.workspace.id, to)) return false
+    await session.switchTenant(to.tenant.id, () => {
+      // the keys are the other tenant's now
+      write(() => sessionStorage, tabKey(), to.workspace.id)
+      write(() => localStorage, lastKey(), to.workspace.id)
+    })
     return true
   },
 
