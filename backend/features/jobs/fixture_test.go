@@ -122,7 +122,10 @@ type fixture struct {
 	runner  *jobs.Runner // the nodes' runner: enqueues, serves nothing until served
 }
 
-func setup(t *testing.T, s jobs.Settings) *fixture {
+func setup(t *testing.T, s jobs.Settings) *fixture { return setupOn(t, s, natsd.StartTest(t)) }
+
+// setupOn is setup over a NATS server the test started.
+func setupOn(t *testing.T, s jobs.Settings, srv *natsd.Server) *fixture {
 	reg := extensions.NewRegistry()
 	cognitionnodes.Contribute(reg)
 	uinodes.Contribute(reg)
@@ -161,7 +164,6 @@ func setup(t *testing.T, s jobs.Settings) *fixture {
 	if err := db.Migrate(gdb, slices.Concat(cognition.Models(), records.Models(), ui.Models(), apps.Models())...); err != nil {
 		t.Fatal(err)
 	}
-	srv := natsd.StartTest(t)
 	p := project.New(srv.JS(), reg)
 	t.Cleanup(p.Close)
 	eng := engine.New(traces.In(gdb), reg, nil)

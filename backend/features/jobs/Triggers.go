@@ -2,8 +2,6 @@ package jobs
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,7 +19,6 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	livenodes "github.com/SgtFlame/foundation/backend/features/live/nodes"
 	"github.com/SgtFlame/foundation/backend/features/metrics"
-	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -210,8 +207,12 @@ func (r *Runner) reconcile(t *tenant, in apps.Install) error {
 	if err != nil {
 		return err
 	}
+	r.watchSchedules(t, app, want)
 	for id, subject := range schedules {
 		if d, ok := want[id]; !ok || d.schedule == "" {
+			if err := r.forgetTicks(t, app+"."+id); err != nil {
+				return err
+			}
 			if err := t.stream.Purge(r.ctx, jetstream.WithPurgeSubject(subject)); err != nil {
 				return err
 			}
@@ -456,21 +457,10 @@ func (r *Runner) schedule(t *tenant, in apps.Install, d desired) error {
 	if err := r.serveQueue(t, d.trigger.Queue); err != nil {
 		return err
 	}
-	body, _ := json.Marshal(work{Tick: &tick{App: in.App, Trigger: d.trigger.ID, Queue: queueOf(d.trigger.Queue)}})
-	m := nats.NewMsg(ScheduleSubject(t.id, in.App, d.trigger.ID))
-	m.Data = body
-	m.Header.Set("Nats-Schedule", d.schedule)
-	if d.zone != "" {
-		m.Header.Set("Nats-Schedule-Time-Zone", d.zone)
-	}
-	m.Header.Set("Nats-Schedule-Target", RunSubject(t.id, d.trigger.Queue, "trigger:"+in.App+"/"+d.trigger.ID))
-	m.Header.Set("Nats-Rollup", "sub")
-	// Every runner sends it; one message id per schedule drops the rest
-	sum := sha256.Sum256([]byte(d.schedule + "|" + d.zone + "|" + string(body)))
-	m.Header.Set(jetstream.MsgIDHeader, "schedule-"+in.App+"-"+d.trigger.ID+"-"+hex.EncodeToString(sum[:8]))
+	m := scheduleMsg(t.id, in.App, d)
 	if last, err := t.stream.GetLastMsgForSubject(r.ctx, m.Subject); err == nil &&
-		last.Header.Get("Nats-Schedule") == d.schedule && last.Header.Get("Nats-Schedule-Time-Zone") == d.zone && string(last.Data) == string(body) {
-		return nil // as it is already: sending it again would move its next tick
+		last.Header.Get("Nats-Schedule") == d.schedule && last.Header.Get("Nats-Schedule-Time-Zone") == d.zone && string(last.Data) == string(m.Data) {
+		return nil // as it is already: sending it again would move its next tick (checkSchedules mends one that stopped)
 	}
 	js, err := r.d.Projections.JetStreamFor(r.ctx, t.id)
 	if err != nil {
