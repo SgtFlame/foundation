@@ -3,4 +3,4 @@
 - **Start from, and open the pull request against, your release's branch**, the same one in both repositories, never `main`: a bug in a public release goes into the oldest supported release that has it, a feature into the release it is planned for. A session starts on `main`, so move your branch first (`git fetch origin <release branch> && git checkout -B <yours> origin/<release branch>`).
 - **A frozen release** (finished, kept for reference) takes nothing: no commit, pull request, merge, tag or deletion.
 - Never cherry-pick between releases, and never merge a later release or `main` into an earlier one.
-- *Proposed, not yet decided by the user*: forward merges are the merge thread's, Foundation before Forge at each step, with merge commits and from a branch made from the target, keeping the target's generated files.
+- Forward merges (the user, 2026-12-25) are the merge thread's, Foundation before Forge at each step, with merge commits and from a branch made from the target, keeping the target's generated files.
