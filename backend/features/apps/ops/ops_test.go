@@ -44,6 +44,7 @@ import (
 	uicomponents "github.com/SgtFlame/foundation/backend/features/ui/components"
 	uinodes "github.com/SgtFlame/foundation/backend/features/ui/nodes"
 	"github.com/SgtFlame/foundation/backend/features/ui/prefabs"
+	"github.com/nats-io/nats.go/jetstream"
 )
 
 type fixture struct {
@@ -757,6 +758,84 @@ func TestTheLogByAppRequestAndPrincipal(t *testing.T) {
 	res := f.ok("app.updateTrigger", "tasks", m{"id": "taskDone", "description": "Fires when a task is done"})
 	if e := f.entries(ada, "tasks"); e[len(e)-1].Request == "" || e[len(e)-1].Request != e[len(e)-1].CommandID || res.RequestID != e[len(e)-1].Request {
 		t.Errorf("a command without a request is logged under %q", e[len(e)-1].Request)
+	}
+}
+
+// TestTheLogAfterARestart changes definitions while nothing reads the log,
+// as an upgrade's seeding does (forge 099-060): the first list after a
+// restart has every op, and a resumed log folds them with no reader.
+func TestTheLogAfterARestart(t *testing.T) {
+	f := setup(t)
+	log := func(p *project.Projections) jetstream.Consumer {
+		t.Helper()
+		c, err := p.JetStream().Consumer(ada.Ctx, live.StreamName(1, live.AreaDefinitions), "prj_ops_log")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	waiting := func(c jetstream.Consumer) uint64 {
+		t.Helper()
+		info, err := c.Info(ada.Ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.NumPending + uint64(info.NumAckPending)
+	}
+	restarted := func() *project.Projections {
+		p := project.New(f.p.JetStream(), f.reg)
+		t.Cleanup(p.Close)
+		return p
+	}
+	change := func(request string, n int) {
+		for i := range n {
+			f.send(ada, request, "", "prefab.create", fmt.Sprintf("%s%d", request, i), m{"name": "A prefab"})
+		}
+	}
+
+	change("before", 1)
+	if had, err := f.p.Resume(ada.Ctx, 1, ops.Projector); err != nil || had {
+		t.Fatalf("a log nobody has read was resumed: %v, %v", had, err)
+	}
+	f.entries(ada, "") // read once, so there is a log
+	f.p.Close()
+	time.Sleep(100 * time.Millisecond) // its consumers have stopped
+
+	// The server's next process, which reads other projections only
+	next := restarted()
+	f.bus = bus.New(next)
+	change("seeded", 100)
+	if n := waiting(log(next)); n != 100 {
+		t.Fatalf("%d ops wait for a log nobody reads, want 100", n)
+	}
+	var first ops.Log
+	f.subs = subscribe.New(next, f.reg)
+	raw, _ := json.Marshal(ops.Params{Request: "seeded"})
+	data, _, fail := f.subs.Once(ada, "ops.list", raw)
+	if fail != nil {
+		t.Fatal(fail.Message)
+	}
+	raw, _ = json.Marshal(data)
+	if err := json.Unmarshal(raw, &first); err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Requests) != 1 || len(first.Requests[0].Ops) != 100 {
+		t.Errorf("the first list after a restart lacks ops: %d requests", len(first.Requests))
+	}
+	next.Close()
+	time.Sleep(100 * time.Millisecond)
+
+	next = restarted()
+	f.bus = bus.New(next)
+	change("again", 20)
+	if err := ops.Resume(ada.Ctx, next, 1); err != nil {
+		t.Fatal(err)
+	}
+	c := log(next)
+	for end := time.Now().Add(10 * time.Second); waiting(c) > 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("%d ops still wait for the resumed log", waiting(c))
+		}
 	}
 }
 
