@@ -2556,3 +2556,7 @@ An installed app's main tab has a link to the document of a managed Volume that 
 ### Forge 099-048
 
 `infra.Connect` (`cli infra connect`) enables a connection that failed to sign in again when run with the same settings, so the deploy scripts can simply be rerun (2026-12-25; `Infrastructure.md`). A connection an `auth` error stopped answers no call until it is updated or enabled.
+
+### Forge 099-049
+
+`infra.azure` finds its VMs again: Azure's list with `statusOnly=true` leaves out tags and sizes, so `host.list` was always empty and every plan offered to create a host that exists (2026-12-25; `Infrastructure.md`). A cassette written from an API's reference shows only what we believed: when a real account first answers, compare.
