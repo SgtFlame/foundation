@@ -5,11 +5,15 @@
 package anthropictest
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 
@@ -21,8 +25,20 @@ import (
 type Server struct {
 	contracttest.Script
 	*httptest.Server
+	// Thinks makes replies carry thinking blocks, around their text, which
+	// are refused, as the newest models do, once anything before them changed
+	Thinks bool
+
 	mu   sync.Mutex
 	last []byte
+	all  [][]byte
+}
+
+// Bodies are the raw bodies of every request, in order.
+func (s *Server) Bodies() [][]byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.all)
 }
 
 // Last is the raw body of the last request.
@@ -46,9 +62,7 @@ type request struct {
 		Role    string          `json:"role"`
 		Content json.RawMessage `json:"content"`
 	} `json:"messages"`
-	Tools []struct {
-		Name string `json:"name"`
-	} `json:"tools"`
+	Tools      []tool `json:"tools"`
 	ToolChoice *struct {
 		Type string `json:"type"`
 	} `json:"tool_choice"`
@@ -59,6 +73,13 @@ type request struct {
 	MaxTokens int  `json:"max_tokens"`
 }
 
+type tool struct {
+	Name         string          `json:"name"`
+	Description  string          `json:"description"`
+	InputSchema  json.RawMessage `json:"input_schema"`
+	DeferLoading bool            `json:"defer_loading"`
+}
+
 type block struct {
 	Type      string          `json:"type"`
 	Text      string          `json:"text"`
@@ -67,6 +88,40 @@ type block struct {
 	Input     json.RawMessage `json:"input"`
 	ToolUseID string          `json:"tool_use_id"`
 	Content   json.RawMessage `json:"content"`
+	Signature string          `json:"signature"`
+	ToolName  string          `json:"tool_name"` // tool_reference
+}
+
+// bound is the signature of a thinking block that follows before, in the
+// message after the first n: what the block is bound to.
+func bound(req request, n int, before []json.RawMessage) string {
+	tools := slices.DeleteFunc(slices.Clone(req.Tools), func(t tool) bool { return t.DeferLoading })
+	slices.SortFunc(tools, func(a, b tool) int { return strings.Compare(a.Name, b.Name) })
+	h := sha256.New()
+	if before == nil {
+		before = []json.RawMessage{}
+	}
+	_ = json.NewEncoder(h).Encode([]any{req.System, tools, req.Messages[:n], before})
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// checkThinking refuses a thinking block that is bound to something else
+// than what comes before it.
+func checkThinking(req request) error {
+	for i, m := range req.Messages {
+		var blocks []json.RawMessage
+		if m.Role != "assistant" || json.Unmarshal(m.Content, &blocks) != nil {
+			continue
+		}
+		for j, raw := range blocks {
+			var b block
+			_ = json.Unmarshal(raw, &b)
+			if b.Type == "thinking" && b.Signature != bound(req, i, blocks[:j]) {
+				return fmt.Errorf("messages.%d.content.%d: Invalid `signature` in `thinking` block. The block is bound to a different conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\".", i, j)
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
@@ -90,9 +145,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	s.last = raw
+	s.all = append(s.all, raw)
 	s.mu.Unlock()
 	if req.MaxTokens <= 0 {
 		fail(w, http.StatusBadRequest, "invalid_request_error", "max_tokens: field required")
+		return
+	}
+	if err := checkThinking(req); err != nil {
+		fail(w, http.StatusBadRequest, "invalid_request_error", err.Error())
 		return
 	}
 	seen, err := understand(req)
@@ -126,8 +186,21 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		stop = "tool_use"
 	}
 	var content []map[string]any
+	think := func() {
+		if !s.Thinks {
+			return
+		}
+		var before []json.RawMessage
+		for _, b := range content {
+			raw, _ := json.Marshal(b)
+			before = append(before, raw)
+		}
+		content = append(content, map[string]any{"type": "thinking", "thinking": "", "signature": bound(req, len(req.Messages), before)})
+	}
+	think()
 	if reply.Text != "" {
 		content = append(content, map[string]any{"type": "text", "text": reply.Text})
+		think()
 	}
 	for i, c := range reply.Calls {
 		id := c.ID
@@ -158,6 +231,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			for _, piece := range contracttest.Pieces(reply.Text) {
 				send("content_block_delta", map[string]any{"type": "content_block_delta", "index": i, "delta": map[string]any{"type": "text_delta", "text": piece}})
 			}
+		case "thinking":
+			send("content_block_start", map[string]any{"type": "content_block_start", "index": i, "content_block": map[string]any{"type": "thinking", "thinking": "", "signature": ""}})
+			send("content_block_delta", map[string]any{"type": "content_block_delta", "index": i, "delta": map[string]any{"type": "signature_delta", "signature": b["signature"]}})
 		case "tool_use":
 			send("content_block_start", map[string]any{"type": "content_block_start", "index": i, "content_block": map[string]any{"type": "tool_use", "id": b["id"], "name": b["name"], "input": map[string]any{}}})
 			args := string(b["input"].(json.RawMessage))
@@ -185,8 +261,16 @@ func understand(req request) (contracttest.Seen, error) {
 			}
 		}
 	}
+	offered, whole := map[string]bool{}, 0
 	for _, t := range req.Tools {
 		seen.Tools = append(seen.Tools, t.Name)
+		offered[t.Name] = true
+		if !t.DeferLoading {
+			whole++
+		}
+	}
+	if len(req.Tools) > 0 && whole == 0 {
+		return seen, errors.New("tools: at least one tool must have defer_loading=false")
 	}
 	if req.ToolChoice != nil {
 		switch req.ToolChoice.Type {
@@ -237,8 +321,21 @@ func understand(req request) (contracttest.Seen, error) {
 				if json.Unmarshal(b.Content, &result) == nil {
 					res = json.RawMessage(result)
 				}
+				var refs []block
+				var found []string
+				if json.Unmarshal(b.Content, &refs) == nil {
+					for _, r := range refs {
+						if r.Type != "tool_reference" {
+							continue
+						}
+						if !offered[r.ToolName] {
+							return seen, fmt.Errorf("messages.%d.content.%d: tool reference %q not found in available tools", i, j, r.ToolName)
+						}
+						found = append(found, r.ToolName)
+					}
+				}
 				msg.Role = chatservice.RoleTool
-				msg.Results = append(msg.Results, chatservice.ToolResult{CallID: b.ToolUseID, Result: res})
+				msg.Results = append(msg.Results, chatservice.ToolResult{CallID: b.ToolUseID, Result: res, Found: found})
 			case "thinking", "redacted_thinking":
 			}
 		}

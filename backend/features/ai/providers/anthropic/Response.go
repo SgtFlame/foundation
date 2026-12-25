@@ -36,32 +36,39 @@ type usage struct {
 }
 
 // output is the reply as the chat service's: text, tool calls (the first
-// carrying the reply's thinking blocks as its signature), finish reason and
+// carrying the reply as it came as its signature, when it has thinking), finish reason and
 // usage, with input counting the cached and cache-written tokens.
 func (m *message) output() chatservice.ChatOutput {
 	var out chatservice.ChatOutput
 	var text strings.Builder
-	var thinking []json.RawMessage
+	var whole []json.RawMessage // every block, in order
+	thinking := false
 	for i := range m.Content {
 		b := &m.Content[i]
 		switch b.Type {
 		case "text":
 			text.WriteString(b.Text)
+			if b.Text != "" { // the API refuses an empty one back
+				whole = append(whole, block(map[string]any{"type": "text", "text": b.Text}))
+			}
 		case "tool_use":
 			args := b.Input
 			if len(args) == 0 || string(args) == "null" {
 				args = json.RawMessage(`{}`)
 			}
 			out.ToolCalls = append(out.ToolCalls, chatservice.ToolCall{ID: b.ID, Name: b.Name, Args: args})
+			whole = append(whole, block(map[string]any{"type": "tool_use", "id": b.ID, "name": b.Name, "input": args}))
 		case "thinking":
-			thinking = append(thinking, block(map[string]any{"type": "thinking", "thinking": b.Thinking, "signature": b.Signature}))
+			thinking = true
+			whole = append(whole, block(map[string]any{"type": "thinking", "thinking": b.Thinking, "signature": b.Signature}))
 		case "redacted_thinking":
-			thinking = append(thinking, block(map[string]any{"type": "redacted_thinking", "data": b.Data}))
+			thinking = true
+			whole = append(whole, block(map[string]any{"type": "redacted_thinking", "data": b.Data}))
 		}
 	}
-	if len(thinking) > 0 && len(out.ToolCalls) > 0 {
-		raw, _ := json.Marshal(thinking)
-		out.ToolCalls[0].Signature = append([]byte(thinkingPrefix), raw...)
+	if thinking && len(out.ToolCalls) > 0 {
+		raw, _ := json.Marshal(whole)
+		out.ToolCalls[0].Signature = append([]byte(contentPrefix), raw...)
 	}
 	out.Content = text.String()
 	out.FinishReason = finishReason(m.StopReason)

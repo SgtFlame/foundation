@@ -110,7 +110,7 @@ function Matrix({ types, draft, scope, readOnly, onChange }: { types: ResourceTy
   const shown = types
     .map((t) => ({ ...t, actions: t.actions.filter((a) => a.class !== 'self' && (scope === 'app' || a.on === 'tenant')) }))
     .filter((t) => t.actions.length > 0)
-    .filter((t) => !filter || `${t.title} ${t.id} ${t.actions.map((a) => a.title).join(' ')}`.toLowerCase().includes(filter.toLowerCase()))
+    .filter((t) => !filter || `${t.title} ${t.id} ${t.actions.map((a) => `${a.title} ${t.id}.${a.name}`).join(' ')}`.toLowerCase().includes(filter.toLowerCase()))
   const bySource = new Map<string, typeof shown>()
   for (const t of shown) bySource.set(t.source, [...(bySource.get(t.source) ?? []), t])
   const has = (p: string) => all || draft.permissions.has(p)
@@ -126,7 +126,7 @@ function Matrix({ types, draft, scope, readOnly, onChange }: { types: ResourceTy
 
   return (
     <Stack spacing={1} sx={{ minWidth: 0 }}>
-      <TextField size="small" placeholder="Filter resource types" value={filter} onChange={(e) => setFilter(e.target.value)} sx={{ maxWidth: 320 }} />
+      <TextField size="small" placeholder="Filter by type or permission" value={filter} onChange={(e) => setFilter(e.target.value)} sx={{ maxWidth: 320 }} />
       {all && <Alert severity="info">This role holds every permission, including those of features added later.</Alert>}
       <Box sx={{ overflow: 'auto' }}>
         <Table size="small" stickyHeader aria-label="Permissions" sx={{ '& th, & td': { px: 0.5 }, '& th': { fontSize: 13 } }}>

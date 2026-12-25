@@ -125,6 +125,9 @@ type Result struct {
 	// after the round's context and listed in its sources, and the model
 	// sees them as Content's "passages", each with its [n].
 	Segments []retrieval.Scored
+
+	// found are the wire names of the tools a search loaded (tools.find)
+	found []string
 }
 
 // Log is the tools feature's logging and error builder.

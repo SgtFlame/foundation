@@ -37,6 +37,11 @@ type ToolSpec struct {
 	Name        string // the provider's allowed characters: letters, digits, _ and -
 	Description string
 	Parameters  json.RawMessage // a JSON Schema object; empty takes no arguments
+	// Found marks a tool added since the run began, because a search found it
+	// or the model called it by its name. Some models refuse their own earlier
+	// thinking when the tools they began with change, so a provider that has a
+	// way to add tools later uses it (Anthropic's defer_loading).
+	Found bool
 }
 
 // ToolCall is a call the model asked for.
@@ -54,6 +59,9 @@ type ToolResult struct {
 	CallID string
 	Name   string
 	Result json.RawMessage // a JSON object
+	// Found names the tools a search found, each in the request's Tools with
+	// Found set. Result says the same, for providers without a form for it.
+	Found []string
 }
 
 // ToolChoice says whether the model must call a tool.

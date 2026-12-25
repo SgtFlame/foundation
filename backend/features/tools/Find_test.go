@@ -3,6 +3,7 @@ package tools
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -92,6 +93,30 @@ func TestLoopSendsDeferredToolsOnceFound(t *testing.T) {
 	}
 	if got := sent(3); !slices.Contains(got, "app_op7") {
 		t.Fatalf("a tool called by name was not sent: %v", got)
+	}
+	// What was sent stays as it was and where it was, and what was found
+	// comes after it, marked: a model that bound its thinking to the tools
+	// it began with refuses it when they change (defect 099-052)
+	for step := 1; step < len(chat.got); step++ {
+		before, now := chat.got[step-1].Tools, chat.got[step].Tools
+		if len(now) < len(before) || !reflect.DeepEqual(now[:len(before)], before) {
+			t.Fatalf("step %d changed the tools of the step before: %v, then %v", step, sent(step-1), sent(step))
+		}
+		for i, s := range now {
+			if s.Found != (i >= 2) {
+				t.Fatalf("step %d: %s has Found %v", step, s.Name, s.Found)
+			}
+		}
+	}
+	results := func(step int) chatservice.ToolResult {
+		m := chat.got[step].Messages
+		return m[len(m)-1].Results[0]
+	}
+	if got := results(1).Found; !slices.Contains(got, "calendar_createEvent") {
+		t.Fatalf("the search's result names %v", got)
+	}
+	if got := string(results(3).Result); !strings.Contains(got, `"inputSchema"`) || !strings.Contains(got, `"required":["id"]`) {
+		t.Fatalf("a wrong call of a tool the model has not seen is answered without its schema: %s", got)
 	}
 	if out.Reply != "done" || out.Calls[1].Status != StatusDone || out.Calls[2].Status != StatusFailed || !strings.Contains(out.Calls[0].Result, "calendar_createEvent") {
 		t.Fatalf("outcome %+v", out)

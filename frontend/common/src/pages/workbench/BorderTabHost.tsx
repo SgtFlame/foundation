@@ -1,5 +1,6 @@
 import { Box, CircularProgress, Typography } from '@mui/material'
 import { Suspense } from 'react'
+import TabBoundary from '../../workbench/TabBoundary.tsx'
 import { useContributions } from '../../workbench/extensions/index.ts'
 import { borderTabs } from '../../workbench/points.ts'
 
@@ -15,15 +16,17 @@ function BorderTabHost({ id }: { id: string }) {
   }
   const Component = tab.component
   return (
-    <Suspense
-      fallback={
-        <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
-          <CircularProgress size={24} />
-        </Box>
-      }
-    >
-      <Component />
-    </Suspense>
+    <TabBoundary name={tab.name}>
+      <Suspense
+        fallback={
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
+            <CircularProgress size={24} />
+          </Box>
+        }
+      >
+        <Component />
+      </Suspense>
+    </TabBoundary>
   )
 }
 

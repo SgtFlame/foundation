@@ -30,6 +30,7 @@ type offered struct {
 	tools  []Tool
 	byWire map[string]Tool
 	sent   map[string]bool // by ID
+	found  []Tool          // the deferred tools sent since, in the order they were loaded
 }
 
 func offer(list []Tool) *offered {
@@ -56,24 +57,41 @@ func offer(list []Tool) *offered {
 	return o
 }
 
-// specs are the tools the model is sent now, in the order they were given.
+// specs are the tools the model is sent now: those it began with, in the
+// order they were given, then those found since, in the order they were
+// found. What was sent before never changes or moves within a run.
 func (o *offered) specs() []chatservice.ToolSpec {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	out := make([]chatservice.ToolSpec, 0, len(o.sent))
 	for _, t := range o.tools {
-		if o.sent[t.ID] {
-			out = append(out, chatservice.ToolSpec{Name: wireName(t.ID), Description: t.Description, Parameters: t.Input})
+		if o.sent[t.ID] && !t.Deferred {
+			out = append(out, specFor(t))
 		}
+	}
+	for _, t := range o.found {
+		s := specFor(t)
+		s.Found = true
+		out = append(out, s)
 	}
 	return out
 }
 
-// load has a tool sent from the next step on.
-func (o *offered) load(id string) {
+func specFor(t Tool) chatservice.ToolSpec {
+	return chatservice.ToolSpec{Name: wireName(t.ID), Description: t.Description, Parameters: t.Input}
+}
+
+// load has a tool sent from the next step on, and says whether it was not
+// sent before.
+func (o *offered) load(t Tool) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.sent[id] = true
+	if o.sent[t.ID] {
+		return false
+	}
+	o.sent[t.ID] = true
+	o.found = append(o.found, t)
+	return true
 }
 
 // finder is the tools.find tool over the deferred tools.
@@ -99,9 +117,10 @@ func (o *offered) finder(deferred []Tool) Tool {
 			}
 			matches := Find(deferred, args.Query)
 			more := max(0, len(matches)-min(args.Limit, findMost))
-			found := []map[string]any{}
+			found, names := []map[string]any{}, []string{}
 			for _, t := range matches[:len(matches)-more] {
-				o.load(t.ID)
+				o.load(t)
+				names = append(names, wireName(t.ID))
 				found = append(found, map[string]any{"name": wireName(t.ID), "description": firstSentence(t.Description)})
 			}
 			content := map[string]any{"found": found}
@@ -111,7 +130,7 @@ func (o *offered) finder(deferred []Tool) Tool {
 			case more > 0:
 				content["more"] = more
 			}
-			return Result{Content: content, Summary: fmt.Sprintf("Found %d tools for *%s*", len(found), args.Query)}, nil
+			return Result{Content: content, Summary: fmt.Sprintf("Found %d tools for *%s*", len(found), args.Query), found: names}, nil
 		},
 	}
 }

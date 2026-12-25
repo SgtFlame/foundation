@@ -1,6 +1,7 @@
 import { Box, CircularProgress, Typography } from '@mui/material'
 import { Suspense } from 'react'
 import Drawn from '../../logging/Drawn.tsx'
+import TabBoundary from '../../workbench/TabBoundary.tsx'
 import { useContributions } from '../../workbench/extensions/index.ts'
 import { editors, type EditableObject } from '../../workbench/points.ts'
 import type { EditorRegistry } from './EditorRegistry.ts'
@@ -17,17 +18,19 @@ function EditorHost({ object, registry, tabId }: { object: EditableObject; regis
   }
   const Component = editor.component
   return (
-    <Suspense
-      fallback={
-        <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
-          <CircularProgress size={24} />
-        </Box>
-      }
-    >
-      <Component object={object as never} registry={registry} tabId={tabId} />
-      {/* an app's page says itself when it is drawn */}
-      {!object.kind.startsWith('app:') && <Drawn id={tabId} />}
-    </Suspense>
+    <TabBoundary name={editor.name}>
+      <Suspense
+        fallback={
+          <Box sx={{ display: 'flex', justifyContent: 'center', p: 2 }}>
+            <CircularProgress size={24} />
+          </Box>
+        }
+      >
+        <Component object={object as never} registry={registry} tabId={tabId} />
+        {/* an app's page says itself when it is drawn */}
+        {!object.kind.startsWith('app:') && <Drawn id={tabId} />}
+      </Suspense>
+    </TabBoundary>
   )
 }
 

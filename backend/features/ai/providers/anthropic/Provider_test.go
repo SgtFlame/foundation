@@ -124,7 +124,7 @@ func TestThinkingRoundTrip(t *testing.T) {
 		{Role: chatservice.RoleUser, Content: "go"},
 		{Role: chatservice.RoleAssistant, ToolCalls: out.ToolCalls},
 		{Role: chatservice.RoleTool, Results: []chatservice.ToolResult{{CallID: "toolu_1", Name: "f", Result: json.RawMessage(`{}`)}}},
-	}}, false)
+	}}, false, true)
 	if err != nil {
 		t.Fatal(err)
 	}

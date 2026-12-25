@@ -77,7 +77,7 @@ func (c *chatProvider) record(ctx context.Context, in chatservice.ChatInput, out
 	}
 	offered := make([]capturedTool, len(in.Tools))
 	for i, t := range in.Tools {
-		offered[i] = capturedTool(t)
+		offered[i] = capturedTool{Name: t.Name, Description: t.Description, Parameters: t.Parameters}
 	}
 	toolsJSON, _ := json.Marshal(offered)
 	c.recorder.RecordCaptured(ctx, rec, tokens, Capture{System: in.System, Messages: string(encoded), Tools: string(toolsJSON), Reply: reply})
