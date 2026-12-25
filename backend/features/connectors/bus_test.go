@@ -371,6 +371,55 @@ func TestNoSecretOnTheBus(t *testing.T) {
 
 // The registry refuses an announcement whose metadata fails the check,
 // and logs why; a good one from the same adapter is listed.
+// An idle adapter writes one heartbeat for all its types rather than every
+// type again (forge 099-043), and that keeps them online past their TTL.
+func TestIdleAdapterOnlyBeats(t *testing.T) {
+	f := setup(t, nil)
+	stop := f.serve(connectorstest.Options("idle", nil))
+	f.online("test.echo", true, 3*time.Second)
+	kv, err := connectors.AdaptersKV(context.Background(), f.srv.JS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second) // over twice the TTL
+	defer cancel()
+	w, err := kv.WatchAll(ctx, jetstream.UpdatesOnly())
+	if err != nil {
+		t.Fatal(err)
+	}
+	beats := 0
+	for e := range w.Updates() {
+		if e == nil {
+			continue
+		}
+		if !strings.HasPrefix(e.Key(), "_.") {
+			t.Errorf("%s was written again", e.Key())
+		}
+		beats++
+	}
+	if beats < 3 {
+		t.Errorf("%d heartbeats", beats)
+	}
+	if ti := f.online("test.echo", true, 0); ti.Instances != 1 {
+		t.Errorf("%d instances", ti.Instances)
+	}
+	all, err := connectors.InJetStream(f.srv.JS()).Announcements(context.Background())
+	if err != nil || len(all) == 0 {
+		t.Fatal(all, err)
+	}
+	for _, a := range all {
+		if a.Heartbeat() || !a.Online(time.Now()) {
+			t.Errorf("%s listed, online %v", a.Key(), a.Online(time.Now()))
+		}
+	}
+	stop()
+	f.online("test.echo", false, 2*time.Second)
+	if keys, _ := kv.Keys(context.Background()); len(keys) != 0 {
+		t.Errorf("left behind: %v", keys)
+	}
+}
+
 func TestRegistryRefusesBadAnnouncement(t *testing.T) {
 	logs := &syncBuffer{}
 	if err := logging.Setup(logs, "json", slog.LevelDebug); err != nil {
