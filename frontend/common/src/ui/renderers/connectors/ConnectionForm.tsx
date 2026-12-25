@@ -12,7 +12,8 @@
 // popup (the connection.signIn call) and hears the callback's result; with
 // popups blocked, the page itself goes and comes back. A type that
 // receives callbacks shows its hook (forge 26b-2): registered, the URL to
-// paste into the service when the type registers nothing, or why not.
+// paste into the service when the type registers nothing, or why not. Types
+// the page connects in a way of its own are left out with exclude.
 
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Box, Button, Chip, FormControl, InputLabel, MenuItem, Select, Stack, TextField, Typography } from '@mui/material'
@@ -58,7 +59,8 @@ export function ConnectionForm(p: RendererProps) {
   const [message, setMessage] = useState<{ severity: 'success' | 'error' | 'info'; text: string }>()
   const [busy, setBusy] = useState(false)
 
-  const choices = (types.data?.types ?? []).filter((t) => !t.type.noConnection)
+  const exclude = Array.isArray(p.props.exclude) ? (p.props.exclude as unknown[]).map(str) : []
+  const choices = (types.data?.types ?? []).filter((t) => !t.type.noConnection && !exclude.includes(t.type.id))
   const typeId = existing?.type ?? (type || (choices.length === 1 ? choices[0].type.id : ''))
   const info = choices.find((t) => t.type.id === typeId) ?? described.data?.type
   const { plain, secrets: secretFields } = useMemo(() => splitSchema(info?.type.settings), [info?.type.settings])

@@ -266,6 +266,7 @@ func node(reg *extensions.Registry, order int, t cognition.NodeType) {
 var configExamples = map[string]string{
 	"ui.openLink":   `{"link":"workbench:graph/agents-agent"}`,
 	"ui.openEditor": `{"kind":"task"}`,
+	"ui.focus":      `{"entity":"mailDraft","field":"body"}`,
 	"ui.confirm":    `{"message":"Reset the counter?","handler":"hello-onResetConfirmed"}`,
 	"ui.share":      `{"entity":"account"}`,
 }
@@ -608,6 +609,19 @@ func Contribute(reg *extensions.Registry) {
 				return fmt.Errorf("%q is not a route: a route starts with /", route)
 			}
 			h.Do(ui.Action{Type: "navigate", Page: route})
+			return nil
+		})
+	effect(316, "ui.focus", "Focus field", "Puts the person's cursor at the start of a record's markdown field, in the doc.markdown editor of it on the page, now or as soon as it is shown: after a handler made the record to write in (forge 099-051). Only the browser that sent the event moves its cursor; without such an editor within ten seconds nothing happens", "After Reply made a draft, focus its body, so the person types above the quote",
+		`{"type":"object","properties":{"entity":{"type":"string","title":"Entity type","description":"The record's entity type"},"field":{"type":"string","title":"Field","description":"Its markdown field's id"}},"required":["entity","field"]}`,
+		[]cognition.Pin{{ID: "record", Name: "Record", Type: "string", Description: "The record's id"}},
+		func(h Host, x *cognition.Exec, in cognition.Values) error {
+			var c struct{ Entity, Field string }
+			if err := x.Config(&c); err != nil {
+				return err
+			}
+			if id := str(in, "record", ""); id != "" {
+				h.Do(ui.Action{Type: "focus", Kind: c.Entity, ID: id, Name: c.Field})
+			}
 			return nil
 		})
 	effect(318, "ui.share", "Share", "Opens the Share dialog on one record (or another resource): who holds which role on it, people and agents, granting and revoking as the user may (forge 07j)", "Share the account record the page shows, for its Share button",
