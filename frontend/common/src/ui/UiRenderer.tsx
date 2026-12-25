@@ -13,6 +13,7 @@ import { renderers, type RendererContribution } from './points.ts'
 import type { UiNode } from './types.ts'
 import type { UiSession } from './UiSession.ts'
 import { FormFactorContext } from './compact.ts'
+import { notLoaded } from '../maintenance/staleBuild.ts'
 
 // How a design session's tree is drawn: 'select' wraps nodes and sends no
 // events, 'interact' wraps them and sends events
@@ -34,7 +35,10 @@ class NodeBoundary extends Component<{ type: string; children: ReactNode }, { er
     return { error }
   }
   render() {
-    if (this.state.error) return <ErrorBox messages={[`${this.props.type} failed to render: ${this.state.error.message}`]} />
+    if (this.state.error) {
+      const why = this.state.error.message
+      return <ErrorBox messages={[notLoaded(why) ? 'This part of the page could not be loaded. Reload the page.' : `${this.props.type} failed to render: ${why}`]} />
+    }
     return this.props.children
   }
 }
