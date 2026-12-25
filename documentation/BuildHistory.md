@@ -2603,3 +2603,7 @@ Search in every long list (`documentation/ListSearch.md`): the browser's BM25 in
 ### Forge 099-056
 
 `ui.LostTabs` names a `mui.tabs` child whose key is no tab's value, which is never shown, and the app linter warns of it; `mui.alert` takes `markdown`; 13 icons that apps named are in `iconMap.ts` (`documentation/ServerUI.md` › *Changed in forge 099-056*).
+
+### Forge 099-060
+
+The operation log goes on from the server's start in every tenant that has one (`ops.Resume` over `project.Projections.Resume`, wired in `features/wiring/opslog.go`), so Monitoring no longer shows it behind after an upgrade, and the first `ops.list` in a process waits for it to catch up (`SettleOnce`). A projection that nothing reads as its events come needs `Resume` too: a projector otherwise starts at its first read (`documentation/Live.md`).
