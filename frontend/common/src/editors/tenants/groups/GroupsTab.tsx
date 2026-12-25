@@ -122,6 +122,7 @@ function GroupsTab({ tenant, registry }: { tenant: TenantSummary; registry?: Edi
         <GroupDialog
           tenantId={tenant.id}
           group={editing === 'new' ? undefined : editing}
+          groups={data?.groups}
           onClose={() => setEditing(undefined)}
           onSaved={(g) => {
             if (editing === 'new') {

@@ -74,9 +74,13 @@ export interface SaveGroup {
   groupId?: string
   name: string
   description: string
-  roles: { id?: string; name: string }[] // all of them, in order; none makes a new group's usual three
+  roles: { id?: string; name: string; from?: string }[] // all of them, in order; none makes a new group's usual three
   join: string // the name of the role new members are given, or ''
   revision: number
+  // For a new group, one of the same tenant to copy: each role gives what
+  // the role it is from gives, and with clonePeople is held by the same people
+  clone?: string
+  clonePeople?: boolean
 }
 
 export const Groups = {

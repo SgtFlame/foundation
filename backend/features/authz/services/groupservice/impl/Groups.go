@@ -63,11 +63,16 @@ func (s *service) Save(args groupservice.SaveArgs) groupservice.SaveResponse {
 	join := strings.TrimSpace(args.Join)
 	name := strings.TrimSpace(args.Name)
 	id := args.GroupID
+	var audits []authz.AccessAudit
 	err := s.db(args.Context()).Transaction(func(tx *gorm.DB) error {
 		if name == "" || len(name) > maxName {
 			return refuse(http.StatusBadRequest, "invalid_group", "a group needs a name of at most %d characters", maxName)
 		}
-		roles, err := named(args.Roles, join)
+		source, want, err := cloned(tx, args)
+		if err != nil {
+			return err
+		}
+		roles, err := named(want, join)
 		if err != nil {
 			return err
 		}
@@ -91,7 +96,7 @@ func (s *service) Save(args groupservice.SaveArgs) groupservice.SaveResponse {
 			return err
 		}
 		id = g.ID
-		joinID := uint64(0)
+		joinID, copies := uint64(0), map[uint64]authz.GroupRole{}
 		for i, r := range roles {
 			row := authz.GroupRole{GroupID: g.ID}
 			if r.ID != 0 {
@@ -105,6 +110,9 @@ func (s *service) Save(args groupservice.SaveArgs) groupservice.SaveResponse {
 			row.Name, row.Position = r.Name, i
 			if err := tx.Save(&row).Error; err != nil {
 				return err
+			}
+			if r.From != 0 {
+				copies[r.From] = row
 			}
 			if join != "" && strings.EqualFold(r.Name, join) {
 				joinID = row.ID
@@ -125,6 +133,12 @@ func (s *service) Save(args groupservice.SaveArgs) groupservice.SaveResponse {
 				return err
 			}
 		}
+		if audits, err = s.copyInto(args, tx, g.ID, copies); err != nil {
+			return err
+		}
+		if source.ID != 0 {
+			audits = append([]authz.AccessAudit{{Action: "made", Reason: name + ", a copy of " + source.Name}}, audits...)
+		}
 		if joinID != 0 && joinID != g.JoinRoleID {
 			// every later member is given it without anyone asking again
 			access, err := accessOf(tx, joinID)
@@ -143,11 +157,16 @@ func (s *service) Save(args groupservice.SaveArgs) groupservice.SaveResponse {
 		return groupservice.SaveResponse{Common: *answer(args.ServiceArgs, err)}
 	}
 	s.changed(args.ServiceArgs, args.TenantID)
-	did := "changed"
-	if args.GroupID == 0 {
-		did = "made"
+	if len(audits) == 0 {
+		did := "changed"
+		if args.GroupID == 0 {
+			did = "made"
+		}
+		audits = []authz.AccessAudit{{Action: did, Reason: name}}
 	}
-	s.audit(args.ServiceArgs, args.TenantID, id, authz.AccessAudit{Action: did, Reason: name})
+	for _, a := range audits {
+		s.audit(args.ServiceArgs, args.TenantID, id, a)
+	}
 	out, err := s.groups(args.Context(), args.TenantID, id)
 	if err != nil || len(out) == 0 {
 		return groupservice.SaveResponse{Common: *internal(args.ServiceArgs, err)}
