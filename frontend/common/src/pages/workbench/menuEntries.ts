@@ -7,6 +7,7 @@ import { commands, menuSections, sideViews, type CommandContribution, type MenuS
 import { commandLink, targetOf, viewLink, type Favorite } from '../../favorites/favorites.ts'
 import { iconComponent } from '../../ui/renderers/mui/iconMap.ts'
 import { useSession } from '../../session/session.ts'
+import { byTitle } from '../../workspace/recentApps.ts'
 import { useCan } from '../../session/permissions.ts'
 
 export type MenuIcon = ComponentType<{ fontSize?: 'small' | 'medium' }>
@@ -26,6 +27,9 @@ export interface MenuSection {
   closed: boolean
   entries: MenuEntry[]
 }
+
+// The section listed by name, its last used entries first (forge 89h)
+export const appsId = 'Apps'
 
 const order = (c: Contribution) => c.order ?? 1000
 
@@ -47,6 +51,7 @@ export function useMenuSections(): MenuSection[] {
   const by = new Map<string, MenuEntry[]>(known.map((k) => [k.id, []]))
   // a section nobody declared goes after the others
   for (const { entry } of all) by.set(entry.section, [...(by.get(entry.section) ?? []), entry])
+  by.get(appsId)?.sort(byTitle)
   const declared = new Map<string, MenuSectionContribution>(known.map((k) => [k.id, k]))
   return [...by]
     .filter(([, entries]) => entries.length > 0)

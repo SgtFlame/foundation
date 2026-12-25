@@ -248,5 +248,12 @@ Each workspace has its own favorites and its own state of the main menu (forge `
 - **In the browser**: `favorites/useFavorites.ts` and `workspace/menuStore.ts` (`useMenuState()`). A window set to *Don't save this window* keeps its menu to itself, but shares the favorites. The last menu is kept in `localStorage` only so a reload draws it at once. The side view open in the menu's place is the browser's alone, and a switch closes it.
 - Tested by `TestFavorites`, `TestMenu` and forge's walk `walks/089.json`.
 
+## Changed in forge 89h
+Each workspace remembers the entries of the menu's Apps section used in it (2026-12-25), `recent` on the workspace: links as favorites have them, newest first, each once, at most `MaxRecent` (105, so five are left were every favorite an app).
+
+- **`workspace.used {link}`** (`command:<id>` or `view:<id>`, else `bad_link`) puts one first; one already first changes nothing. As with the favorites, it needs no version and raises none, it is not a tool, an op or activity, and *Duplicate* copies the list.
+- **In the browser**: `workspace/recentAppsStore.ts` sends it when a tab of an app comes to the front (`followUsedApps`, once per workbench) and when an entry is chosen (`recordUse`). `workspace/recentApps.ts` holds the order: `splitRecent` gives the five last used that are there and are no favorite, and the rest, each by title.
+- Tested by `TestRecentApps`, `recentApps.test.ts` and forge's walk `walks/089h.json`.
+
 ## Changed in forge 15m
 A workspace's chats are listed by their latest round, so a switch opens the chat used last there, not the newest. The *Chat history* side view lists the tab's workspace's chats, or every workspace's with *All workspaces*; a chat of another workspace opened from it stays where it belongs, and a branch belongs to the tab's workspace ([ChatCompletion.md](ChatCompletion.md#changed-in-forge-15m)).

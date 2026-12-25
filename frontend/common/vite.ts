@@ -36,6 +36,12 @@ const routes = [
 export function foundation(backend = 'http://localhost:8080', more: string[] = []): Plugin {
   return {
     name: 'foundation',
+    // The version a release is built as (VITE_VERSION), read by a page that is
+    // still open from the one before (src/maintenance/staleBuild.ts)
+    transformIndexHtml: () => {
+      const version = process.env.VITE_VERSION
+      return version ? [{ tag: 'meta', attrs: { name: 'axiom-version', content: version }, injectTo: 'head' }] : []
+    },
     config: (config) => ({
       // y-monaco and the editor must share one Monaco and one Yjs; TipTap,
       // Milkdown and y-prosemirror one ProseMirror (forge 35b-1), whose

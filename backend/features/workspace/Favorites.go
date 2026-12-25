@@ -17,8 +17,15 @@ const (
 	EventFavorites = "favorites"
 	// EventMenu is how its main menu is shown changed: {menu}, all of it.
 	EventMenu = "menu"
+	// EventRecent is an entry of the menu's Apps section used: {recent}, all of them.
+	EventRecent = "recent"
 	// MaxFavorites is the most favorites a workspace may have.
 	MaxFavorites = 100
+	// ShownRecent is how many of the last used apps the menu lists first.
+	ShownRecent = 5
+	// MaxRecent is the most a workspace remembers: the menu leaves out the
+	// favorites, so ShownRecent are left were every favorite an app.
+	MaxRecent = MaxFavorites + ShownRecent
 )
 
 // Favorite is one entry at the top of a workspace's main menu (forge 89b).
@@ -56,7 +63,7 @@ func (f Favorite) problem() []live.Problem {
 
 type decide = func(live.Decision, Workspace, bool) ([]live.NewEvent, []live.Problem)
 
-// contributeMenu registers workspace.favorite and workspace.menu. Each takes
+// contributeMenu registers workspace.favorite, workspace.menu and workspace.used. Each takes
 // one change rather than the whole and a version, and its event leaves the
 // version as it is, so it never undoes another window's and never makes a
 // save of the layout or context stale.
@@ -157,5 +164,38 @@ func contributeMenu(register func(live.Command, decide), missing func(live.Decis
 			return nil, nil
 		}
 		return []live.NewEvent{{Type: EventMenu, Data: change{Menu: &menu}}}, nil
+	})
+
+	register(live.Command{
+		Descriptor: extensions.Descriptor{ID: "workspace.used"}, Title: "Remember an app was used in a workspace", NoTool: true,
+		Description: "Puts an entry of the main menu's Apps section first among the workspace's last used ones, which the menu lists above the others (forge 89h). One already first changes nothing.",
+		Args: json.RawMessage(`{"type":"object","properties":{
+  "link":{"type":"string","description":"command:<id> or view:<id>, as a favorite's link"}},"required":["link"]}`),
+		Examples: []json.RawMessage{json.RawMessage(`{"link":"command:open-app-tasks"}`)},
+		Events:   []string{EventRecent},
+	}, func(d live.Decision, w Workspace, exists bool) ([]live.NewEvent, []live.Problem) {
+		if !exists {
+			return nil, missing(d)
+		}
+		var a struct {
+			Link string `json:"link"`
+		}
+		if err := json.Unmarshal(d.Args, &a); err != nil {
+			return nil, problem("", "args", err.Error(), "")
+		}
+		kind, rest, _ := strings.Cut(a.Link, ":")
+		if (kind != "command" && kind != "view") || rest == "" || len(a.Link) > 500 {
+			return nil, problem("bad_link", "args.link", "a menu entry's link is command:<id> or view:<id>, at most 500 bytes", "")
+		}
+		if len(w.Recent) > 0 && w.Recent[0] == a.Link {
+			return nil, nil
+		}
+		recent := []string{a.Link}
+		for _, link := range w.Recent {
+			if link != a.Link && len(recent) < MaxRecent {
+				recent = append(recent, link)
+			}
+		}
+		return []live.NewEvent{{Type: EventRecent, Data: change{Recent: recent}}}, nil
 	})
 }

@@ -75,10 +75,12 @@ type TenantRequest struct {
 	AgentID  uint64 `json:"agentId,string,omitempty"`
 }
 
-// RoleInput is a role as it is saved; id is left out for a new one.
+// RoleInput is a role as it is saved; id is left out for a new one, and
+// from is the role of the group cloned that it is a copy of.
 type RoleInput struct {
 	ID   uint64 `json:"id,string,omitempty"`
 	Name string `json:"name"`
+	From uint64 `json:"from,string,omitempty"`
 }
 
 type SaveRequest struct {
@@ -89,6 +91,8 @@ type SaveRequest struct {
 	Roles       []RoleInput `json:"roles"`
 	Join        string      `json:"join"`
 	Revision    int         `json:"revision"`
+	Clone       uint64      `json:"clone,string,omitempty"`
+	ClonePeople bool        `json:"clonePeople,omitempty"`
 }
 
 // MemberInput names a person or an agent; without roleId they are taken
@@ -147,7 +151,7 @@ type PersonResponse struct {
 func GroupFrom(g groupservice.Group) Group {
 	out := Group{ID: g.ID, Name: g.Name, Description: g.Description, JoinRoleID: g.JoinRoleID, Revision: g.Revision, Roles: []Role{}, Access: []Access{}}
 	for _, r := range g.Roles {
-		out.Roles = append(out.Roles, Role(r))
+		out.Roles = append(out.Roles, Role{ID: r.ID, Name: r.Name, People: r.People})
 	}
 	for _, a := range g.Access {
 		out.Access = append(out.Access, Access(a))

@@ -313,6 +313,7 @@ A tenant's **groups** give people roles together instead of one at a time. A gro
 - **Who may**: every operation needs `tenant.manageGroups` on the tenant (Owners and Administrators). Putting someone in a group, taking them out, changing the role they hold or what a role gives also needs `MayGrant` for every role that would be given or taken, so an Administrator cannot make an Owner through a group.
 - **New members**: a group may name one of its roles for every new member of the tenant (`JoinRoleID`; `identity`'s `AddMember` calls `Policy.JoinGroups`). Those already members are not added. Someone who leaves the tenant leaves its groups, and a deleted tenant's groups are deleted (`RevokeUnder`).
 - **Not in groups**: guests, apps and other groups.
+- **A copy of a group** (forge 88i): see *Changed in forge 88i*.
 - **REST** `/api/v1/authz/groups/{list,save,delete,members,set-members,set-access,choices,person}`; live queries `groups.list`, `groups.members`, `groups.choices` and `groups.person`, sent again on authz's change announcement. Every change is audited (`AuditGroup`, on `tenant:<t>/group:<g>`); like grants, groups are outside the operation log and have no undo.
 - **Tests**: `groupservice/impl/impl_test.go` (`TestGroupsGiveRoles`, `TestGroupsDoNotEscalate`, `TestGroupsSaveAndJoin`).
 - **Who holds a role**: `Policy.HoldersOn(tenant)` is the grants on a tenant and what its groups give, and `GroupGrantsOn` the second alone; a lookup of a tenant role's holders asks those, not `GrantsOn` (`authz.Owners`, the members list's roles and `POST /authz/grants` do, so the Share dialog and the Role Editor show access through a group, read only).
@@ -375,3 +376,13 @@ Test: `TestGlobalSpacesAdministrator`.
 
 ## Changed in forge 15l: debugging a chat round
 `conversation.debug` (class `admin`: a tenant's *Administrator* and *Owner*, or a custom role) opens what one's own chat rounds did, with the instructions a mode's author wrote. It is checked on `tenant:<id>`, not on the person's own `user:<id>` path, where the type being `Owned` would allow everyone. It gives no way into another person's conversation.
+
+## Changed in forge 88i: a new group as a copy of another
+`POST /authz/groups/save` for a new group takes `clone`, a group of the same tenant, and `clonePeople`. Each role in `roles` names the role it is a copy `from`; without `roles` the whole list is copied. In the save's own transaction (`groupservice/impl/Clone.go`) each copied role is given that role's access and, with `clonePeople`, its people and agents.
+
+- The caller must be able to give every role the copy gives (`MayGrant`), with or without people, or nothing is made. Leaving a role out leaves out its access and its people.
+- Access to an app that is not installed is copied and gives its role once the app is installed; a role a group may no longer be given (`byApp` since) is left out.
+- `JoinRoleID` is not copied, so that a copy never quietly takes every new member, nor are the audiences that name the group.
+- Audited as made *a copy of* the group, then each role given and each person added, as if done by hand.
+
+Test: `TestGroupsClone`.
