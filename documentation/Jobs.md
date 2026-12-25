@@ -172,7 +172,9 @@ NATS 2.15.2 may lose a message schedule's timer when it is killed: the schedule'
 
 ## Changed in forge 77b-4: seeing everyone's jobs without what they handled
 
-`job.readAll` (class `admin`) shows everyone's jobs in `jobs.list` and `jobs.trace`, without cancelling or retrying them, which stays with `job.manage`. In `jobs.trace`, someone who sees a job only through it gets every step with its node, exit, time and error, but neither inputs and outputs nor the run's: those may be mail or customers' records. The answer then says `withheld: true`. They come back with `job.manage`, for one's own job, or with a role of the job's app. A member who may read the app sees them as before; someone helping the tenant does not.
+`job.readAll` (class `admin`) shows everyone's jobs in `jobs.list` and `jobs.trace`, without cancelling or retrying them, which stays with `job.manage`. In `jobs.trace`, someone who sees a job only through it gets every step with its node, exit, time and error, but neither inputs and outputs nor the run's: those may be mail or customers' records. The answer then says `withheld: true`. They come back with `job.manage`, for one's own job, or, for someone helping the tenant, with a role of the job's app.
+
+`jobs.list` follows the same rule: a job that is not the reader's own comes without its `inputs`, with `withheld: true`. A member who may read an app still sees its jobs, their status and which node failed, but without `job.readAll` a failure's words are replaced too, since they may quote what the job handled.
 
 ## Changed in forge 099-026: a schedule that stopped is set again
 

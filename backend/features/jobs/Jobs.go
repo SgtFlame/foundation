@@ -155,6 +155,8 @@ type Job struct {
 	Dispatch int `json:"dispatch"`
 	// By is who canceled or last retried it.
 	By string `json:"by,omitempty"`
+	// Withheld is set by jobs.list on a job shown without its inputs.
+	Withheld bool `json:"withheld,omitempty"`
 }
 
 // Finished reports whether the job will not run again unless retried.

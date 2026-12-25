@@ -324,6 +324,12 @@ func TestTriggerStartsOnceRolesSync(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// A member with a role of the app
+	for _, role := range []uint64{authz.RoleEditor, appRole} {
+		if _, err := pol.Grant(context.Background(), nil, authz.GrantArgs{UserID: 10, RoleID: role, Resource: "tenant:1"}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	as := func(user uint64) features.ServiceArgs {
 		return features.ServiceArgs{Ctx: context.Background(), Principal: features.Principal{Kind: features.PrincipalUser, UserID: user, TenantID: 1}}
 	}
@@ -346,7 +352,17 @@ func TestTriggerStartsOnceRolesSync(t *testing.T) {
 		t.Fatal("a helper does not see the app's job")
 	}
 	raw, _ := json.Marshal(map[string]any{"id": j.ID, "runId": fmt.Sprint(j.Runs[0].RunID)})
-	for user, held := range map[uint64]bool{7: true, 8: false, features.LocalUserID: false} {
+	for user, held := range map[uint64]bool{7: true, 8: false, 10: true, features.LocalUserID: false} {
+		listed, _, fail := f.subs.Once(as(user), "jobs.list", json.RawMessage(`{}`))
+		if fail != nil {
+			t.Fatalf("jobs.list as %d: %s", user, fail.Message)
+		}
+		lb, _ := json.Marshal(listed)
+		var mine map[string]jobs.Job
+		_ = json.Unmarshal(lb, &mine)
+		if one := mine["job."+j.ID]; one.ID != j.ID || one.Withheld != held || (len(one.Inputs) == 0) != held || strings.Contains(string(lb), "after the roles") == held {
+			t.Errorf("the job for %d, held back %v: %s", user, held, lb)
+		}
 		v, _, fail := f.subs.Once(as(user), "jobs.trace", raw)
 		if fail != nil {
 			t.Fatalf("jobs.trace as %d: %s", user, fail.Message)
