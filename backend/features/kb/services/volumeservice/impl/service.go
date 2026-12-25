@@ -1,6 +1,8 @@
 package impl
 
 import (
+	"strings"
+
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/dataclass"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
@@ -16,6 +18,13 @@ type service struct {
 
 func (s *service) resolve(args features.ServiceArgs, path kbservice.VolumePath, requireFolder bool) (string, *features.ServiceResponse) {
 	return volumeservice.Resolve(args, kbservice.RootFor(s.root, args.Principal), path, requireFolder)
+}
+
+// locate resolves a path to read, which may lie in a global managed Volume
+// (forge 170j-10).
+func (s *service) locate(args features.ServiceArgs, path kbservice.VolumePath) (string, *features.ServiceResponse) {
+	root := volumeservice.Locate(s.root, args.Principal, strings.Join(path.Folders(), "/"))
+	return volumeservice.Resolve(args, root, path, false)
 }
 
 func (s *service) statFolder(args features.ServiceArgs, dir string) *features.ServiceResponse {

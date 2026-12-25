@@ -183,3 +183,54 @@ func TestShipManaged(t *testing.T) {
 		t.Fatal("an app's document outside the deploy was taken")
 	}
 }
+
+// Every tenant lists a global managed Volume's folders by its path (forge
+// 170j-10), read only, a guest never; one a release no longer carries goes.
+func TestGlobalVolumeListed(t *testing.T) {
+	base := t.TempDir()
+	d := volumeservice.Deploy{Name: "axiom-docs", Global: true, Files: []volumeservice.ManagedFile{{Path: "crm.md", Text: "# CRM"}, {Path: "crm/roles.md", Text: "# Roles"}}}
+	if _, err := volumeservice.ShipManaged(base, 0, nil, d, dataclass.Public); err != nil {
+		t.Fatal(err)
+	}
+	s := &service{root: base, events: volumeservice.NewFileEvents()}
+	list := func(p features.Principal, path ...string) volumeservice.ListFolderResponse {
+		return s.ListFolder(volumeservice.ListFolderArgs{ServiceArgs: features.ServiceArgs{Ctx: context.Background(), Principal: p}, Path: *kbservice.NewVolumePath().Folder(path...)})
+	}
+	member := features.Principal{Kind: features.PrincipalUser, UserID: 9, TenantID: 7}
+	r := list(member, "managed", "axiom-docs")
+	if r.Common.Code != 200 || !r.IsVolume || !r.ReadOnly || len(r.Files) != 1 || len(r.Folders) != 1 {
+		t.Fatalf("listed %+v", r)
+	}
+	if r := list(member, "managed", "axiom-docs", "crm"); len(r.Files) != 1 || r.Files[0].Name != "roles" || !r.ReadOnly {
+		t.Fatalf("the folder: %+v", r)
+	}
+	guest := member
+	guest.Guest = true
+	if r := list(guest, "managed", "axiom-docs"); r.Common.Code != 404 {
+		t.Fatalf("a guest: %+v", r)
+	}
+
+	// Retired: a shipped one with its files, never one deployed by hand
+	own := volumeservice.Deploy{Name: "axiom-operations", Files: d.Files}
+	if _, err := volumeservice.ShipManaged(base, 3, nil, own, dataclass.Internal); err != nil {
+		t.Fatal(err)
+	}
+	gone := 0
+	events := volumeservice.NewFileEvents()
+	events.Subscribe(func(volumeservice.FileEvent) { gone++ })
+	for _, want := range []bool{true, false} {
+		if done, err := volumeservice.RetireManaged(base, 3, events, own.Name); err != nil || done != want {
+			t.Fatalf("retired %v, %v", done, err)
+		}
+	}
+	if _, err := os.Stat(volumeservice.ManagedDir(kbservice.TenantRoot(base, 3), own.Name)); err == nil || gone != 2 {
+		t.Fatalf("still there, or %d files announced", gone)
+	}
+	own.Name = "handbook"
+	if _, err := volumeservice.DeployManaged(kbservice.TenantRoot(base, 3), nil, own); err != nil {
+		t.Fatal(err)
+	}
+	if done, _ := volumeservice.RetireManaged(base, 3, events, own.Name); done {
+		t.Fatal("a Volume deployed by hand was removed")
+	}
+}

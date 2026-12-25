@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"net/http"
+	"strings"
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/kb/services/kbservice"
@@ -22,7 +23,7 @@ func (s *service) OpenVolumeAsync(args kbservice.OpenVolumeArgs) *kbservice.Open
 // OpenVolume resolves args.Path under the service root and returns the ID from
 // the volume marker there.
 func (s *service) OpenVolume(args kbservice.OpenVolumeArgs) kbservice.OpenVolumeResponse {
-	path := args.Path.Root(kbservice.RootFor(s.root, args.Principal))
+	path := args.Path.Root(volumeservice.Locate(s.root, args.Principal, strings.Join(args.Path.Folders(), "/")))
 	dir, err := path.Build()
 	if err != nil {
 		return kbservice.OpenVolumeResponse{Common: *args.Fail(http.StatusBadRequest, log.Code("invalid_path").Wrap(err))}

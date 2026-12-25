@@ -8,7 +8,8 @@ import (
 type ListFolderResponse struct {
 	rest.Status
 	IsVolume bool          `json:"isVolume"`
-	Class    string        `json:"class"` // the data class of the Volume holding the folder
+	ReadOnly bool          `json:"readOnly,omitempty"` // in a mirrored or managed Volume
+	Class    string        `json:"class"`              // the data class of the Volume holding the folder
 	Folders  []FolderEntry `json:"folders"`
 	Files    []FileEntry   `json:"files"`
 }
@@ -27,6 +28,7 @@ func ListFolderResponseFrom(resp volumeservice.ListFolderResponse) ListFolderRes
 	return ListFolderResponse{
 		Status:   rest.StatusFrom(resp.Common),
 		IsVolume: resp.IsVolume,
+		ReadOnly: resp.ReadOnly,
 		Class:    string(resp.Class),
 		Folders:  folders,
 		Files:    files,

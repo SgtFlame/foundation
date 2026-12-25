@@ -42,6 +42,7 @@ export function useFolderListing(path: readonly string[]) {
   return {
     folders: listing?.folders ?? [],
     files: listing?.files ?? [],
+    readOnly: listing?.readOnly ?? false,
     error,
     clearError: () => setError(undefined),
     refresh,

@@ -28,6 +28,8 @@ type fakeEmbedder struct {
 	embedded []string
 	// refuse is the class the model policy keeps from the model
 	refuse dataclass.Class
+	// fail is what every call answers, when set
+	fail *features.ServiceResponse
 }
 
 var fakeWords = []string{"apple", "banana", "cherry", "date"}
@@ -35,6 +37,9 @@ var fakeWords = []string{"apple", "banana", "cherry", "date"}
 func (f *fakeEmbedder) Embed(args embedservice.EmbedArgs) embedservice.EmbedResponse {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.fail != nil {
+		return embedservice.EmbedResponse{Common: *f.fail}
+	}
 	if f.refuse != "" && args.Meta.Classes.Has(f.refuse) {
 		return embedservice.EmbedResponse{Common: features.ServiceResponse{Code: http.StatusForbidden, ErrorCode: "model_not_allowed", Message: "the model policy keeps " + string(f.refuse) + " data from fake"}}
 	}
@@ -299,6 +304,55 @@ func TestRefusedClassIsKeywordOnly(t *testing.T) {
 	}
 	if meta, _ := indexservice.ReadMeta(file); meta.KeywordOnly {
 		t.Fatal("still keyword only")
+	}
+}
+
+// Files are found by keywords while they cannot be embedded: with no AI key,
+// and while the model is busy, when the worker tries again by itself.
+func TestKeywordsUntilEmbedded(t *testing.T) {
+	f := newFixture(t)
+	file := f.write(t, "vol/fruit.md", fruitDoc)
+	found := func(t *testing.T) {
+		t.Helper()
+		if ks, _ := f.store.KeywordSearch(context.Background(), "cherry", 5, indexservice.Filter{}); len(ks) == 0 {
+			t.Fatal("not found by keywords")
+		}
+		if meta, _ := indexservice.ReadMeta(file); !meta.KeywordOnly {
+			t.Fatalf("meta %+v", meta)
+		}
+	}
+	f.embedder.fail = &features.ServiceResponse{Code: http.StatusServiceUnavailable, ErrorCode: "provider_not_configured"}
+	if chunks, embedded, failure := f.svc.indexFile(features.ServiceArgs{}, file, false); failure != nil || chunks != 3 || embedded != 0 {
+		t.Fatalf("without a key: %d, %d, %+v", chunks, embedded, failure)
+	}
+	found(t)
+
+	f.embedder.fail = &features.ServiceResponse{Code: http.StatusTooManyRequests, ErrorCode: "provider_busy"}
+	if _, _, failure := f.svc.indexFile(features.ServiceArgs{}, file, false); failure == nil || !passing(failure.Code) {
+		t.Fatalf("busy: %+v", failure)
+	}
+	found(t)
+
+	// The worker's own try fails too, and a later one embeds the file
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	f.svc.queue.again = 20 * time.Millisecond
+	f.svc.start(ctx)
+	f.svc.queue.push(file, false)
+	time.Sleep(10 * time.Millisecond)
+	f.embedder.mu.Lock()
+	f.embedder.fail = nil
+	f.embedder.mu.Unlock()
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if meta, _ := indexservice.ReadMeta(file); !meta.KeywordOnly && len(meta.Chunks) == 3 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the worker did not try again")
+		}
+	}
+	if f.embedder.count() != 3 {
+		t.Fatalf("%d embedded", f.embedder.count())
 	}
 }
 

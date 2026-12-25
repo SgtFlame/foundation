@@ -19,7 +19,8 @@ type Meta struct {
 	Model      string `json:"model"`
 	Dimensions int    `json:"dimensions"`
 	FileHash   string `json:"fileHash"`
-	// KeywordOnly: the model policy kept the file's class from the
+	// KeywordOnly: some chunks have no vector yet (no AI key, or a failed
+	// call), or the model policy kept the file's class from the
 	// embedding model, so its chunks have no vectors and are found by
 	// keywords alone (forge 64f-3); every reindex tries again
 	KeywordOnly bool        `json:"keywordOnly,omitempty"`

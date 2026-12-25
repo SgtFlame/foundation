@@ -47,6 +47,7 @@ type FileEntry struct {
 type ListFolderResponse struct {
 	Common   features.ServiceResponse
 	IsVolume bool // whether the listed folder itself is a volume
+	ReadOnly bool // whether it lies in a mirrored or managed Volume, which nobody changes here
 	// Class is the data class of the Volume holding the listed folder
 	Class   dataclass.Class
 	Folders []FolderEntry

@@ -239,6 +239,20 @@ func ShipManaged(base string, tenant uint64, events FileEvents, d Deploy, class 
 	return true, writeAtomic(filepath.Join(ManagedDir(root, d.Name), MarkerFile), data)
 }
 
+// RetireManaged removes a managed Volume a release put in place and no
+// longer carries, its files announced as gone so the index forgets them.
+// One made by a deploy alone is kept. It reports whether it removed one.
+func RetireManaged(base string, tenant uint64, events FileEvents, name string) (bool, error) {
+	root := kbservice.TenantRoot(base, tenant)
+	if m, ok := ManagedOf(root, name); !ok || m.Managed.Shipped == "" {
+		return false, nil
+	}
+	if _, err := DeployManaged(root, events, Deploy{Name: name}); err != nil {
+		return false, err
+	}
+	return true, os.RemoveAll(ManagedDir(root, name))
+}
+
 // DocumentOf is the file that documents an application, as a path from the
 // caller's root (managed/<name>/…, which Locate finds), for a caller who may
 // read it: one of a managed Volume of the caller's tenant, else of a global
