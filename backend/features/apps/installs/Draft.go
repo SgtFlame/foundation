@@ -127,7 +127,7 @@ func draftPageOf(args features.ServiceArgs, d Deps, b live.Branch) (ui.Page, boo
 		},
 		suffix: suffix,
 	}
-	return mainPage(page, src, framesOf(args, d, m0, nil, true)), true, nil
+	return mainPage(page, src, framesOf(args, d, m0, nil, true), ""), true, nil
 }
 
 // draftGraph is the draft of the graph the app's draft names for one of

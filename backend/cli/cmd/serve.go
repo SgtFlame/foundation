@@ -1343,7 +1343,10 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		var prefabService prefabservice.Service
 		appDeps = manifests.Deps{Projections: projections, DB: gdb, Prefabs: func() prefabservice.Service { return prefabService }}
 		branchDeps = branches.Deps{Projections: projections}
-		installDeps = installs.Deps{Projections: projections, DB: gdb, Nodes: liveNodeDeps, Roles: policy, Config: configService, Offered: wiring.AppOffered} // only offered catalog apps (forge 88a)
+		installDeps = installs.Deps{Projections: projections, DB: gdb, Nodes: liveNodeDeps, Roles: policy, Config: configService, Offered: wiring.AppOffered, // only offered catalog apps (forge 88a)
+			Documentation: func(args features.ServiceArgs, app string) (string, bool) { // forge 170j-8
+				return volumeservice.DocumentOf(args, kbRoot, app)
+			}}
 		opsDeps = ops.Deps{Bus: liveBus, Store: projections}
 		appService = appproxy.Use(loc, func() appservice.Service {
 			return appimpl.CreateService(appimpl.WithDeps(func() appimpl.Deps {
@@ -1532,9 +1535,11 @@ backend/scripts/victorialogs.sh runs VictoriaLogs for development.`,
 		indexOpts = append(indexOpts, indeximpl.WithEmbedder(embedService), indeximpl.WithStores(indexStores.For))
 		indexService := indexproxy.Use(loc, func() indexservice.Service { return indeximpl.CreateService(indexOpts...) })
 		// A new embedding model, or a policy that may now allow a keyword-only
-		// Volume's class, reindexes the Volumes (forge 64f-3)
+		// Volume's class, reindexes the Volumes (forge 64f-3), and a key set
+		// since the start those that had none to be embedded with (170j-8)
 		configChanges.Subscribe(func(c config.Changed) {
-			if c.Section == aisettings.EmbeddingID || c.Section == aisettings.PolicyID {
+			switch c.Section {
+			case aisettings.ProvidersID, aisettings.EmbeddingID, aisettings.PolicyID:
 				go indexService.Reindex(indexservice.ReindexArgs{ServiceArgs: features.BackgroundArgs(ctx)})
 			}
 		})

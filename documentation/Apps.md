@@ -855,3 +855,12 @@ Offers and installs of the catalog are audited (`offer`, `withdraw`, `install`, 
 - **Who an app is shown to** (`installs.reachOf`): whoever may read records of one of its own entity types, as before. An app that owns none, such as Messaging over the Nexus app, is now shown to whoever may read records of the first app it requires that has some; only where there is none is it shown to everyone who may read the app's definition. `TestReachOf` in `installs/reach_test.go` covers it.
 - **`byApp` on a manifest role** (`apps.Role.ByApp`, kept as `CustomRole.ByApp` and `Role.ByApp`) says that the app gives the role itself, on one record (a project's *Project admin*, a mailbox's *Member*), or holds it for its own work. Groups do not offer such a role (`RBAC.md` › *Built in forge 88c*); the app's own grants and the Share dialog work as before. Set it on every role that means nothing on the whole tenant.
 - An app installed before its manifest had the flag keeps the manifest it was installed with, so its per-record roles are still offered to groups until it is updated. The base apps every tenant has (Tasks, Assignments, Time tracking) are never updated in place, so this lasts in tenants made before forge 88c.
+
+## Changed in forge 170j-8: an app's Documentation link
+
+`installs.Deps.Documentation(args, app)` gives the Volume file that documents an app (`volumeservice.DocumentOf`, `MultiTenant.md` › *Changed in forge 170j-8*). The app's main tab then has the link `workbench:volumeFile/<path, escaped>`:
+
+- The runtime adds it as the last item of the frame's `nav` (`Documentation`, icon `menu_book`). A frame that declares the prop `documentation` gets the link there instead and draws it itself, sending it to `navigate`.
+- `app.navigate` to the link tells the browser `openLink` and leaves the app where it was. The workbench's `volumeFile` subject opener opens the file in the Markdown editor, at `?line=` when given.
+- None without a document the caller may read, for a guest, on a phone, in a draft run or in an editor kind's tab, which has no frame.
+- Test: `apps/installs` `TestDocumentationLink`.

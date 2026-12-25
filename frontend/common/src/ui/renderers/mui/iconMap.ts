@@ -73,6 +73,7 @@ import PersonAddIcon from '@mui/icons-material/PersonAdd'
 // Messages (forge 26d-4)
 import PushPinIcon from '@mui/icons-material/PushPin'
 // Branches and merges (forge 18d)
+import MenuBookIcon from '@mui/icons-material/MenuBook'
 import MergeIcon from '@mui/icons-material/Merge'
 import CallSplitIcon from '@mui/icons-material/CallSplit'
 import CompareArrowsIcon from '@mui/icons-material/CompareArrows'
@@ -248,6 +249,7 @@ export const icons: Record<string, ComponentType<SvgIconProps>> = {
   info: InfoIcon,
   inbox: InboxIcon,
   mail: MailIcon,
+  menu_book: MenuBookIcon,
   more_vert: MoreVertIcon,
   person: PersonIcon,
   contacts: ContactsIcon,

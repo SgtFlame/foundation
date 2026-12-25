@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -46,9 +47,10 @@ const (
 // frameProps are the props the runtime gives a frame, each only when the
 // frame declares it: the page's title, the app's name, the nav items as
 // mui.list items ({id: route, primary, icon}), the selected item's route,
-// the presence object of the page's subject, and whether back and forward
-// go anywhere.
-var frameProps = []string{"title", "appName", "nav", "selected", "subject", "canBack", "canForward", "formFactor"}
+// the presence object of the page's subject, whether back and forward go
+// anywhere, and the link to the app's documentation (forge 170j-8), which a
+// frame that does not declare it has as the last of its nav items.
+var frameProps = []string{"title", "appName", "nav", "selected", "subject", "canBack", "canForward", "formFactor", "documentation"}
 
 // frames are the app's frames: on a desktop or tablet, and on a phone
 // (forge 87a-1), each with the props it declares; an empty id is none.
@@ -67,6 +69,19 @@ func framesOf(args features.ServiceArgs, d Deps, m apps.Manifest, pins map[strin
 		f.phone, f.phoneProps = frameOf(args, d, m.Phone.Frame, pins, draft)
 	}
 	return f
+}
+
+// documentation is the link that opens the app's documentation in the
+// workbench (forge 170j-8), empty when the caller has none to read.
+func documentation(args features.ServiceArgs, d Deps, app string) string {
+	if d.Documentation == nil {
+		return ""
+	}
+	file, ok := d.Documentation(args, app)
+	if !ok {
+		return ""
+	}
+	return "workbench:volumeFile/" + url.PathEscape(file)
 }
 
 func contributePages(reg *extensions.Registry, deps func() Deps) {
@@ -208,7 +223,7 @@ func pageOf(args features.ServiceArgs, d Deps, id string) (ui.Page, bool, error)
 		if m.HomeRoute() == "" {
 			return ui.Page{}, true, fmt.Errorf("the app %s has no page without params to open on", app)
 		}
-		return mainPage(page, fixed(m), framesOf(args, d, v.Manifest, v.Prefabs, false)), true, nil
+		return mainPage(page, fixed(m), framesOf(args, d, v.Manifest, v.Prefabs, false), documentation(args, d, app)), true, nil
 	}
 	if id, ok := strings.CutPrefix(name, apps.PanelPage); ok {
 		pn, ok := m.FindPanel(id)
@@ -341,7 +356,7 @@ func kindPage(page ui.Page, v apps.Version, k apps.EditorKind) ui.Page {
 			return nil
 		}
 		return map[string]ui.QueryRef{
-			"record":   {Query: "records.get", Params: map[string]any{"entity": entity, "id": id}},
+			"record": {Query: "records.get", Params: map[string]any{"entity": entity, "id": id}},
 			// a guest reads no type definitions: their titles come from the record alone
 			"__entity": {Query: "entity.describe", Params: map[string]any{"id": entity, "published": true}, Members: true},
 		}
@@ -418,8 +433,9 @@ func fixed(m apps.Manifest) manifestOf {
 // props it declares) around the page at the current route (the view
 // state's route), which navigation changes with the tab's own history.
 // On a phone (forge 87a-1) the manifest's phone section picks the home,
-// the bottom tabs, each page's prefab or variant and the frame.
-func mainPage(page ui.Page, src manifestOf, fr frames) ui.Page {
+// the bottom tabs, each page's prefab or variant and the frame. docs is the
+// link to the app's documentation, empty for none.
+func mainPage(page ui.Page, src manifestOf, fr frames, docs string) ui.Page {
 	// The page at a route; an unknown one (a page an upgrade removed) is home
 	at := func(m apps.Manifest, route string, phone bool) (apps.Page, string, map[string]any) {
 		pg, params, ok := m.FindPage(route)
@@ -485,11 +501,16 @@ func mainPage(page ui.Page, src manifestOf, fr frames) ui.Page {
 				selected = n.Route
 			}
 		}
+		// The app's documentation, under its pages (forge 170j-8). A phone's
+		// few bottom tabs are the app's own
+		if docs != "" && !phone && !declared["documentation"] {
+			items = append(items, map[string]any{"id": docs, "primary": "Documentation", "icon": "menu_book"})
+		}
 		if formFactor == "" {
 			formFactor = ui.FormDesktop
 		}
 		all := map[string]any{"title": titleAt(m, pg, props), "appName": m.Name, "nav": items, "selected": selected,
-			"subject": subjectAt(m, pg, route, props).Object, "canBack": len(back) > 0, "canForward": len(forward) > 0, "formFactor": formFactor}
+			"subject": subjectAt(m, pg, route, props).Object, "canBack": len(back) > 0, "canForward": len(forward) > 0, "formFactor": formFactor, "documentation": docs}
 		given := map[string]any{}
 		for _, p := range frameProps {
 			if declared[p] {
@@ -512,6 +533,10 @@ func mainPage(page ui.Page, src manifestOf, fr frames) ui.Page {
 		return nil
 	}
 	navigate := func(h *ui.Handle, route string) error {
+		if docs != "" && route == docs {
+			h.Do(ui.Action{Type: "openLink", URL: docs})
+			return nil
+		}
 		m := src.handle(h)
 		if _, _, ok := m.FindPage(route); !ok {
 			h.Toast("warning", fmt.Sprintf("%s has no page at %s", m.Name, route))

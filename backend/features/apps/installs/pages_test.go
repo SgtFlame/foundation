@@ -49,6 +49,8 @@ type page struct {
 	title  string
 	sub    *ui.Subject
 	errs   []ui.ErrorFrame
+	// actions are what the browser was told to do, in order
+	actions []ui.Action
 }
 
 func (f *fixture) open(id string, params any) *page {
@@ -95,6 +97,7 @@ func (p *page) until(what string, ok func(p *page) bool) {
 				_ = json.Unmarshal(raw, &tree)
 				p.tree, p.title, p.sub = tree, fr.Title, fr.Subject
 			case ui.PatchFrame:
+				p.actions = append(p.actions, fr.Actions...)
 				// A copy: the session's tree shares the patches' nodes
 				var patches []ui.Patch
 				raw, _ := json.Marshal(fr.Patches)

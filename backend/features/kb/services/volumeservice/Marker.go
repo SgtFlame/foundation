@@ -45,6 +45,13 @@ type Managed struct {
 	Version    string    `json:"version"` // the hash of the deployed files
 	DeployedAt time.Time `json:"deployedAt"`
 	Files      int       `json:"files"`
+	// Apps are the files that document applications, by app id (forge
+	// 170j-8): what an app's Documentation link opens (DocumentOf).
+	Apps map[string]string `json:"apps,omitempty"`
+	// Shipped is what the running release last put here by itself
+	// (ShipManaged), so a deploy made since stays until a release ships
+	// something else.
+	Shipped string `json:"shipped,omitempty"`
 }
 
 // ReadMarker reads the marker of the volume at dir; the error wraps

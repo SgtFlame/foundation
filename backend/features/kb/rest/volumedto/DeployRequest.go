@@ -18,7 +18,9 @@ type DeployRequest struct {
 	Global bool         `json:"global,omitempty"`
 	Class  string       `json:"class,omitempty"`
 	Files  []DeployFile `json:"files"`
-	DryRun bool         `json:"dryRun,omitempty"`
+	// Apps names the file that documents an application, by app id (forge 170j-8).
+	Apps   map[string]string `json:"apps,omitempty"`
+	DryRun bool              `json:"dryRun,omitempty"`
 }
 
 // ToArgs converts the request to the service's DeployArgs.
@@ -29,6 +31,6 @@ func (r DeployRequest) ToArgs(args features.ServiceArgs) volumeservice.DeployArg
 	}
 	return volumeservice.DeployArgs{
 		ServiceArgs: args, Name: r.Name, Title: r.Title, Global: r.Global,
-		Class: dataclass.Class(r.Class), Files: files, DryRun: r.DryRun,
+		Class: dataclass.Class(r.Class), Files: files, Apps: r.Apps, DryRun: r.DryRun,
 	}
 }
