@@ -2599,3 +2599,7 @@ A trigger's schedule that NATS no longer fires is noticed and set again (`docume
 ### Forge 89i
 
 Search in every long list (`documentation/ListSearch.md`): the browser's BM25 index and `useListSearch` (`frontend/common/src/search/`), dropdowns through the theme's `searchComponents`, `mui.list` and `mui.table`'s `search`, and `embedservice.Rank` (`POST /ai/embed/rank`) for the optional search by meaning. A new service operation cannot be generated with `cli gen services` while the generated proxy lacks it, since `cli` does not compile: call the generator's `Write` from a temporary test in `features/services/gen`.
+
+### Forge 099-056
+
+`ui.LostTabs` names a `mui.tabs` child whose key is no tab's value, which is never shown, and the app linter warns of it; `mui.alert` takes `markdown`; 13 icons that apps named are in `iconMap.ts` (`documentation/ServerUI.md` › *Changed in forge 099-056*).
