@@ -89,7 +89,7 @@ func ReadCallHeaders(hdr nats.Header) (CallHeaders, error) {
 // each type and surface it serves, when it starts and every
 // ReannounceEvery. One naming neither is the instance's heartbeat, written
 // every few seconds, which keeps all its others from expiring (forge
-// 099-044). A type is online while one of its instances' announcements has
+// 099-045). A type is online while one of its instances' announcements has
 // not expired.
 type Announcement struct {
 	Adapter  string `json:"adapter"`  // the adapter's name, such as forge or mail-adapter
