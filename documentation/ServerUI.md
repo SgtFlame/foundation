@@ -737,3 +737,6 @@ A `mui.virtualList` or `mui.virtualGrid` whose `selection` is `none` sends `open
 - **`mui.emojiPicker`** `{value, label, placeholder, variant}`, emitting `change {value}` (`""` when cleared): a `field` holding one emoji, or a `button` that opens the picker, as for a reaction. In a `mui.actions` sheet the sheet stays under the picker and closes once one is picked (`src/ui/sheetContext.ts`).
 - **`mui.textField`** takes `emoji: true`: shortcodes, and on a desktop a smiley. `chat.composer`, `doc.markdown`, a record's `markdown` and `richText` fields, Live Preview and the AI chat's box have shortcodes always. A pasted `:tada:` is turned as a chat message is sent.
 - **The list** is generated: `node scripts/emoji-data.mjs <unpacked emojibase-data>` in `frontend/common` writes it and `backend/features/messaging/emoji_names.txt`, so a name means the same in the browser and to `messaging.ShortNameOf|ReactionOf|ExpandShortcodes` (`Connectors.md`).
+
+## Changed in forge 099-056: tabs that show nothing
+`mui.tabs` draws the child whose key is the selected tab's value. `ui.LostTabs(root)` lists the children no tab shows, at their key paths, and `manifests.Lint` (so `forge.check`) warns of them; tabs whose list is bound are not checked. `mui.alert` takes `markdown: true` to draw its text as Markdown.
