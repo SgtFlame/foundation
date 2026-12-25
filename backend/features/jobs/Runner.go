@@ -49,6 +49,9 @@ type Options struct {
 	// Discover is how often a runner looks for queues, areas with jobs
 	// and tenants it has not seen: 5s.
 	Discover time.Duration
+	// Overdue is how long a trigger's scheduled tick may be missing before
+	// its schedule is taken as lost, run and set again (forge 099-026): 1m.
+	Overdue time.Duration
 	// Queues, when set, make the runner a worker (forge 49i-1): it takes
 	// only these queues' jobs, placed ones included, and dispatches
 	// nothing, follows no triggers and serves no other queue; the
@@ -88,6 +91,9 @@ type tenant struct {
 	// it (apps.Version.TriggerNeeds), reconciled again when it is
 	// installed, upgraded or uninstalled (forge 40g)
 	dependents map[string]map[string]bool
+	// schedules are the On schedule triggers whose ticks are checked, by
+	// <app>.<trigger> (forge 099-026)
+	schedules map[string]*scheduled
 }
 
 // New makes a runner; Serve starts it on a tenant.
@@ -101,6 +107,9 @@ func New(d Deps, o Options) *Runner {
 	}
 	if o.Discover <= 0 {
 		o.Discover = 5 * time.Second
+	}
+	if o.Overdue <= 0 {
+		o.Overdue = time.Minute
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Runner{d: d, o: o, ctx: ctx, cancel: cancel, tenants: map[uint64]*tenant{}}
@@ -175,7 +184,7 @@ func (r *Runner) Serve(id uint64) error {
 		return nil
 	}
 	t := &tenant{id: id, queues: map[string]bool{}, triggers: map[string]jetstream.ConsumeContext{}, outboxes: map[live.Area]bool{}, wake: make(chan struct{}, 1),
-		pending: map[string]bool{}, warned: map[string]string{}}
+		pending: map[string]bool{}, warned: map[string]string{}, schedules: map[string]*scheduled{}}
 	r.tenants[id] = t
 	r.mu.Unlock()
 	fail := func(err error) error {
@@ -204,6 +213,7 @@ func (r *Runner) Serve(id uint64) error {
 	r.discover(t)
 	r.loop(r.o.Discover, func() { r.discover(t) })
 	r.wg.Go(func() { r.watchInstalls(t) })
+	r.loop(r.o.Overdue/2, func() { r.checkSchedules(t) })
 	r.wg.Go(func() {
 		if err := r.mend(t); err != nil && r.ctx.Err() == nil {
 			log.Error(r.ctx, err, "jobs: cannot check the delayed jobs of tenant %d", t.id)
@@ -531,6 +541,12 @@ func (r *Runner) handle(t *tenant, msg jetstream.Msg) {
 		if err == nil && first.Sequence < md.Sequence.Stream {
 			_ = msg.NakWithDelay(200 * time.Millisecond)
 			return
+		}
+	}
+	if w.Tick != nil {
+		if err := r.tickSeen(t, *w.Tick, md.Timestamp.UTC()); err != nil && r.ctx.Err() == nil {
+			// It runs all the same; at worst it is taken as missed and runs once more
+			log.With("appId", w.Tick.App, "trigger", w.Tick.Trigger).Error(r.ctx, err, "jobs: cannot note a tick of the trigger %s of %s", w.Tick.Trigger, w.Tick.App)
 		}
 	}
 	if j, ok := r.job(t.id, id, 0); ok {

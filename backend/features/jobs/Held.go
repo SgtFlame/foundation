@@ -209,6 +209,9 @@ func SettleHeld(ctx context.Context, d Deps, tenant uint64, drop, runOnce []stri
 			return log.Code("job_not_canceled").Errorf("the job %s cannot be canceled: %s %+v", id, res.Common.Message, res.Problems)
 		}
 	}
+	if err := restartTicks(ctx, d, tenant); err != nil {
+		return err
+	}
 	missed, s, err := missedTicks(ctx, d, tenant)
 	if err != nil {
 		return err

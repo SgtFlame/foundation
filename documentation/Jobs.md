@@ -168,8 +168,21 @@ A queue whose name starts `placed-` (`jobs.PlacedPrefix`, `jobs.Placed`) is **pl
 `jobs.Runner.Fire(args, app, trigger)` runs an app's *On schedule* trigger in about two seconds, beside its schedule, when what it keeps in step has changed. Calls within a second start it once, it never overlaps a scheduled run (the trigger's key), and nothing happens where the app is not installed. Features reach it as `wiring.Env.FireTrigger`.
 
 ## Changed in forge 23d-7d: delayed jobs after a crash
-NATS 2.15.2 may lose a message schedule's timer when it is killed: the schedule's message is still in `JOBS_<tenant>`, but never fires, so a delayed job would wait for ever. Each runner therefore publishes the schedules of the delayed jobs it finds queued again when it starts (`Runner.mend`); a job whose time has passed runs at once, and the job id keeps it to one run. Apps' own triggers (`@every`, cron) are not covered yet (forge plan 099-026). While a restored server's work is held (`ControlPlane.md` › *Work held after a restore*) no runner starts.
+NATS 2.15.2 may lose a message schedule's timer when it is killed: the schedule's message is still in `JOBS_<tenant>`, but never fires, so a delayed job would wait for ever. Each runner therefore publishes the schedules of the delayed jobs it finds queued again when it starts (`Runner.mend`); a job whose time has passed runs at once, and the job id keeps it to one run. Apps' own triggers (`@every`, cron) are watched instead (*Changed in forge 099-026* below). While a restored server's work is held (`ControlPlane.md` › *Work held after a restore*) no runner starts.
 
 ## Changed in forge 77b-4: seeing everyone's jobs without what they handled
 
 `job.readAll` (class `admin`) shows everyone's jobs in `jobs.list` and `jobs.trace`, without cancelling or retrying them, which stays with `job.manage`. In `jobs.trace`, someone who sees a job only through it gets every step with its node, exit, time and error, but neither inputs and outputs nor the run's: those may be mail or customers' records. The answer then says `withheld: true`. They come back with `job.manage`, for one's own job, or with a role of the job's app. A member who may read the app sees them as before; someone helping the tenant does not.
+
+## Changed in forge 099-026: a schedule that stopped is set again
+
+NATS alone keeps the times of apps' *On schedule* triggers, and one whose timer it lost would be silent for ever, with its message still in `JOBS_<tenant>`. So every runner checks that the ticks come (`features/jobs/Overdue.go`):
+
+- The KV bucket `jobs_ticks_<tenant>` holds, by `<app>.<trigger>`, the trigger's schedule and its last tick, noted as the tick is taken from the queue and before it can leave it. A trigger is first noted as of now, and so is one whose schedule changed.
+- A tick missing for `Options.Overdue` (a minute) after its time, and for as long since this runner first missed it, is taken as lost, unless one is waiting in the queue. The missed tick then runs once, the schedule is set again from now, and a warning is logged: *the schedule of the trigger … had stopped; it runs now and is set again*. Message ids that name the missing tick keep this to once, however many runners see it.
+- **A schedule that works is never sent again**, at a start or otherwise: that would start its interval over, and a daily trigger would never run on a server deployed every day.
+- *Uninstalling* an app drops its notes, and releasing held work (`ControlPlane.md` › *Work held after a restore*) counts them from then, so only the missed ticks asked for run.
+
+A delayed job is still mended only when a runner starts, not when NATS alone starts again.
+
+Test with `go test ./features/jobs -run 'Schedule|DueAfter'`: `TestStoppedSchedulesAreMended` empties NATS's own file of timers (`sched.db`) while it is stopped, and fails with a message of its own if a later NATS keeps them otherwise.
