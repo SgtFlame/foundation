@@ -1,7 +1,9 @@
 package impl
 
 import (
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/SgtFlame/foundation/backend/features"
@@ -10,7 +12,10 @@ import (
 	"github.com/SgtFlame/foundation/backend/features/identity/services/userservice"
 )
 
-// Names gives the names of the tenant's members among IDs.
+// Names gives the names of the tenant's members among IDs, and in the
+// global tenant, which has none but guests, also of those who hold a role
+// there: a Global spaces administrator works there without joining (forge
+// 099-064).
 func (s *service) Names(args userservice.NamesArgs) userservice.NamesResponse {
 	p := args.Principal
 	res := authz.Tenant(p)
@@ -30,6 +35,23 @@ func (s *service) Names(args userservice.NamesArgs) userservice.NamesResponse {
 	}
 	for _, u := range users {
 		out[strconv.FormatUint(u.ID, 10)] = userservice.Name{Username: u.Username, DisplayName: u.DisplayName}
+	}
+	if p.TenantID == features.GlobalTenantID && len(out) < len(args.IDs) {
+		roles, err := identity.RolesOn(res, args.IDs)
+		if err != nil {
+			return userservice.NamesResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
+		}
+		var holders []identity.User
+		if len(roles) > 0 {
+			err = s.db.WithContext(args.Context()).Select("id", "username", "display_name").
+				Where("id IN ?", slices.Collect(maps.Keys(roles))).Find(&holders).Error
+		}
+		if err != nil {
+			return userservice.NamesResponse{Common: *args.Fail(http.StatusInternalServerError, log.Wrap(err))}
+		}
+		for _, u := range holders {
+			out[strconv.FormatUint(u.ID, 10)] = userservice.Name{Username: u.Username, DisplayName: u.DisplayName}
+		}
 	}
 	return userservice.NamesResponse{Common: features.OK(), Users: out}
 }
