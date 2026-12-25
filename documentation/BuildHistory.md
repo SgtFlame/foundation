@@ -2580,3 +2580,6 @@ A reply that found tools partway no longer fails with *bound to a different conv
 ### Forge 099-054
 
 `workbench/TabBoundary.tsx` around every editor and border tab: a tab that fails says why, offers a reload when its file did not load, and is logged.
+
+### Forge 88i
+A new group may be a copy of another: `groupservice.Save` takes `Clone` and `ClonePeople` ([RBAC.md](RBAC.md) › *Changed in forge 88i*; 2026-12-25).
