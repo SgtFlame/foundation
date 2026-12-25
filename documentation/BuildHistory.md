@@ -2548,3 +2548,7 @@ The `mail.devices` component makes and removes a mailbox's device passwords with
 `LogRow`'s level colours follow the colour scheme (`levelStyles`): a tint of the level's colour over the page's background, on the record's line only. A fixed background under text from the theme cannot be read in one of the two schemes (2026-12-25).
 
 - **Forge 45h** (2026-12-25): a form's `submitText` is its button's text, *Send* when empty; `form.revert` drops a form's unpublished changes, which `forms.definition`'s `changed` tells of (`Forms.md` › *Built in forge 45h*).
+
+### Forge 170j-8
+
+An installed app's main tab has a link to the document of a managed Volume that names the app (`Managed.Apps`, `volumeservice.DocumentOf`, `installs.Deps.Documentation`), a release puts the managed Volumes it carries in place once (`ShipManaged`), and setting an AI provider's key indexes the Volumes that had none to be embedded with (2026-12-25; `Apps.md` and `MultiTenant.md` › *Changed in forge 170j-8*).
