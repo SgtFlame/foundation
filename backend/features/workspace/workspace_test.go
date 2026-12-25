@@ -12,6 +12,7 @@ import (
 
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/natsd"
@@ -36,7 +37,7 @@ func newProcess(t *testing.T, js jetstream.JetStream) *process {
 	reg := extensions.NewRegistry()
 	pr := &process{reg: reg}
 	workspace.ContributeAccess(reg)
-	workspace.Contribute(reg, func() workspace.Deps { return workspace.Deps{Store: pr.p, Bus: pr.bus} })
+	workspace.Contribute(reg, func() workspace.Deps { return workspace.Deps{Store: pr.p, Bus: pr.bus, Tenants: tenantsOf} })
 	livetools.Contribute(reg, func() livetools.Deps { return livetools.Deps{Bus: pr.bus, Subscriptions: pr.subs} })
 	pr.p = project.New(js, reg)
 	t.Cleanup(pr.p.Close)
@@ -479,5 +480,112 @@ func TestRecentApps(t *testing.T) {
 	settle(t, pr)
 	if got := list(t, pr, ana)[1].Recent; len(got) != workspace.MaxRecent || got[0] != fmt.Sprintf("command:open-app-a%d", workspace.MaxRecent) {
 		t.Fatalf("%d remembered, the first %v", len(got), got[0])
+	}
+}
+
+// Ana belongs to tenants 1 and 2, Bo to 1 alone, Cy to none.
+func tenantsOf(_ context.Context, user uint64) ([]identity.Tenant, error) {
+	acme, brightside := identity.Tenant{Name: "Acme"}, identity.Tenant{Name: "Brightside"}
+	acme.ID, brightside.ID = 2, 1
+	switch user {
+	case 7:
+		return []identity.Tenant{acme, brightside}, nil
+	case 8:
+		return []identity.Tenant{brightside}, nil
+	}
+	return nil, nil
+}
+
+// everywhere is workspace.everywhere as "tenant: names | ...".
+func everywhere(data any) string {
+	raw, _ := json.Marshal(data)
+	var v workspace.Everywhere
+	_ = json.Unmarshal(raw, &v)
+	var out []string
+	for _, t := range v.Tenants {
+		var ns []string
+		for _, w := range t.Workspaces {
+			ns = append(ns, w.Name)
+		}
+		out = append(out, t.Name+": "+strings.Join(ns, ","))
+	}
+	return strings.Join(out, " | ")
+}
+
+// A person sees their own workspaces in each of their tenants, and reading
+// them makes nothing in a tenant they have not opened (forge 89j).
+func TestEverywhere(t *testing.T) {
+	pr := setup(t, 1)[0]
+	there := ana
+	there.Principal.TenantID = 2
+	list(t, pr, ana)
+	ok(t, cmd(pr, ana, "workspace.create", "w1", map[string]any{"name": "Support"}))
+	list(t, pr, bo)
+	ok(t, cmd(pr, bo, "workspace.create", "w2", map[string]any{"name": "Bo's"}))
+	settle(t, pr)
+
+	once := func(args features.ServiceArgs) string {
+		t.Helper()
+		data, _, fail := pr.subs.Once(args, workspace.EverywhereQuery, nil)
+		if fail != nil {
+			t.Fatal(fail.Message)
+		}
+		if raw, _ := json.Marshal(data); strings.Contains(string(raw), "layout") {
+			t.Fatalf("a menu needs no layout: %s", raw)
+		}
+		return everywhere(data)
+	}
+	if got := once(ana); got != "Acme: Default | Brightside: Default,Support" {
+		t.Fatalf("ana: %s", got)
+	}
+	if got := once(bo); got != "Brightside: Default,Bo's" {
+		t.Fatalf("bo: %s", got)
+	}
+	if got := once(as(9)); got != "" {
+		t.Fatalf("someone in no tenant: %s", got)
+	}
+	if all, err := workspace.All(context.Background(), pr.p, 2, 7); err != nil || len(all) != 0 {
+		t.Fatalf("reading made %v in Acme (%v)", names(all), err)
+	}
+
+	// it follows a tenant other than the one the person is in
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	args := ana
+	args.Ctx = ctx
+	s := &everySink{got: make(chan string, 20)}
+	if fail := pr.subs.Open(subscribe.OpenArgs{ServiceArgs: args, Query: workspace.EverywhereQuery, Sink: s}); fail != nil {
+		t.Fatal(fail.Message)
+	}
+	s.wait(t, "Acme: Default | Brightside: Default,Support")
+	list(t, pr, there)
+	ok(t, cmd(pr, there, "workspace.create", "w3", map[string]any{"name": "Billing"}))
+	s.wait(t, "Acme: Default,Billing | Brightside: Default,Support")
+	ok(t, cmd(pr, there, "workspace.delete", "w3", map[string]any{}))
+	s.wait(t, "Acme: Default | Brightside: Default,Support")
+}
+
+type everySink struct{ got chan string }
+
+func (s *everySink) Snapshot(data any, _ live.Position) { s.got <- everywhere(data) }
+func (s *everySink) Change(d live.Delta, _ live.Position) {
+	if d.Op != "reached" {
+		s.got <- everywhere(d.Value)
+	}
+}
+func (s *everySink) Failed(r features.ServiceResponse) { s.got <- "failed: " + r.Message }
+
+func (s *everySink) wait(t *testing.T, want string) {
+	t.Helper()
+	last := ""
+	for deadline := time.After(5 * time.Second); ; {
+		select {
+		case last = <-s.got:
+			if last == want {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("want %q, last %q", want, last)
+		}
 	}
 }

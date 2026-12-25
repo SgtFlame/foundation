@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -114,4 +115,9 @@ func TenantsOf(tx *gorm.DB, user uint64) ([]Tenant, error) {
 	err := tx.Joins("JOIN memberships ON memberships.tenant_id = tenants.id").
 		Where("memberships.user_id = ? AND memberships.kind <> ?", user, KindGuest).Order("tenants.name").Find(&tenants).Error
 	return tenants, err
+}
+
+// TenantLister is TenantsOf for a feature that holds no database.
+func TenantLister(gdb *gorm.DB) func(ctx context.Context, user uint64) ([]Tenant, error) {
+	return func(ctx context.Context, user uint64) ([]Tenant, error) { return TenantsOf(gdb.WithContext(ctx), user) }
 }

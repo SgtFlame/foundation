@@ -126,10 +126,12 @@ export const session = {
   },
 
   // Starts a session in another tenant and reloads the page, so every view
-  // loads that tenant's data
-  async switchTenant(tenantId: string) {
+  // loads that tenant's data. arrived runs in between, once the session is
+  // the other tenant's
+  async switchTenant(tenantId: string, arrived?: () => void) {
     const resp = await Identity.switchTenant(tenantId)
     session.started(resp)
+    arrived?.()
     location.reload()
   },
 

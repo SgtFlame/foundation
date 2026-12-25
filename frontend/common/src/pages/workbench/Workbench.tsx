@@ -22,7 +22,7 @@ import { LayoutSaver } from '../../workspace/layoutSaver.ts'
 import { followUsedApps } from '../../workspace/recentAppsStore.ts'
 import { useWorkspaceWindows, workspaceWindows } from '../../workspace/windows.ts'
 import WorkspaceWindowsDialog from '../../workspace/WorkspaceWindowsDialog.tsx'
-import { useWorkspace, workspaces } from '../../workspace/workspaceStore.ts'
+import { useWorkspace, workspaces, type Elsewhere } from '../../workspace/workspaceStore.ts'
 import { bordersJson, syncBorders } from './borders.ts'
 import { createFactory } from './ComponentFactory.tsx'
 import { EditorRegistry } from './EditorRegistry.ts'
@@ -155,7 +155,7 @@ function Workbench() {
   const base = useRef(0)
   const saver = useRef<LayoutSaver | undefined>(undefined)
   const lastMode = useRef(windows.mode)
-  const [asking, setAsking] = useState<{ to: string; names: string[] }>()
+  const [asking, setAsking] = useState<{ to: string; elsewhere?: Elsewhere; names: string[]; failed?: string }>()
 
   // Shows row in place of the current layout
   const show = (row: LayoutNode) => {
@@ -258,15 +258,17 @@ function Workbench() {
   }, [windows.mode, windows.workspace])
 
   // A switch closes the editors the other workspace does not have: one with
-  // unsaved changes asks first
+  // unsaved changes asks first. Another tenant loads the page again, which
+  // closes them all (forge 89j).
   useEffect(
     () =>
-      workspaces.setSwitchGuard((to) => {
+      workspaces.setSwitchGuard((to, elsewhere) => {
+        if (elsewhere) saver.current?.flush() // while this session is still the tenant's
         const target = workspaces.get().workspaces.find((w) => w.id === to)
-        const kept = new Set(tabsOf(readLayout(target?.layout)?.layout).map((t) => t.id))
+        const kept = new Set(elsewhere ? [] : tabsOf(readLayout(target?.layout)?.layout).map((t) => t.id))
         const dirty = workbenchContext.getState().editors.filter((e) => e.dirty && !kept.has(e.tab))
         if (dirty.length === 0) return true
-        setAsking({ to, names: dirty.map((e) => e.title) })
+        setAsking({ to, elsewhere, names: dirty.map((e) => e.title) })
         return false
       }),
     [],
@@ -308,7 +310,20 @@ function Workbench() {
 
   // A phone draws one editor at a time (forge 87a-3)
   const phone = useFormFactor() === 'phone'
-  const target = asking && workspaces.get().workspaces.find((w) => w.id === asking.to)
+  const target = asking && (asking.elsewhere ? `${asking.elsewhere.tenant.name}/${asking.elsewhere.workspace.name}` : workspaces.get().workspaces.find((w) => w.id === asking.to)?.name)
+  const switchAnyway = () => {
+    if (!asking) return
+    const { to, elsewhere } = asking
+    if (!elsewhere) {
+      setAsking(undefined)
+      workspaces.switchTo(to, true, true)
+      return
+    }
+    workspaces.switchTenant(elsewhere, true).catch((err: Error) => {
+      wbLog.fromError(err).warn('cannot switch tenants')
+      setAsking((a) => a && { ...a, failed: err.message })
+    })
+  }
   return (
     <WorkbenchContextProvider>
       <main style={{ display: 'flex', flexGrow: 1, minHeight: 0 }}>
@@ -330,15 +345,16 @@ function Workbench() {
       <FeedbackPanel registry={registry} />
       {asking && (
         <Dialog open onClose={() => setAsking(undefined)} maxWidth="xs">
-          <DialogTitle>Switch to {target?.name ?? 'the other workspace'}?</DialogTitle>
+          <DialogTitle>Switch to {target ?? 'the other workspace'}?</DialogTitle>
           <DialogContent>
             <DialogContentText>
               {asking.names.join(', ')} {asking.names.length === 1 ? 'has' : 'have'} changes not saved yet. Switching closes {asking.names.length === 1 ? 'it' : 'them'}.
             </DialogContentText>
+            {asking.failed && <DialogContentText color="error" role="alert" sx={{ mt: 1 }}>{asking.failed}</DialogContentText>}
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setAsking(undefined)} autoFocus>Stay</Button>
-            <Button color="warning" onClick={() => { const to = asking.to; setAsking(undefined); workspaces.switchTo(to, true, true) }}>
+            <Button color="warning" onClick={switchAnyway}>
               Switch anyway
             </Button>
           </DialogActions>

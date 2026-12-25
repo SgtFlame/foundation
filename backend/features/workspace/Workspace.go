@@ -36,10 +36,14 @@ import (
 	"github.com/SgtFlame/foundation/backend/features"
 	"github.com/SgtFlame/foundation/backend/features/authz"
 	"github.com/SgtFlame/foundation/backend/features/extensions"
+	"github.com/SgtFlame/foundation/backend/features/identity"
 	"github.com/SgtFlame/foundation/backend/features/live"
 	"github.com/SgtFlame/foundation/backend/features/live/bus"
 	"github.com/SgtFlame/foundation/backend/features/live/presence"
+	"github.com/SgtFlame/foundation/backend/features/logging"
 )
+
+var log = logging.In("workspace")
 
 const (
 	// Area is the workspaces' area on the live core: EVT_<tenant>_ws.
@@ -104,6 +108,9 @@ type Workspace struct {
 type Deps struct {
 	Store live.Store
 	Bus   *bus.Bus
+	// Tenants lists the tenants a person belongs to and may switch to
+	// (identity.TenantLister), never those where they are a guest (forge 89j).
+	Tenants func(ctx context.Context, user uint64) ([]identity.Tenant, error)
 }
 
 // Resource is where a person's workspaces are checked: their own scope.
@@ -526,6 +533,7 @@ func Contribute(reg *extensions.Registry, deps func() Deps) {
 		Run:         func(f live.Feed) error { return run(f, deps) },
 	})
 
+	contributeEverywhere(reg, deps)
 	contributeTools(reg, deps)
 }
 
