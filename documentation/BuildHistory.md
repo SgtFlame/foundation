@@ -2615,3 +2615,7 @@ A link in a Volume's Markdown file to another file of the Volume opens it in the
 ### Forge 89j
 
 One menu for tenant and workspace (`documentation/Workspaces.md` › *Changed in forge 89j*): the live query `workspace.everywhere`, `workspaces.switchTenant`, `CascadeMenu`, and no tenants in the account menu. A server that contributes workspaces gives `workspace.Deps.Tenants` (`identity.TenantLister`), else the query lists none.
+
+### Forge 170j-10
+
+The global managed Volumes (the Axiom Documentation) are listed and opened, read only, in every tenant's Volumes editor, and a file that cannot be embedded yet is found by keywords meanwhile (2026-12-25; `MultiTenant.md` and `AIChatEmbed.md` › *Changed in forge 170j-10*). A path to read is resolved with `volumeservice.Locate`, never with `kbservice.RootFor` alone. `volumeservice.RetireManaged` removes a Volume a release no longer carries.
