@@ -5,11 +5,12 @@ import Invite from '@foundation/common/pages/Invite.tsx'
 import Login from '@foundation/common/pages/Login.tsx'
 import Workbench from '@foundation/common/pages/workbench/Workbench.tsx'
 import { searchComponents } from '@foundation/common/search/searchComponents.ts'
+import { textColors } from '@foundation/common/theme/textColors.ts'
 import SealedGate from '@foundation/common/session/SealedGate.tsx'
 import RequireSession from '@foundation/common/session/RequireSession.tsx'
 
 // Follows the OS light/dark preference, as index.css does
-const theme = createTheme({ colorSchemes: { light: true, dark: true }, components: searchComponents })
+const theme = createTheme({ colorSchemes: { light: true, dark: true }, components: { ...searchComponents, ...textColors } })
 
 function App() {
   return (
