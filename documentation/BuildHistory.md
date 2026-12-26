@@ -2636,3 +2636,6 @@ The children of a `mui.stack` that is a filled row scroll by themselves when the
 
 ### Forge 099-067: what a kept arrangement keeps (2026-12-26)
 A person's kept `layout.flex` arrangement says only where the tabs are; each tab's name and whether it closes come from the server's layout ([ServerUI.md](ServerUI.md) › *Changed in forge 099-067*). Tested by `arranged.test.ts` and Forge's walk `099-067.cjs`.
+
+### Forge 099-068: secondary text
+Built 2026-12-26. MUI 9's `Typography` takes `textSecondary` and silently leaves out `text.secondary`, which the code and the prefabs use, so secondary text was as bright as the rest. `frontend/common/src/theme/textColors.ts` gives the theme those names; every app's `createTheme` spreads it beside `searchComponents`.
