@@ -761,3 +761,6 @@ A `mui.stack` with `direction: "row"` and `fill`, such as an app's frame, is as 
 
 ## Changed in forge 099-066: a list's menus and buttons
 A `mui.list` item takes `menu` (`[{id, label, icon}]`), opened by a right-click, the keyboard's menu key or a long press, and `action` (`{id, label, icon}`), one button after its name; a header takes a `menu` too. Choosing from either sends `action {id, action}` with the item's id and what was chosen, never `select`. Put the button's action in the menu as well, since the menu is how a keyboard or a screen reader finds it. An item without a `menu` leaves a right-click to the browser.
+
+## Changed in forge 099-067
+A `layout.flex` arrangement a person keeps (`ui.layouts`) says only where the tabs are. What each tab is, its `name` and `closable`, is always read from the server's layout (`renderers/flexlayout/arranged.ts`), since flexlayout's JSON leaves out properties it does not know: a kept tab had lost its x.
