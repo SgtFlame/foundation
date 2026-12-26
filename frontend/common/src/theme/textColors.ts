@@ -2,7 +2,7 @@
 // such as color="text.secondary". MUI 9 takes only names of its own there
 // (textSecondary) and leaves out any other without a word, so secondary text
 // was as bright as the rest; every app's theme spreads this in (forge
-// 099-067). Quieter text is a share of the colour around it, not the
+// 099-068). Quieter text is a share of the colour around it, not the
 // palette's, so it is read on any background.
 import type { Components, Theme } from '@mui/material'
 
