@@ -2,7 +2,8 @@
 // the workbench). The server sends the layout; each tab's content is the
 // child keyed by the tab's id, rendered while shown. Selecting and closing
 // tabs are events. The user's own arrangement is kept per user and page in
-// the ui.layouts setting and used while its tabs are the server's.
+// the ui.layouts setting and used while its tabs are the server's; it says
+// only where the tabs are (arranged.ts).
 
 import { Actions, Layout, Model, TabNode, type IJsonModel, type IJsonRowNode } from 'flexlayout-react'
 import { Box, Tab, Tabs } from '@mui/material'
@@ -12,6 +13,7 @@ import { Config } from '../../../services/Config.ts'
 import { configStore, useSetting } from '../../../settings/configStore.ts'
 import { log } from '../../../logging/index.ts'
 import type { RendererProps } from '../../points.ts'
+import { arranged } from './arranged.ts'
 import { stackOf } from './stacked.ts'
 
 const logger = log.In('ui').Tags('layout')
@@ -33,15 +35,6 @@ function tabIds(row: unknown): string[] {
   }
   walk(row as never)
   return ids.sort()
-}
-
-function withComponents(row: IJsonRowNode): IJsonRowNode {
-  const walk = (n: Record<string, unknown>): Record<string, unknown> => ({
-    ...n,
-    ...(n.type === 'tab' ? { component: 'ui', enableClose: n.closable === true } : {}),
-    children: Array.isArray(n.children) ? n.children.map((c) => walk(c as Record<string, unknown>)) : n.children,
-  })
-  return walk(row as unknown as Record<string, unknown>) as unknown as IJsonRowNode
 }
 
 function selectedTabs(row: unknown): string[] {
@@ -123,7 +116,7 @@ function DockedLayout(p: RendererProps) {
     const json: IJsonModel = {
       global: { tabSetEnableMaximize: false, tabEnableClose: false, tabSetEnableDeleteWhenEmpty: false },
       borders: [],
-      layout: withComponents(savedRow ?? layout?.row ?? { type: 'row', children: [] }),
+      layout: arranged(layout?.row ?? { type: 'row', children: [] }, savedRow),
     }
     return Model.fromJson(json)
     // Only a change in the tabs, or the saved arrangement first loading, makes a new model
