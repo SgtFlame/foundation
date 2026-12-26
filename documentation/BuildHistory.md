@@ -2633,3 +2633,6 @@ The children of a `mui.stack` that is a filled row scroll by themselves when the
 
 ### Forge 099-066: a list's menus, and Fetch now (2026-12-25)
 `mui.list` items have a `menu` and one `action` button ([ServerUI.md](ServerUI.md) › *Changed in forge 099-066*), and *Fetch now* makes the connections a record holds look for new events at once ([Connectors.md](Connectors.md) › *Changed in forge 099-066*). Tested by `TestFetchNow` and Forge's walk `099-066.cjs`.
+
+### Forge 099-067: what a kept arrangement keeps (2026-12-26)
+A person's kept `layout.flex` arrangement says only where the tabs are; each tab's name and whether it closes come from the server's layout ([ServerUI.md](ServerUI.md) › *Changed in forge 099-067*). Tested by `arranged.test.ts` and Forge's walk `099-067.cjs`.
